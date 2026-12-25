@@ -344,6 +344,7 @@ def nail(f, nu=13, nv=15):
     uu = uv.reshape(-1, 2)[:, 0]
     line = np.poly1d(np.polyfit(vv[(vv > .1) & (vv < .7) & (np.abs(uu) < .4)], H[(vv > .1) & (vv < .7) & (np.abs(uu) < .4)], 1))
     flat = line(vv) - (uu * w) ** 2 * .055
+    H = np.maximum(H, flat - 1.1 * np.abs(uu) ** 2 - .25)       # ขอบเล็บไม่ตกข้างนิ้ว (กันปลายแหลม)
     Hn = np.where(vv > .5, flat * sstep(.5, .75, vv) + H * (1 - sstep(.5, .75, vv)), np.maximum(H, flat - .4)) + .38
     Q = q + up * (Hn - q @ up)[:, None]
     T = []

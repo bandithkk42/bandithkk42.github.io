@@ -11,7 +11,11 @@ export const inkU = {
   uDark: { value: new Color(1, 1, 1) },                  // สีเงาคูณเพิ่มตามบรรยากาศ
   uSunC: { value: new Color(1, .92, .78) }, uAmbC: { value: new Color(1, 1, 1) },     // แดด/แสงอบ ของฉาก
   uLmMix: { value: 0 },
-  uGobo: { value: new Vector4(0, 0, 0, 0) },             // เงาใบไม้บนฉาก: แรง, ขนาด, เลื่อน x,z
+  uGobo: { value: new Vector4(0, 1, 0, 0) },             // เงาใบไม้บนฉาก: แรง, ขนาด, เลื่อน x,z
+  uSunW: { value: new Vector3(0, 1, 0) },                // ทิศแสงหลัก (โลก)
+  uWinD: { value: new Vector3(0, 1, 0) },                // ทิศที่แดดลอดหน้าต่างเข้ามา (ตั้งให้สวยได้ ไม่ต้องตรงกับไฟหลัก)
+  uWinN: { value: 0 }, uWin: { value: [new Vector4(), new Vector4(), new Vector4()] }, uWinK: { value: [new Vector4(), new Vector4(), new Vector4()] },   // ช่องหน้าต่างที่แดดส่องเข้า: (u0,u1,v0,v1), (แกน 0=x 1=z, ตำแหน่ง, กว้างกรอบกลาง, นุ่ม)
+  uShAmb: { value: .60 },                                // เงาของตกบนฉาก (คูณแสงอบ)
   uTime: { value: 0 },
 };
 
@@ -23,8 +27,11 @@ in vec4 _region; in vec4 _paint;
 #ifdef UV1
 in vec2 uv1; out vec2 vU1;
 #endif
-#ifdef USE_COLOR
-in vec3 color; out vec3 vC;
+#ifdef VL
+in vec4 _light; out vec3 vL;
+#endif
+#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+out vec3 vC;
 #endif
 out vec3 vN, vW, vV; out vec2 vU; out vec4 vP, vR; out vec4 vS;
 uniform mat4 uShadowM; uniform vec4 uShadowK; uniform mat3 uUvT; uniform float uLift;
@@ -34,8 +41,17 @@ void main(){
 #ifdef UV1
   vU1 = uv1;
 #endif
-#ifdef USE_COLOR
-  vC = color;
+#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
+  vC = vec3( 1. );
+  #ifdef USE_COLOR
+  vC *= color.rgb;
+  #endif
+  #ifdef USE_INSTANCING_COLOR
+  vC *= instanceColor.rgb;
+  #endif
+#endif
+#ifdef VL
+  vL = _light.rgb;
 #endif
 #ifdef USE_INSTANCING
   vR.xy = fract( vR.xy+vec2( hsh( float( gl_InstanceID ) ), hsh( float( gl_InstanceID )+31.7 ) ) );
@@ -62,7 +78,7 @@ const FRAG = /* glsl */`
 precision highp float; precision highp sampler2DShadow;
 layout( location = 0 ) out vec4 oC; layout( location = 1 ) out vec4 oR; layout( location = 2 ) out vec4 oN;
 in vec3 vN, vW, vV; in vec2 vU; in vec4 vP, vR, vS;
-uniform vec3 uBase, uShade, uDeep, uRid, uSun, uKey, uDark, uSunC, uAmbC, uBlush, uSpecC, uEmit; uniform float uTh, uSoft, uLineW, uCls, uAoK, uOp, uTime; uniform vec4 uSpec, uShadowK, uGobo;
+uniform vec3 uBase, uShade, uDeep, uRid, uSun, uKey, uDark, uSunC, uAmbC, uBlush, uSpecC, uEmit; uniform float uTh, uSoft, uLineW, uCls, uAoK, uOp, uTime; uniform vec4 uSpec, uShadowK, uGobo; uniform float uSpecN;
 uniform sampler2DShadow uShadow;
 #ifdef MAP
 uniform sampler2D uMap;
@@ -74,10 +90,16 @@ uniform sampler2D uMat; uniform vec3 uMatK;
 in vec2 vU1;
 #endif
 #ifdef LM
-uniform sampler2D uLm, uLm2; uniform float uLmMix, uLmI;
+uniform sampler2D uLm, uLm2; uniform float uLmMix;
 #endif
 #ifdef USE_COLOR
 in vec3 vC;
+#endif
+#ifdef VL
+in vec3 vL;
+#endif
+#if defined( LM ) || defined( VL )
+uniform vec3 uWinD; uniform int uWinN; uniform vec4 uWin[3], uWinK[3]; uniform float uShAmb, uLmI;
 #endif
 float h2( vec2 p ){ return fract( sin( dot( p, vec2( 127.1,311.7 ) ) )*43758.5453 ); }
 float n2( vec2 p ){ vec2 i = floor( p ), f = p-i; f = f*f*( 3.-2.*f ); return mix( mix( h2( i ), h2( i+vec2( 1,0 ) ), f.x ), mix( h2( i+vec2( 0,1 ) ), h2( i+vec2( 1,1 ) ), f.x ), f.y ); }
@@ -87,6 +109,17 @@ float shadowAt(){
   float s = texture( uShadow, vec3( c.xy+r*vec2( -.7,-.25 ), c.z ) )+texture( uShadow, vec3( c.xy+r*vec2( .25,-.7 ), c.z ) )+texture( uShadow, vec3( c.xy+r*vec2( .7,.25 ), c.z ) )+texture( uShadow, vec3( c.xy+r*vec2( -.25,.7 ), c.z ) );
   vec2 e = smoothstep( vec2( .002 ), vec2( .03 ), c.xy )*smoothstep( vec2( .002 ), vec2( .03 ), 1.-c.xy ); return mix( 1., smoothstep( SHADOW_LO, SHADOW_HI, s*.25 ), e.x*e.y );
 }
+#if defined( LM ) || defined( VL )
+float leaf( vec2 q ){ q = q*uGobo.y+uGobo.zw; float f = n2( q*3.1 )*.55+n2( q*7.3+4. )*.30+n2( q*15.+9. )*.15; return mix( 1., smoothstep( .475,.525, f ), uGobo.x ); }
+// แดดตกถึงจุดนี้ไหม: ลากเส้นไปหาดวงอาทิตย์ ผ่านช่องหน้าต่างหรือเปล่า
+float sunIn( vec3 p ){
+  if( uWinN == 0 ){ vec3 q = p-uWinD*( p.y/uWinD.y ); return leaf( q.xz ); }
+  float g = 0.; for( int i=0;i<3;i++ ){ if( i >= uWinN ) break; vec4 r = uWin[i], k = uWinK[i]; float t = k.x < .5 ? ( k.y-p.x )/uWinD.x : ( k.y-p.z )/uWinD.z; if( t < 0. ) continue;
+    vec3 q = p+uWinD*t; vec2 w = vec2( k.x < .5 ? q.z : q.x, q.y ), c = vec2( r.x+r.y, r.z+r.w )*.5; float e = k.w;
+    float a = smoothstep( -e, e, w.x-r.x )*smoothstep( -e, e, r.y-w.x )*smoothstep( -e, e, w.y-r.z )*smoothstep( -e, e, r.w-w.y );
+    if( k.z > 0. ) a *= smoothstep( -e, e, abs( w.x-c.x )-k.z )*smoothstep( -e, e, abs( w.y-c.y )-k.z ); g = max( g, a*leaf( w ) ); }
+  return g; }
+#endif
 #include_user
 void main(){
   vec3 n = normalize( vN ); if( !gl_FrontFacing ) n = -n;
@@ -100,14 +133,23 @@ void main(){
 #ifdef USE_COLOR
   tex *= vC;
 #endif
+#ifdef USER_ALB
+  vec4 gA = vec4( 1., 0., 0., 0. ); userAlb( tex, al, gA );
+#else
+  const vec4 gA = vec4( 1., 0., 0., 0. );
+#endif
   vec3 V = normalize( -vV ); float nl = dot( n, uSun ), sh = shadowAt(); vec3 c; vec4 reg = vec4( uRid, uLineW*vR.a ); vec2 sub = vR.xy;
-#ifdef LM
+#if defined( LM ) || defined( VL )
+  #ifdef VL
+  vec3 L = vL*vL*4.;
+  #else
   vec3 L = texture( uLm, vU1 ).rgb;
   #ifdef LM2
   L = mix( L, texture( uLm2, vU1 ).rgb, uLmMix );
   #endif
-  float g = 1.; if( uGobo.x > 0. ){ vec2 q = ( vW.xz-uSun.xy*0. )*uGobo.y+uGobo.zw; float f = n2( q*3.1 )*.55+n2( q*7.3+4. )*.30+n2( q*15.+9. )*.15; g = mix( 1., smoothstep( .47,.53, f ), uGobo.x ); }
-  c = uBase*tex*( L*uLmI*uAmbC+uSunC*max( nl, 0. )*sh*g );
+  #endif
+  float g = sunIn( vW );
+  c = uBase*tex*( L*uLmI*uAmbC*mix( uShAmb, 1., sh )+uSunC*max( nl, 0. )*sh*g );
   #ifdef USER_LM
   userLm( c, reg, sub, n, sh );
   #endif
@@ -122,7 +164,7 @@ void main(){
   #endif
   c = mix( b*uDark, a*uKey, lit );
   #ifdef SPEC
-  { vec3 h = normalize( uSun+V ); float s = max( dot( n, h ), 0. ); s = smoothstep( uSpec.y-uSpec.z, uSpec.y+uSpec.z, s+( n2( vU*uSpec.w )-.5 )*.02*step( .01, uSpec.w ) )*mix( .35, 1., lit ); c = mix( c, uSpecC, s*uSpec.x ); }
+  { vec3 h = normalize( uSun+V ); float s = max( dot( n, h ), 0. ); if( uSpec.w > .01 ) s += ( n2( vU*uSpec.w )*.65+n2( vU*uSpec.w*2.7 )*.35-.62 )*uSpecN; s = smoothstep( uSpec.y-uSpec.z, uSpec.y+uSpec.z, s )*mix( .35, 1., lit ); c = mix( c, uSpecC, s*uSpec.x*gA.x ); }
   #endif
   #ifdef USER
   userCel( c, reg, sub, n, lit, sh, V );
@@ -146,20 +188,21 @@ const col = c => c instanceof Color ? c.clone() : Array.isArray(c) ? new Color(c
 export function toon(o = {}) {
   const base = col(o.base ?? '#ffffff'), k = o.shadeK ?? [.60, .50, .52], shade = o.shade ? col(o.shade) : new Color(base.r * k[0], base.g * k[1], base.b * k[2]);
   const d = { SHADOW_LO: (o.shLo ?? .32).toFixed(3), SHADOW_HI: (o.shHi ?? .68).toFixed(3) };
-  if (o.map) d.MAP = ''; if (o.cut) d.CUT = ''; if (o.spec) d.SPEC = ''; if (o.blush) d.BLUSH = ''; if (o.matcap) d.MATCAP = ''; if (o.lm) { d.LM = ''; d.UV1 = ''; } if (o.lm2) d.LM2 = ''; if (o.uv1) d.UV1 = '';
+  if (o.map) d.MAP = ''; if (o.cut) d.CUT = ''; if (o.spec) d.SPEC = ''; if (o.blush) d.BLUSH = ''; if (o.matcap) d.MATCAP = ''; if (o.lm) { d.LM = ''; d.UV1 = ''; } if (o.vl) d.VL = ''; if (o.lm2) d.LM2 = ''; if (o.uv1) d.UV1 = '';
   if (o.glass !== undefined) { d.GLASS = ''; d.GLASS_LINE = (o.glassLine ?? 1).toFixed(2); }
-  if (o.user) d[o.lm ? 'USER_LM' : 'USER'] = '';
+  if (o.alb) d.USER_ALB = '';
+  if (o.user) d[o.lm || o.vl ? 'USER_LM' : 'USER'] = '';
   const m = new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('#include_user', o.user ?? ''), defines: d, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vcol,
+    glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('#include_user', (o.alb ?? '') + '\n' + (o.user ?? '')), defines: d, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vcol,
     uniforms: {
       ...inkU, uBase: { value: base }, uShade: { value: shade }, uDeep: { value: col(o.deep ?? '#000000') }, uRid: { value: new Vector3() }, uTh: { value: o.th ?? .06 }, uSoft: { value: o.soft ?? .022 }, uLineW: { value: o.line ?? 1 }, uCls: { value: o.bg ? 0 : 1 }, uAoK: { value: o.aoK ?? .9 }, uOp: { value: o.glass ?? 1 },
-      uBlush: { value: col(o.blush ?? '#ffffff') }, uSpec: { value: new Vector4(...(o.spec ?? [0, 1, .01, 0])) }, uSpecC: { value: col(o.specC ?? '#ffffff') }, uEmit: { value: col(o.emit ?? '#000000') }, uLift: { value: o.lift ?? 0 },
+      uBlush: { value: col(o.blush ?? '#ffffff') }, uSpec: { value: new Vector4(...(o.spec ?? [0, 1, .01, 0])) }, uSpecC: { value: col(o.specC ?? '#ffffff') }, uSpecN: { value: o.specN ?? .10 }, uEmit: { value: col(o.emit ?? '#000000') }, uLift: { value: o.lift ?? 0 },
       uMap: { value: o.map ?? null }, uUvT: { value: o.map?.matrix ?? new THREE.Matrix3() }, uMat: { value: o.matcap ?? null }, uMatK: { value: new Vector3(...(o.matK ?? [1, 0, 1])) }, uLm: { value: null }, uLm2: { value: null }, uLmI: { value: 1 }, ...(o.uniforms ?? {}),
     },
   });
   if (o.glass !== undefined) Object.assign(m, { transparent: true, depthWrite: o.glassDepth ?? false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   if (o.offset) { m.polygonOffset = true; m.polygonOffsetFactor = o.offset; m.polygonOffsetUnits = o.offset; }
-  m.defaultAttributeValues = { ...m.defaultAttributeValues, _region: [0, 0, 0, 1], _paint: [0, 1, 0, 1], uv: [0, 0], uv1: [0, 0], color: [1, 1, 1] };
+  m.defaultAttributeValues = { ...m.defaultAttributeValues, _region: [0, 0, 0, 1], _paint: [0, 1, 0, 1], uv: [0, 0], uv1: [0, 0], color: [1, 1, 1], _light: [.5, .5, .5, 1] };
   m.name = o.name ?? 'toon'; m.userData.toon = o; return m;
 }
 

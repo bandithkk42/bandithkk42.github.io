@@ -96,7 +96,7 @@ export class InkPass {
     const { gl, w, h, ss } = this, L = { ...InkPass.defaults(), ...look }, W = this.rt.width, H = this.rt.height;
     cam.updateMatrixWorld(); sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
     const D = new THREE.Vector3().setFromMatrixPosition(sun.matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(sun.target.matrixWorld)).normalize();
-    inkU.uSun.value.copy(D).transformDirection(cam.matrixWorldInverse); inkU.uTime.value = time;
+    inkU.uSunW.value.copy(D); inkU.uSun.value.copy(D).transformDirection(cam.matrixWorldInverse); inkU.uTime.value = time;
     if (!sun.shadow.map) { gl.setRenderTarget(this.rt); gl.render(scene, cam); }          // สร้างแผนที่เงาครั้งแรก
     inkU.uShadow.value = sun.shadow.map?.depthTexture ?? null; sun.shadow.updateMatrices(sun, cam); inkU.uShadowM.value.copy(sun.shadow.matrix);
     const sc = sun.shadow.camera, wide = sc.right - sc.left; inkU.uShadowK.value.set(1 / sun.shadow.mapSize.x, L.shadowSoft ?? 1.6, (L.shadowBias ?? .0022) / (sc.far - sc.near), (L.shadowNormal ?? .0022) * Math.max(1, wide / 1.6));

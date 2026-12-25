@@ -1,0 +1,85 @@
+// เครื่องมือทำอาหารแบบลายเส้น: คำสั่งเดียวกับ engine/food.js (cook / slices / spread / film / dough / decal / stream / pile / panStir) แต่ใช้วัสดุภาพวาด
+import * as THREE from 'three';
+import { Food, Sheet, slabGeo, gridGeo, COOK0 } from '../engine/food.js';
+import { arr, clamp, lerp, smooth, hash, noise, E } from '../engine/util.js';
+import { toon, tag } from './toon.js';
+
+const U = v => ({ value: v });
+/** ดิบ -> สุก, ทาเคลือบ, กรีดลาย, โรยแป้ง (ขอบรอยต่อคมแบบวาด) */
+const COOK = `
+uniform sampler2D tB, tMask; uniform vec4 uSides, uMid; uniform float uEnds, uCook, uCoat, uScore, uDust; uniform vec3 uCoatC, uCoatP;
+float gCoat;
+void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){
+  vec2 q = vU;
+  #ifdef COOK_SIDES
+  q = q.yx;
+  #endif
+  float nn = n2( q*vec2( 46.,30. ) )*.55+n2( q*vec2( 130.,84. ) )*.45, s = uCook;
+  #ifdef COOK_SIDES
+  float an = q.y*4.; vec4 w = abs( vec4( an, an-1., an-2., an-3. ) ); w = min( w, 4.-w ); w = 1.-smoothstep( .42, .74, w+( nn-.5 )*.25 );
+  vec4 ss = uSides*w; s = max( s, max( max( ss.x, ss.y ), max( ss.z, ss.w ) ) ); s = max( s, uEnds*smoothstep( .075, .02, min( q.x, 1.-q.x )+( nn-.5 )*.03 ) );
+  #endif
+  vec3 raw = tex, md = mix( raw, vec3( dot( raw, vec3( .45,.45,.10 ) ) )*uMid.rgb*1.6, uMid.a ), bk = texture( tB, vU ).rgb*CV;
+  float on = step( .0005, s ), k1 = smoothstep( 0., .42, s+( nn-.5 )*.22*on ), k2 = smoothstep( .40, .86, s+( nn-.5 )*.50*on )*on;
+  tex = mix( mix( raw, md, k1*on ), bk, k2 );
+  #ifdef COOK_MASK
+  vec4 mk = texture( tMask, vU ); float sk = mk.r*smoothstep( mk.g-.012, mk.g+.012, uScore*1.04 )*step( .001, uScore ); tex *= mix( vec3( 1. ), mix( vec3( .62,.42,.24 ), vec3( .52,.32,.18 ), k2 ), smoothstep( .35,.55, sk ) );
+  #endif
+  float st = n2( vec2( q.x*7., q.y*52. ) )*.6+n2( vec2( q.x*17., q.y*118. ) )*.4, cx = q.x+( n2( q*vec2( 5.,22. ) )-.5 )*.17; gCoat = smoothstep( .008, -.008, cx-( uCoat*1.24-.12 ) )*step( .001, uCoat );
+  tex = mix( tex, mix( uCoatC, tex*uCoatC*1.25, uCoatP.z )*mix( .84, 1.12, smoothstep( .42,.58, st ) ), gCoat*uCoatP.x );
+  tex = mix( tex, vec3( .93,.90,.84 ), uDust*smoothstep( .48,.60,n2( q*vec2( 19.,13. ) )*.6+nn*.4 ) );
+  gA.x = mix( mix( SPA, SPB, k2 ), 1., gCoat );
+}`;
+
+function cookMaterial(src, to, { sides = false, mask = null } = {}) {
+  const o = src.userData.toon, b = to.userData.toon, vc = src.vertexColors, F = v => v.toFixed(2);
+  const m = toon({ ...o, name: src.name + '_cook', shadeK: o.shadeK, spec: [1, .945, .014, 46], specN: .16, alb: COOK.replace('*CV', vc ? '*vC' : '').replace('SPA', F(o.spec?.[0] ?? .15)).replace('SPB', F(b.spec?.[0] ?? .15)),
+    uniforms: { tB: U(b.map), tMask: U(mask), uSides: U(new THREE.Vector4()), uEnds: U(0), uCook: U(0), uCoat: U(0), uCoatC: U(new THREE.Vector3()), uCoatP: U(new THREE.Vector3(1, .3, 0)), uScore: U(0), uMid: U(new THREE.Vector4()), uDust: U(0) } });
+  if (sides) m.defines.COOK_SIDES = ''; if (mask) m.defines.COOK_MASK = ''; const u = m.uniforms;
+  m.userData.set = q => { const c = { ...COOK0(), coatC: [.80, .50, .08], ...q }; u.uSides.value.set(...c.sides); u.uEnds.value = c.ends; u.uCook.value = c.cook; u.uCoat.value = c.coat; u.uCoatC.value.set(...c.coatC); u.uCoatP.value.set(c.coatO, c.coatR, c.coatMul ?? 0); u.uScore.value = c.score; u.uMid.value.set(...c.mid, c.midK); u.uDust.value = c.dust; };
+  m.userData.set({}); return m;
+}
+
+export class InkFood extends Food {
+  mesh(node) { let q; this.S.assets.lib[node].traverse(o => { if (o.isMesh && !q) q = o; }); return q; }
+  cook(name, to, o = {}, { key = name, mask = null, sides = false } = {}) {
+    const p = this.S.prop(name, key);
+    if (!p.cookM) { p.cookM = []; p.o.traverse(q => { if (q.isMesh && !Array.isArray(q.material) && q.material.userData.toon?.map) { q.material = cookMaterial(q.material, this.mat(to), { sides, mask: mask ? this.mat(mask).userData.toon.map : null }); p.cookM.push(q); } }); const r0 = p.onReset; p.onReset = pp => { r0?.(pp); for (const q of p.cookM) q.material.userData.set({}); }; }
+    for (const q of p.cookM) { q.material.userData.set(o); if (q.morphTargetInfluences) q.morphTargetInfluences[0] = o.morph ?? 0; } return p;
+  }
+  sheet(geo, mat) { const s = new Sheet(this.S, geo, mat); s.m.castShadow = !mat.transparent; tag(s.m); return s; }
+  slices(name, items, roll, { drop = .22 } = {}) {
+    const L = this.once('slices_' + name, () => []), src = this.mesh(name);
+    items.forEach((q, i) => { if (q.drop !== undefined && q.drop <= 0) return; const s = L[i] ??= this.sheet(src.geometry, src.material), c = Math.cos(q.ry ?? 0), n = Math.sin(q.ry ?? 0), k = q.drop ?? 1, up = drop * (1 - E.in(k)), fl = 1 - k;
+      s.set((x, y, z) => { const X = x * c + z * n, D = -x * n + z * c; return [q.x + X * (q.sx ?? 1), q.d + D * (q.sz ?? 1), (q.h ?? 0) + y * (.30 + .70 * fl) + up + fl * (.02 * Math.sin(X * 40 + fl * 9) + .3 * X * fl)]; }, roll); });
+  }
+  spread({ w = .25, d = .32, h = .0052, base = .0040, k = 1, seed = 1, colors = ['#4a3020', '#6d4a30', '#8f6846'], uv = 1 }, roll) {
+    const s = this.once('spread', () => { const g = gridGeo(58, 74), P = g.attributes.position; g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([...Array(P.count)].flatMap((_, i) => [P.getX(i) * uv, P.getZ(i) * uv * 1.25])), 2));
+      return this.sheet(g, toon({ name: 'spread', base: '#ffffff', shadeK: [.58, .48, .48], spec: [.85, .93, .012, 70], specN: .20, side: THREE.DoubleSide, line: .7, uniforms: { uCA: U(new THREE.Color(colors[0])), uCB: U(new THREE.Color(colors[1])), uCC: U(new THREE.Color(colors[2])) },
+        alb: 'uniform vec3 uCA, uCB, uCC; void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ float a = n2( vU*34. ), b = n2( vU*61.+7. ), c = n2( vU*97.+3. ); tex = mix( uCB, uCA, smoothstep( .54,.58,a ) ); tex = mix( tex, uCC, smoothstep( .60,.64,b ) ); tex = mix( tex, uCC*1.35, smoothstep( .74,.78,c ) ); tex = mix( tex, uCA*.55, smoothstep( .28,.24,c ) ); }' })); });
+    if (k <= 0) return;
+    s.set((x, y, z, i) => { const e = Math.min(.5 - Math.abs(x), .5 - Math.abs(z)) - .012 + .030 * noise((x - z) * 13 + 5, seed + 4) * noise((x + z) * 17, seed + 5), n = noise(x * 31 + 7, seed) * noise(z * 37 + 3, seed + 1), rr = Math.hypot(x, z * 1.05) + .05 * noise(Math.atan2(z, x) * 2.2 + 9, seed), on = smooth((lerp(.10, .80, k) - rr) / .06), pile = (1 - k) ** 2 * .020 * smooth((.20 - rr) / .16);
+      return [x * w, (z + .5) * d + (roll.pad ?? 0), base - .0016 + (h * (.86 + .5 * (hash(i, 3) - .5) + n * .35) + pile) * smooth(e / .035) * on]; }, roll);
+  }
+  film({ w = .46, d = .44, k = 1 }, roll) {
+    const s = this.once('film', () => { const q = this.sheet(gridGeo(40, 64), toon({ name: 'film', base: '#e9f3f6', shade: '#c7d6de', glass: .16, glassLine: .55, side: THREE.DoubleSide, user: 'void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){ }', spec: [1, .90, .01, 9], specN: .5 })); q.m.renderOrder = 7; q.m.castShadow = false; return q; });
+    s.set((x, y, z) => [x * w * lerp(.2, 1, E.out(k)), (z + .5) * d * lerp(.05, 1, E.out(k)) + (roll.pad ?? 0) - (roll.pre ?? .06), .0003 + .0009 * noise(x * 14 + 5, 3) ** 2 + .02 * (1 - k) * Math.abs(Math.sin(z * 20))], roll);
+  }
+  dough({ w = .36, d = .36, th = .0045, x = 0, z = 0, wave = 1 }, roll = {}) {
+    const s = this.once('dough', () => { const m = this.mat('dough').userData.toon; return this.sheet(slabGeo(46, 96), toon({ ...m, name: 'dough_sheet', vcol: false, base: '#fff6e2', shadeK: [.80, .66, .56] })); }), m = Math.min(w, d);
+    s.set((u, t, v) => { const e = Math.min(.5 - Math.abs(u), .5 - Math.abs(v)) * m, rd = Math.min(th * .5, .016), k = Math.sqrt(1 - (1 - clamp(e / rd)) ** 2), ed = 1 + .035 * noise(Math.atan2(v, u) * 2.6 + 4, 2) * smooth(1 - e / (m * .5)); return [x + u * w * ed, (v + .5) * d + (v * d * (ed - 1)) + z, th * (.5 + (t - .5) * k) + .0009 * wave * noise(u * 9 + v * 7 + 3, 4) * k * (t ? 1 : 0)]; }, { R: .05, T: th, ...roll }); return s;
+  }
+  /** คราบแบบวาด ขอบคม: แป้ง น้ำมัน ซอส น้ำ */
+  decal(key, p, { w = .3, d = .3, color = [.96, .95, .92], k = 1, seed = 0, ry = 0, hard = .5, scale = 7, opacity = .85, gloss = 0, line = 0 } = {}) {
+    const o = this.once('decal_' + key, () => { const u = { uK: U(0), uQ: U(new THREE.Vector4()) }, m = toon({ name: 'decal', base: '#ffffff', shadeK: [.72, .66, .70], glass: 1, glassLine: line, offset: -4, ...(gloss ? { spec: [gloss, .97, .004, 14], specN: .06 } : {}), uniforms: u,
+        alb: 'uniform float uK; uniform vec4 uQ; void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ vec2 q = vU*2.-1.; float r = length( q ); vec2 w = vU*uQ.x+uQ.y; float n = 0., am = .5; mat2 ro = mat2( .8,.6,-.6,.8 ); for( int i=0;i<5;i++ ){ n += n2( w )*am; w = ro*w*2.13+3.7; am *= .55; } float a = smoothstep( 1.-uQ.z, 1.+uQ.z*.2, uK*1.25-r*.85+( n-.42 )*1.3 ); a *= smoothstep( 1., .90, r ); if( a < .01 ) discard; al = a*uQ.w; }' });
+      const q = new THREE.Mesh(gridGeo(1, 1), m); q.renderOrder = 2; q.visible = false; tag(q); this.S.scene.add(q); this.S.extra.push({ reset() { q.visible = false; } }); return { q, m, u }; });
+    if (k <= .002) return; const { q, m, u } = o; p = arr(p); q.visible = true; q.position.set(p[0], p[1] + .0004, p[2]); q.rotation.y = ry; q.scale.set(w, 1, d); m.uniforms.uBase.value.setRGB(...color); m.uniforms.uShade.value.setRGB(color[0] * .72, color[1] * .66, color[2] * .70); u.uK.value = k; u.uQ.value.set(scale, seed * 7.3, hard, opacity); return q;
+  }
+  stream(key, a, b, { r = .0036, color = [.13, .035, .015], k0 = 0, k1 = 1, bow = .02, dir = [0, 0, 1], opacity = 1 } = {}) {
+    const N = 26, M = 12, o = this.once('stream_' + key, () => { const g = new THREE.CylinderGeometry(1, 1, 1, M, N, false), q = new THREE.Mesh(g, toon({ name: 'stream', base: '#ffffff', shadeK: [.60, .46, .42], spec: [.95, .90, .02, 0], ...(opacity < 1 ? { glass: opacity, glassLine: 1 } : {}) })); q.frustumCulled = false; q.castShadow = true; q.visible = false; tag(q); this.S.scene.add(q); this.S.extra.push({ reset() { q.visible = false; } }); return { q, b: g.attributes.position.array.slice() }; });
+    if (k1 - k0 < .01) return; a = arr(a); b = arr(b); const { q, b: B } = o, P = q.geometry.attributes.position.array, t = this.S.t, U1 = q.material.uniforms; U1.uBase.value.setRGB(...color); U1.uShade.value.setRGB(color[0] * .60, color[1] * .46, color[2] * .42); q.visible = true;
+    for (let i = 0; i < P.length; i += 3) { const u = lerp(k1, k0, B[i + 1] + .5), w = u * u, rr = r * (1.25 - .55 * smooth(u * 1.4)) * (1 + .10 * Math.sin(u * 30 - t * 26)) * (u > .93 ? 1 + (u - .93) * 14 : 1) * (Math.abs(B[i + 1]) > .499 ? .55 : 1); P[i] = lerp(a[0], b[0], u) + dir[0] * bow * (u - w) * 2 + B[i] * rr; P[i + 1] = lerp(a[1], b[1], lerp(u, w, .75)); P[i + 2] = lerp(a[2], b[2], u) + dir[2] * bow * (u - w) * 2 + B[i + 2] * rr; }
+    q.geometry.attributes.position.needsUpdate = true; q.geometry.computeVertexNormals(); return q;
+  }
+}
