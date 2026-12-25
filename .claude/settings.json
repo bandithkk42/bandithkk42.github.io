@@ -9,7 +9,19 @@
       "Bash(git add *)",
       "Bash(git commit *)",
       "Bash(git fetch *)",
-      "Bash(ls *)"
+      "Bash(ls *)",
+      "Bash(git pull *)",
+      "Bash(git switch -c *)",
+      "Bash(pwd)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(grep *)",
+      "Bash(wc *)",
+      "Bash(diff *)",
+      "Bash(mkdir *)",
+      "Bash(touch *)",
+      "Bash(python3 -m http.server *)"
     ]
   }
 }
