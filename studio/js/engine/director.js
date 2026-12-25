@@ -1,0 +1,47 @@
+// ผู้กำกับ: เล่นตอน (episode) ตามเวลา เลือกกล้อง ทรานซิชัน และคิวเสียง
+import { clamp, seg, smooth, E } from './util.js';
+import { Overlay } from './overlay.js';
+
+export class Director {
+  constructor(stage, ep) {
+    this.stage = stage; this.setEpisode(ep);
+    this.ov = new Overlay(stage.R);
+    this.camOverride = null;
+  }
+  setEpisode(ep) {
+    this.ep = ep; let t = 0;
+    this.scenes = ep.scenes.map((s, i) => { const o = { ...s, i, t0: t, t1: t + s.dur }; t += s.dur; return o; });
+    this.duration = t;
+  }
+  at(T) { T = clamp(T, 0, this.duration - 1e-4); return this.scenes.find(s => T < s.t1) ?? this.scenes.at(-1); }
+  /** วาดเวลา T (วินาทีของคลิป) */
+  frame(T) {
+    const s = this.at(T), t = clamp(T, 0, this.duration - 1e-4) - s.t0, S = this.stage;
+    S.begin(T); S.lt = t;
+    S.use(s.set, s.mood ?? 'day', s.mood2, s.moodK ? s.moodK(t) : 0);
+    s.act?.(S, t, t / s.dur);
+    // กล้องของช็อต
+    const cams = s.cams; let i = 0; while (i + 1 < cams.length && t >= cams[i + 1][0]) i++;
+    if (this.camOverride) this.camOverride(S, t); else cams[i][1](S, t, t - cams[i][0], ((cams[i + 1]?.[0] ?? s.dur) - cams[i][0]));
+    this.shot = `${s.id}#${i}`;
+    // ทรานซิชันหัว-ท้าย
+    const L = S.R.look, I = s.in, O = s.out, left = s.dur - t;
+    if (I && t < I.dur) this.#trans(L, I, 1 - smooth(t / I.dur));
+    if (O && left < O.dur) this.#trans(L, O, 1 - smooth(left / O.dur));
+    S.finish();
+    S.R.overlay = this.ov.draw(S.ov, T, t, S);
+    S.render();
+    return s;
+  }
+  #trans(L, tr, k) {
+    if (tr.type === 'fade') { L.fade = Math.max(L.fade, k); L.fadeColor = tr.color ?? [0, 0, 0]; }
+    else if (tr.type === 'flash') L.flash = Math.max(L.flash, k);
+    else if (tr.type === 'iris') { L.iris = 1 - k; L.irisX = tr.x ?? .5; L.irisY = tr.y ?? .5; if (tr.color) L.irisColor = tr.color; }
+  }
+  /** รายการเสียงทั้งหมดของคลิป เรียงเวลา */
+  cues() {
+    const out = [];
+    for (const s of this.scenes) for (const c of (typeof s.cues === 'function' ? s.cues() : s.cues ?? [])) out.push({ t: s.t0 + c[0], name: c[1], ...(c[2] ?? {}) });
+    return out.sort((a, b) => a.t - b.t);
+  }
+}

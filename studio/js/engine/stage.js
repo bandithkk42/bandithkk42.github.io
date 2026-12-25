@@ -1,0 +1,192 @@
+// เวที: ฉาก + ไฟ + ตัวละคร + พร็อพ  ทุกเฟรมเริ่มจากศูนย์ (begin) แล้วสั่งใหม่ (finish)
+import * as THREE from 'three';
+import { shared } from './core.js';
+import { FX } from './fx.js';
+import { Character, GRIP } from './character.js';
+import { arr, clamp, lerp, wob, E } from './util.js';
+import { SETS } from '../sets.js';
+
+const { Vector3, Quaternion, Euler, Matrix4 } = THREE;
+
+/** พร็อพหนึ่งชิ้น สั่งต่อกันได้: s.prop('knife').at(x,y,z).rot(x,y,z) */
+class Prop {
+  constructor(o, home, name) { this.o = o; this.home = home; this.name = name; this.nodes = {}; o.traverse(n => { if (n !== o && n.name) this.nodes[n.name] ??= { n, p: n.position.clone(), q: n.quaternion.clone(), s: n.scale.clone(), v: n.visible }; }); }
+  reset() {
+    const o = this.o; if (o.parent !== this.home) this.home.add(o);
+    o.visible = false; o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
+    for (const k in this.nodes) { const r = this.nodes[k]; r.n.position.copy(r.p); r.n.quaternion.copy(r.q); r.n.scale.copy(r.s); r.n.visible = r.v; }
+    if (this.onReset) this.onReset(this);
+  }
+  at(x, y, z) { if (Array.isArray(x)) [x, y, z] = x; else if (x.isVector3) ({ x, y, z } = x); this.o.visible = true; this.o.position.set(x, y, z); return this; }
+  rot(x = 0, y = 0, z = 0, order = 'YXZ') { this.o.rotation.set(x, y, z, order); return this; }
+  quat(q) { this.o.quaternion.copy(q); return this; }
+  size(k, y, z) { this.o.scale.set(k, y ?? k, z ?? k); return this; }
+  show(v = true) { this.o.visible = v; return this; }
+  node(n) { const r = this.nodes[n]; if (!r) throw new Error(`${this.name} ไม่มีชิ้นส่วน ${n}`); return r.n; }
+  /** จุดในพร็อพ -> โลก */
+  world(x, y, z) { this.o.updateWorldMatrix(true, false); return new Vector3(x, y, z).applyMatrix4(this.o.matrixWorld); }
+  dir(x, y, z) { this.o.updateWorldMatrix(true, false); return new Vector3(x, y, z).transformDirection(this.o.matrixWorld); }
+  mats(fn) { this.o.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(fn); }); return this; }
+}
+
+export class Stage {
+  constructor(R, assets) {
+    this.R = R; this.assets = assets;
+    this.scene = new THREE.Scene();
+    this.cam = new THREE.PerspectiveCamera(40, 9 / 16, .02, 120);
+    this.cam.rotation.order = 'YXZ';
+    const L = this.L = { sun: new THREE.DirectionalLight(0xffffff, 3), fill: new THREE.DirectionalLight(0xffffff, .5), back: new THREE.DirectionalLight(0xffffff, .5) };
+    const s = L.sun; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -.0006; s.shadow.normalBias = .012; s.shadow.radius = 5;
+    for (const k in L) this.scene.add(L[k], L[k].target);
+    this.lamp = new THREE.PointLight(0xffc27a, 0, 4, 1.6); this.scene.add(this.lamp);
+    this.propsG = new THREE.Group(); this.scene.add(this.propsG);
+    this.items = {}; this.chars = {}; this.sets = {};
+    this.fx = new FX(this.scene);
+    this.extra = [];     // วัตถุพิเศษ (แผ่นแป้งม้วน ฯลฯ) ที่มี reset()
+  }
+
+  async load({ sets = [], chars = {}, models = [] }, onStep = () => {}) {
+    const jobs = [];
+    const step = p => p.then(v => { onStep(); return v; });
+    for (const m of models) jobs.push(step(this.assets.model(m)));
+    for (const k in chars) jobs.push(step(this.assets.character(chars[k]).then(c => { this.chars[k] = c; this.scene.add(c.root); })));
+    for (const n of sets) jobs.push(step(this.#loadSet(n)));
+    this.jobs = jobs.length;
+    await Promise.all(jobs);
+    return this;
+  }
+
+  async #loadSet(name) {
+    const def = SETS[name], g = await this.assets.model(def.model), set = { def, name, group: new THREE.Group(), nodes: {}, maps: {}, envs: {}, lm: [] };
+    set.group.add(g.scene);
+    g.scene.traverse(o => {
+      if (o.name && !(o.name in set.nodes)) set.nodes[o.name] = { n: o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), v: o.visible };
+      if (o.isMesh && o.geometry.attributes.uv1) {
+        // วัสดุที่มี lightmap แยกชุดจากตัวที่ไม่มี
+        o.material = this.#lmMat(set, o.material); o.receiveShadow = true;
+        if (/^noshadow/.test(o.name) || /^noshadow/.test(o.parent?.name ?? '')) o.castShadow = false;
+      }
+      if (o.isMesh && /^(sky|glass|noshadow)/.test(o.name)) { o.castShadow = false; }
+    });
+    const moods = Object.values(def.moods);
+    await Promise.all([...new Set(moods.map(m => m.env))].map(async e => { set.envs[e] = await this.assets.environment(e); }));
+    await Promise.all([...new Set(moods.map(m => m.lightmap).filter(Boolean))].map(async e => { set.maps[e] = await this.assets.lightmap(e); }));
+    set.group.visible = false; this.scene.add(set.group); this.sets[name] = set;
+  }
+  #lmMat(set, m) {
+    set.cache ??= new Map();
+    if (set.cache.has(m)) return set.cache.get(m);
+    const c = m.clone(); c.userData = { ...m.userData }; c.onBeforeCompile = m.onBeforeCompile; c.userData.lm = true; set.lm.push(c); set.cache.set(m, c); return c;
+  }
+
+  /** เริ่มเฟรม */
+  begin(t) {
+    this.t = t;
+    for (const k in this.items) this.items[k].reset();
+    for (const k in this.chars) { this.chars[k].reset(t); this.chars[k].visible = false; if (this.chars[k].defaults) this.chars[k].defaults(this.chars[k]); }
+    for (const k in this.sets) { const s = this.sets[k]; if (!s.group.visible && !s.dirty) continue; for (const n in s.nodes) { const r = s.nodes[n]; r.n.position.copy(r.p); r.n.quaternion.copy(r.q); r.n.scale.copy(r.s); r.n.visible = r.v; } s.group.visible = false; s.dirty = false; }
+    for (const e of this.extra) e.reset();
+    this.fx.reset();
+    this.held = []; this.fpvOn = false; this.shake = 0;
+    this.lamp.intensity = 0; this.lamp.position.set(0, 1.5, 0); this.lamp.color.set(0xffc27a); this.lamp.distance = 4;
+    const L = this.R.look, d = this.R.constructor.defaults(); for (const k in d) L[k] = d[k]; L.aoRadius = .12;
+    this.cam.near = .02; this.cam.far = 120; this.cam.up.set(0, 1, 0);
+    this.ov = null;
+  }
+
+  /** เลือกฉากและบรรยากาศแสง; mix = ผสมไปอีก mood */
+  use(name, mood, mood2, k = 0) {
+    const s = this.set = this.sets[name]; s.group.visible = true; s.dirty = true;
+    const A = { ...MOOD, ...s.def.moods[mood] }, B = mood2 ? { ...MOOD, ...s.def.moods[mood2] } : A;
+    const m = this.mood = {}; for (const q in A) m[q] = typeof A[q] === 'number' && typeof B[q] === 'number' ? lerp(A[q], B[q], k) : Array.isArray(A[q]) && typeof A[q][0] === 'number' ? A[q].map((x, i) => lerp(x, B[q][i], k)) : (k < .5 ? A[q] : B[q]);
+    this.scene.environment = s.envs[m.env]; this.scene.environmentIntensity = m.envI;
+    this.scene.background = new THREE.Color(...m.bg);
+    this.scene.fog = m.fog ? new THREE.Fog(new THREE.Color(...m.fogColor), m.fog[0], m.fog[1]) : null;
+    shared.uAmbTint.value.setRGB(...m.amb); shared.uRim.value.setRGB(...m.rim);
+    this.L.sun.color.setRGB(...m.sunC); this.L.sun.intensity = m.sunI; this.L.fill.color.setRGB(...m.fillC); this.L.fill.intensity = m.fillI; this.L.back.color.setRGB(...m.backC); this.L.back.intensity = m.backI;
+    for (const c of s.lm) { const t = s.maps[m.lightmap]; if (t && c.lightMap !== t) { const had = !!c.lightMap; c.lightMap = t; if (!had) c.needsUpdate = true; } c.lightMapIntensity = m.lmI; c.envMapIntensity = 1; }
+    Object.assign(this.R.look, m.look);
+    this.shadowBox(m.shadow.c, m.shadow.r);
+    return s;
+  }
+  /** กรอบเงา: ศูนย์กลาง + รัศมี (ยิ่งเล็กเงายิ่งคม) */
+  shadowBox(c, r) { this.sb = { c: arr(c), r }; return this; }
+  sunDir(d) { this.mood.sunD = d; return this; }
+
+  node(n) { const r = this.set.nodes[n]; if (!r) throw new Error('ฉากไม่มีชิ้นส่วน ' + n); return r.n; }
+
+  /** ขอใช้พร็อพ (key ไว้แยกหลายชิ้นจากโมเดลเดียว) */
+  prop(name, key = name) {
+    let p = this.items[key];
+    if (!p) { p = this.items[key] = new Prop(this.assets.clone(name), this.propsG, name); this.propsG.add(p.o); p.reset(); }
+    p.o.visible = true; return p;
+  }
+  char(k) { const c = this.chars[k]; c.visible = true; return c; }
+
+  /** ให้มือถือพร็อพ: off = ตำแหน่งในอุ้งมือ (X นิ้ว, Y หลังมือ, Z โป้ง) */
+  hold(ch, side, prop, { p = [0, 0, 0], r = [0, 0, 0] } = {}) {
+    const o = prop.o ?? prop; o.visible = true; ch.sockets[side].add(o); o.position.set(...p); o.rotation.set(...r, 'YXZ'); return prop;
+  }
+  /** กลับกัน: รู้ว่าพร็อพอยู่ไหน ให้มือตามไปจับ (ต้องเรียกก่อน finish) */
+  gripOf(prop, side, { p = [0, 0, 0], r = [0, 0, 0] } = {}) {
+    prop.o.updateWorldMatrix(true, false);
+    const inv = new Matrix4().compose(new Vector3(...p), new Quaternion().setFromEuler(new Euler(...r, 'YXZ')), new Vector3(1, 1, 1)).invert();
+    const m = prop.o.matrixWorld.clone().multiply(inv), P = new Vector3(), Q = new Quaternion(), S = new Vector3(); m.decompose(P, Q, S);
+    return { p: P, f: new Vector3(1, 0, 0).applyQuaternion(Q), d: new Vector3(0, -1, 0).applyQuaternion(Q) };
+  }
+
+  // ------------------------------------------------------------ กล้อง
+  /** กล้องทั่วไป */
+  camera(pos, target, fov = 40, { roll = 0, focus = null, aperture = 0, hand = .25, fovWide = null, maxCoc } = {}) {
+    const c = this.cam, t = this.t, P = arr(pos), T = arr(target);
+    const w = [wob(t * .55, 1), wob(t * .5, 2), wob(t * .6, 3)], d = Math.hypot(P[0] - T[0], P[1] - T[1], P[2] - T[2]), k = hand * d * .012, sh = this.shake;
+    c.position.set(P[0] + w[0] * k + sh * wob(t * 19, 5) * .01, P[1] + w[1] * k + sh * wob(t * 21, 6) * .01, P[2] + w[2] * k);
+    c.lookAt(T[0] + w[1] * k * .5, T[1] + w[2] * k * .5, T[2]);
+    c.rotateZ(roll + w[0] * hand * .004);
+    this.#lens(fov, fovWide);
+    this.R.look.focus = focus ?? d; if (aperture) this.R.look.aperture = aperture; if (maxCoc) this.R.look.maxCoc = maxCoc;
+    return this;
+  }
+  #lens(fov, wide) {
+    const a = this.R.w / this.R.h, h = Math.tan(fov * Math.PI / 360); let v;
+    // fov ที่เขียนไว้คิดจากจอแนวตั้ง 9:16; จอแนวนอนจะแคบลงให้วัตถุใหญ่พอดีเอง
+    if (wide && a > 1) v = Math.tan(wide * Math.PI / 360); else v = a >= .5625 ? h * lerp(1, .66, clamp((a - .5625) / (1.7778 - .5625))) : h;
+    this.cam.fov = Math.atan(v) * 360 / Math.PI; this.cam.aspect = a; this.cam.updateProjectionMatrix();
+  }
+  /** กล้องมุมมองบุคคลที่หนึ่ง: อยู่ตรงตา มองไปที่ look */
+  fpv(ch, look, fov = 66, { back = .02, up = .30, side = 0, roll = 0, bob = 1, aperture = .012, focus = null, maxCoc, arms = true } = {}) {
+    this.fpvOn = ch; this.fpvArms = arms;
+    const t = this.t, e = ch.local(side + wob(t * .5, 11) * .006 * bob, 1.0 + up + wob(t * .6, 12) * .005 * bob, .10 - back), T = arr(look);
+    this.cam.position.copy(e); this.cam.lookAt(T[0] + wob(t * .45, 13) * .006 * bob, T[1] + wob(t * .52, 14) * .006 * bob, T[2]); this.cam.rotateZ(roll + wob(t * .4, 15) * .006 * bob);
+    this.#lens(fov);
+    this.R.look.focus = focus ?? e.distanceTo(new Vector3(...T)); this.R.look.aperture = aperture; if (maxCoc) this.R.look.maxCoc = maxCoc;
+    return this;
+  }
+  text(fn) { this.ov = fn; return this; }
+
+  /** จบเฟรม: ลงท่าทุกตัวละคร แล้ววาด */
+  finish() {
+    for (const k in this.chars) {
+      const c = this.chars[k], f = this.fpvOn === c;
+      c.apply(this.t);
+      if (!c.visible) continue;
+      // มุมมองบุคคลที่หนึ่งซ่อนหัว/ลำตัว เหลือแขน แต่เงายังครบ
+      for (const n in c.m) for (const o of c.m[n]) { const hide = f && !/^(sleeve|hand)/.test(n); o.layers.set(hide ? 1 : 0); }
+    }
+    this.L.sun.shadow.camera.layers.enable(1);
+    const m = this.mood, { c, r } = this.sb, D = new Vector3(...m.sunD).normalize(), s = this.L.sun, C0 = new Vector3(...c);
+    s.target.position.copy(C0); s.position.copy(C0).addScaledVector(D, 8);
+    const sc = s.shadow.camera; sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.near = .5; sc.far = 18; sc.updateProjectionMatrix();
+    s.shadow.radius = clamp((m.soft ?? .03) / (2 * r) * 2048, 1.5, 22); s.shadow.normalBias = clamp(r * .012, .004, .05);
+    for (const [L, d] of [[this.L.fill, m.fillD], [this.L.back, m.backD]]) { L.target.position.copy(C0); L.position.copy(C0).add(new Vector3(...d).setLength(6)); }
+    this.fx.flush();
+    this.scene.updateMatrixWorld(true);
+  }
+  render() { this.R.render(this.scene, this.cam, this.t); }
+}
+
+const MOOD = {
+  env: null, envI: 1, bg: [.7, .85, 1], fog: null, fogColor: [.8, .9, 1], amb: [1, 1, 1], rim: [.30, .28, .24], lightmap: null, lmI: 1,
+  sunD: [.4, 1, .5], sunC: [1, .93, .82], sunI: 3, fillD: [-.5, .5, 1], fillC: [1, .97, .92], fillI: .4, backD: [0, .6, -1], backC: [1, .95, .85], backI: .5, soft: .03,
+  shadow: { c: [0, .8, .4], r: 2.4 }, look: {},
+};
