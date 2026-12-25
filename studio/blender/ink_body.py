@@ -113,7 +113,7 @@ def arm_data():
     v, t = sdf_mesh(f, (-505, -80, -60), (196, 60, 60), 1.35)
     P, F = decimated(v, t, .20)
     P = project(f, P, it=4, maxd=2)
-    keep = (P[F, 0].min(1) > -(H.FORE + H.UPPER) + 48)
+    keep = (P[F, 0].min(1) > -(H.FORE + H.UPPER) + 84)
     F = F[keep]
     used = np.unique(F)
     re = np.full(len(P), -1)
@@ -255,11 +255,11 @@ def face_part():
     v = project(f, v, it=3, maxd=2)
     # ผิวใต้เสื้อ: ตัดทิ้ง และดันเข้าในไม่ให้ทะลุผ้า
     HO = HD.HEAD
-    v, t = CL.levelcut(v, t, lambda P: -26 - CL.collar(P + HO))
+    v, t = CL.levelcut(v, t, lambda P: -(26 - 19 * H.sstep(46, 74, np.abs(P[:, 0]))) - CL.collar(P + HO))
     k = np.clip((14 - CL.collar(v + HO)) / 14, 0, 1)
     for _ in range(3):
-        d = CL.tee_sdf(v + HO) + 5
-        v = v - grad(CL.tee_sdf, v + HO, 2.) * (np.clip(d, 0, 9) * k)[:, None]
+        d = CL.tee_sdf(v + HO) + 5 + 4 * H.sstep(40, 70, np.abs(v[:, 0]))
+        v = v - grad(CL.tee_sdf, v + HO, 2.) * (np.clip(d, 0, 12) * k)[:, None]
     N = grad(s, v, 7.)
     a = np.arctan2(v[:, 0], -(v[:, 1] - 8)) * 75
     uv = np.c_[(a + 105) / 210, (v[:, 2] + 80) / 126]
@@ -285,6 +285,8 @@ def face_part():
     for path, wd, kind in HD.head_strokes():
         g = (lambda Q: HD.ear_sdf(np.abs(Q) * V(1, 0, 0) + Q * V(0, 1, 1))) if kind == 'ear' else f
         q, nn, ff = HD.ribbon_on(g, path, wd, .22)
+        if kind != 'ear':                            # เส้นที่อยู่ใต้เสื้อไม่ต้องวาด
+            ff = ff[(CL.collar(q + HO) > 1)[ff].all(1)]
         k = len(q)
         i = tree.query(q)[1]
         parts.append(dict(P=q, N=nn, F=ff, uv=np.zeros((k, 2)), R=np.tile([.92, .92, 0, 1.] if kind == 'ear' else [.5, .5, 0, 1.], (k, 1)), A=np.tile([0, 1, 1, 1.], (k, 1)), W={'head': np.ones(k)} if kind == 'ear' else {b: w[i] for b, w in W.items()}))
@@ -305,7 +307,7 @@ def girl():
     for i in range(4):
         bones.append((f'pt{i + 1}', J[i], J[i + 1], f'pt{i}' if i else 'head'))
     rig = build_rig(bones)
-    D = memo('arm', ['ink_hand.py', 'sdf.py'], arm_data)
+    D = memo('arm84', ['ink_hand.py', 'sdf.py'], arm_data)
     print('แขน', round(time.time() - t0, 1), 's')
     sk, nl = mat('skin', '#f8cbaa'), mat('nail', '#f2b0a8')
     for s in 'LR':

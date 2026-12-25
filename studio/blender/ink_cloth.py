@@ -174,9 +174,14 @@ def tee(dec, step=3.0):
     v = project(tee_sdf, v, it=3, maxd=3)
     v, t = levelcut(v, t, collar)
     v, t = levelcut(v, t, lambda P: 862 - P[:, 2])
-    v, t = levelcut(v, t, lambda P: np.where(np.abs(P[:, 0]) > 140, (np.abs(P) * V(1, 0, 0) + P * V(0, 1, 1) - SHm) @ D - HEM, -1.))
-    N = grad(tee_sdf, v, 4.)
-    ao = np.clip(cavity(tee_base, v, grad(tee_base, v, 2.), (8, 18, 34)) * 1.2, 0, 1)
+
+    def cuff(P):
+        q = np.abs(P) * V(1, 0, 0) + P * V(0, 1, 1) - SHm
+        k = q @ D
+        return np.where((np.abs(P[:, 0]) > 140) & (P[:, 2] > 1040) & (np.linalg.norm(q - k[:, None] * D, axis=1) < 70), k - HEM, -1.)      # เฉพาะปลายแขนเสื้อ
+    v, t = levelcut(v, t, cuff)
+    N = nrm(grad(tee_sdf, v, 5.) * .45 + grad(tee_sdf, v, 14.) * .55)      # เงาเป็นแผ่นใหญ่สะอาด
+    ao = np.clip(cavity(tee_base, v, grad(tee_base, v, 2.), (8, 18, 34)) * 1.35 + .12, 0, 1)
     W = H.smooth_weights(tee_weights(v), t, len(v), 26)
     from scipy.spatial import cKDTree
     tree = cKDTree(v)
@@ -217,8 +222,11 @@ def tee(dec, step=3.0):
         base += len(q)
     P, N, F, X, A = (np.concatenate(z) for z in (PP, NN, FF, XX, AA))
     W = {k: X[:, i] for i, k in enumerate(keys)}
+    # รักแร้: ผ้าสองชั้นเกือบชนกัน ลดน้ำหนักเส้นไม่ให้เป็นรอยขีดรุ่ย
+    q = (np.abs(P) * V(1, 0, 0) + P * V(0, 1, 1) - V(140, -22, 1172)) * V(1, .8, .62)
+    lw = np.where(A[:, 2] > .5, .12, 1.) * (.02 + .98 * sstep(34, 74, np.linalg.norm(q, axis=1)))
     P, N = unpose(P, N, W)
-    return dict(P=P, N=N, F=F, uv=np.zeros((len(P), 2)), R=np.tile([.5, .5, 0, 1.], (len(P), 1)), A=A, W=W)
+    return dict(P=P, N=N, F=F, uv=np.zeros((len(P), 2)), R=np.c_[np.full((len(P), 2), .5), np.zeros(len(P)), lw], A=A, W=W)
 
 
 SK = np.array([(250, 0, 8, 236, 214), (420, 0, 8, 224, 196), (640, 0, 6, 200, 160), (780, 0, 5, 176, 130), (860, 0, 5, 154, 110), (910, 0, 5, 140, 98), (960, 0, 5, 134, 94)], float)

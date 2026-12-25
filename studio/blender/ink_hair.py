@@ -57,6 +57,7 @@ def lock(path, nor, w, h, code, k=14, zb=58., line=.85, hl=1.):
     uv = np.c_[np.tile((X + 1) / 2, n), np.repeat(np.linspace(0, 1, n), k)]
     R = np.tile([*code, 0, line], (len(P), 1))
     k0 = np.clip((uv[:, 1] - .10) / .30, 0, 1)[:, None]          # โคนผมกลืนกัน เส้นแบ่งช่อค่อย ๆ ชัดไปทางปลาย
+    R[:, 3] *= 1 - .80 * np.clip((uv[:, 1] - .80) / .17, 0, 1)      # ปลายช่อเส้นบางลง จะได้แหลมแบบวาด
     if hl:
         R[:, :2] = np.array([.5, .5]) * (1 - k0) + R[:, :2] * k0
     A = np.c_[np.clip(.5 + (P[:, 2] - zb) / 80, 0, 1) if hl else np.zeros(len(P)), np.ones(len(P)), np.zeros(len(P)), np.full(len(P), max(w) / 64)]
@@ -74,7 +75,7 @@ def fringe(pts, w, h, code, n=30, root=.35, peak=.45, zb=58., long=False, **kw):
     for p in pts:
         if p[0] == 'p':
             Q.append(V(*p[1:]))
-            NN.append(nrm(V(p[1], p[2] * .35 - 10, 0)))
+            NN.append(nrm(V(p[1] * .85, p[2] * 1.15 - 8, 0)) if long else nrm(V(p[1], p[2] * .35 - 10, 0)))
         else:
             a, b = on_head(*p)
             Q.append(a), NN.append(b)
@@ -82,7 +83,7 @@ def fringe(pts, w, h, code, n=30, root=.35, peak=.45, zb=58., long=False, **kw):
     ww = taper_w(n, w, root, .04, peak)
     if long:
         t = np.linspace(0, 1, n)
-        ww = w * PchipInterpolator([0, .22, .40, .62, .84, 1], [.4, .95, 1, .80, .46, .03])(t)
+        ww = w * PchipInterpolator([0, .22, .42, .62, .84, 1], [.4, .95, 1, .90, .56, .03])(t)
     return lock(X[:, :3], nrm(X[:, 3:]), ww, taper_w(n, h, .6, .10, .4), code, zb=zb, **kw)
 
 
@@ -138,7 +139,7 @@ def chain(P, joints, names, first='head', soft=.5):
     return W
 
 
-LK = [V(65, -28, 2), V(67, -32, -55), V(60, -46, -118), V(44, -70, -196)]
+LK = [V(65, -28, 2), V(70, -35, -56), V(66, -50, -122), V(47, -74, -208)]
 PT = [BP, V(0, 146, 96), V(0, 160, 10), V(0, 150, -90), V(0, 134, -215)]
 
 

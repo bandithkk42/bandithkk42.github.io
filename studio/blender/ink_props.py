@@ -1,0 +1,350 @@
+"""ของบนโต๊ะครัวแบบลายเส้น: ชามพลาสติก ชามสเตนเลส เตาถ่าน เขียงไม้หนา จานลายดอก ถ้วยเกลือ ผ้าลายสก็อต ชาเย็น -> assets/models/ink_props.glb
+พิกัดเขียนแบบเกม (x, y สูง, z หน้า) แปลงด้วย g()   ลายวาดของจานเก็บใน assets/textures/ink_dish.webp"""
+import sys
+from lib import *
+from props import g, gp, white, bm_fix
+
+
+def planar(o, sx, sz, ox=.5, oz=.5):
+    """uv ฉายจากด้านบน"""
+    uv = o.data.uv_layers.active or o.data.uv_layers.new(name='UVMap')
+    P = coords(o)
+    for l in o.data.loops:
+        p = P[l.vertex_index]
+        uv.data[l.index].uv = (p[0] / sx + ox, p[1] / sz + oz)
+    return o
+
+
+def deep_bowl(n, r, h, col, lip=.006, base=.52, m=None):
+    m = m or mat('plastic_' + n, col, .25)
+    t = .0032
+    out = [(0, .003), (r * base * .92, .003), (r * base, 0), (r * base + .004, .001)] + [(r * (base + (1 - base) * s ** .62), h * s) for s in np.linspace(.08, .94, 9)]
+    rim = [(r + .001, h - .004), (r + lip, h - .004), (r + lip + .0015, h - .001), (r + lip, h + .0015), (r + .001, h + .002)]
+    inn = [(r * (base + (1 - base) * s ** .62) - t, h * s + .001) for s in np.linspace(.96, .08, 9)] + [(r * base * .8, .006), (0, .0055)]
+    return white(lathe(n, out + rim + inn, 56, [m]))
+
+
+def steelbowl(n='steelbowl', r=.150, h=.092):
+    m = mat('steelbowl', '#c9ced2', .2, 1.)
+    a = np.linspace(0, 1, 14)
+    prof = lambda k, t: [(max(0, r * np.sin(s * 1.30) / np.sin(1.30) - t), h * (1 - np.cos(s * 1.30)) / (1 - np.cos(1.30)) + t * .7) for s in k]
+    o = lathe(n, prof(a, 0) + [(r + .007, h + .0005), (r + .0085, h + .002), (r + .007, h + .0036), (r + .001, h + .0036)] + prof(a[::-1], .0016), 72, [m])
+    return white(o)
+
+
+def slab(n='slab', L=.46, W=.32, H=.042):
+    """เขียงไม้หนาเก่า ขอบไม่เท่ากัน มีรอยแตก"""
+    m = mat('slabwood', '#ffffff', .6)
+    o = rbox('s', (L, W, H), .007, 3, g(0, H / 2, 0), mats=[m], uv=None)
+    mod(o, 'SUBSURF', levels=3, subdivision_type='SIMPLE')
+
+    def f(P):
+        s = np.sign(P[:, 0]) * np.exp(-((np.abs(P[:, 0]) - L / 2) / .02) ** 2)
+        P = P.copy()
+        P[:, 0] += s * .006 * (vnoise(np.c_[P[:, 1] * 14, P[:, 2] * 20, P[:, 0] * 2], 3) * 2 - 1)
+        q = np.sign(P[:, 1]) * np.exp(-((np.abs(P[:, 1]) - W / 2) / .02) ** 2)
+        P[:, 1] += q * .0035 * (vnoise(np.c_[P[:, 0] * 9, P[:, 2] * 20, P[:, 1] * 2], 5) * 2 - 1)
+        for y0, x0, d in ((.055, 1, .050), (-.075, -1, .032)):       # รอยแตกปลายไม้
+            k = np.exp(-((P[:, 1] - y0) / .0035) ** 2) * np.clip((np.sign(x0) * P[:, 0] - (L / 2 - d)) / d, 0, 1)
+            P[:, 0] -= x0 * k * .010
+            P[:, 2] -= np.where(P[:, 2] > H * .7, k * .006, 0)
+        return P
+    warp(o, f)
+    P = coords(o)
+    N = normals(o)
+    uv = o.data.uv_layers.active or o.data.uv_layers.new(name='UVMap')
+    for p in o.data.polygons:
+        nx, ny, nz = p.normal
+        for li in p.loop_indices:
+            x, y, z = P[o.data.loops[li].vertex_index]
+            uv.data[li].uv = (x / .62 + .5, y / .62 + .5) if abs(nz) > .6 else ((x / .62 + .5, z / .30 + .12) if abs(ny) > abs(nx) else (z / .62 + .2, y / .62 + .5))
+    auto_smooth(o, 38)
+    o.name = n
+    side = np.abs(N[:, 2]) < .6
+    return vcol(o, np.where(side[:, None], [.80, .74, .72], [1, 1, 1.]))
+
+
+def stove(n='stove', r=.118, h=.128):
+    """เตาถ่านดินเผาเล็ก มีช่องลมด้านหน้า ถ่านแดงข้างใน"""
+    clay, dark, rim = mat('claystove', '#ffffff', .8), mat('stovein', '#3b2219', .9), mat('stoverim', '#b98a6c', .8)
+    pr = [(0, 0), (r * .70, 0), (r * .74, .004), (r * .78, h * .30), (r * .92, h * .72), (r * 1.0, h * .94), (r * 1.02, h * .985), (r * .985, h), (r * .80, h * .995), (r * .765, h * .96), (r * .70, h * .62), (0, h * .60)]
+    b = lathe('b', pr, 60, [clay, dark, rim], midx_fn=lambda i, j: 2 if j in (6, 7, 8) else 1 if j >= 9 else 0)
+    c = rbox('c', (.078, .10, .040), .010, 3, g(0, .036, r * .80), mats=[dark])
+    b = cut(b, c)
+    ps = [b]
+    for k in range(3):                                # เดือยรองหม้อ
+        a = k / 3 * 2 * math.pi + .5
+        q = rbox('p', (.030, .024, .022), .006, 3, (math.cos(a) * r * .83, math.sin(a) * r * .83, h + .004), (0, 0, a), [rim])
+        ps.append(q)
+    for y in (.030, .088):                            # สายรัด
+        rr = np.interp(y / h, [0, .30, .72, .94], [r * .74, r * .78, r * .92, r]) + .0014
+        ps.append(lathe('t', [(rr - .001, y - .004), (rr, y - .004), (rr + .0006, y), (rr, y + .004), (rr - .001, y + .004)], 60, [mat('stoveband', '#8d8a86', .4, .8)]))
+    o = join(ps, n)
+    bm_fix(o)
+    return white(o)
+
+
+def coals(n='coals', r=.080, y=.080):
+    """ก้อนถ่าน (วางในเตา) สี: ดำขอบเทา เกมใส่แสงแดงเอง"""
+    rng = np.random.default_rng(5)
+    ps = []
+    for i in range(15):
+        a, d = i * 2.4, r * math.sqrt((i + .5) / 15) * .92
+        s = rng.uniform(.020, .030)
+        q = ico('k', s, g(d * math.cos(a), y + rng.uniform(0, .012), d * math.sin(a)), (1, .72, .62), 2, [mat('coal', '#4a4340', .9)], rot=tuple(rng.uniform(0, 3, 3)))
+        bumpy(q, .006, 60, i, 2)
+        ps.append(q)
+    return white(join(ps, n))
+
+
+def dish(n='dish', r=.148):
+    m = mat('dishpaint', '#ffffff', .2)
+    pr = [(0, .004), (r * .50, .004), (r * .52, 0), (r * .60, 0), (r * .62, .004), (r * .72, .010), (r * .90, .019), (r * .985, .0245), (r, .026), (r * .985, .0275), (r * .90, .022), (r * .72, .0135), (r * .64, .0095), (0, .0085)]
+    return planar(white(lathe(n, pr, 72, [m], smooth_n=60)), r * 2.04, r * 2.04)
+
+
+def heap(n, r=.036, bowl_h=.030, col='#fdfaf5', name='saltheap', top=.017):
+    b = deep_bowl('b', r, bowl_h, '#6f9fb0', lip=.0022, base=.55, m=mat('ceramic_' + n, '#e8f0f2', .2))
+    k = np.linspace(0, 1, 14)
+    s = lathe('s', [(r * .90 * (1 - q), bowl_h * .62 + top * (1 - (1 - q) ** 1.7)) for q in k], 40, [mat(name, col, .7)])
+    bumpy(s, .0022, 210, 3, 2)
+    return white(join([b, s], n))
+
+
+def towel(n='towel', L=.30, W=.20):
+    """ผ้าเช็ดมือพับสองทบ"""
+    ps = []
+    for k in range(2):
+        u, v = np.meshgrid(np.linspace(-.5, .5, 40), np.linspace(-.5, .5, 28))
+        d = np.minimum(.5 - np.abs(u), (.5 - np.abs(v)) * W / L) * L
+        z = .004 + k * .0062 + .0022 * np.sin(u * 13 + v * 4 + k) * np.sin(v * 9 + 1) - .0035 * np.exp(-(d / .008) ** 2)
+        P = np.stack([u * L * (1 - .03 * k) + .006 * np.sin(v * 8 + k), v * W * (1 - .05 * k) + .005 * np.sin(u * 9 + k * 2), z], -1)
+        o = grid_mesh('t', P, [mat('gingham', '#ffffff', .9)], uv_scale=(L * 7, W * 7))
+        mod(o, 'SOLIDIFY', thickness=.0045, offset=-1)
+        ps.append(o)
+    return white(join(ps, n))
+
+
+def icedtea(n='icedtea', r=.037, h=.135):
+    gl = mat('glass', '#eef6f8', .05, alpha=.22)
+    o = lathe('o', [(0, .003), (r * .80, 0), (r * .86, .004), (r, h), (r - .0012, h + .001), (r - .0024, h), (r * .80, .012), (0, .011)], 48, [gl])
+    t = lathe('t', [(0, .0125), (r * .79, .0125), (r * .845, h * .45), (r * .885, h * .80), (0, h * .80)], 48, [mat('tea', '#ffffff', .2)])
+    P = coords(t)
+    k = np.clip((P[:, 2] / h - .30) / .40, 0, 1)[:, None]
+    vcol(t, np.array([.86, .33, .09]) * (1 - k) + np.array([.95, .66, .38]) * k)
+    ps = [white(o), t]
+    rng = np.random.default_rng(2)
+    for i in range(5):
+        a = i * 1.9
+        q = rbox('i', (.021, .021, .019), .004, 3, g(.016 * math.cos(a), h * .80 + .003 + (i % 2) * .005, .016 * math.sin(a)), tuple(rng.uniform(-.5, .5, 3)), [mat('ice', '#f6ece0', .1)])
+        ps.append(white(q))
+    ps.append(white(tube('s', gp([(-.012, .02, .006), (.012, h * 1.32, -.010)]), .0032, 12, [mat('plastic_straw', '#d8453e', .3)])))
+    return join(ps, n)
+
+
+def herbs(n='herbs', k=30, L=.17, seed=1, col=((.20, .42, .10), (.33, .60, .16))):
+    """ผักชี/พาร์สลีย์ เป็นกำ ใบหยัก"""
+    rng = np.random.default_rng(seed)
+    V_, F_, C_ = [], [], []
+    ps = []
+    for i in range(k):
+        a = rng.uniform(-.42, .42)
+        l = L * rng.uniform(.70, 1.05)
+        base = np.array([rng.uniform(-.006, .006), rng.uniform(.004, .016), 0])
+        tip = base + [math.sin(a) * l * .9, rng.uniform(.004, .040), math.cos(a) * l]
+        mid = (base + tip) / 2 + [0, rng.uniform(.004, .018), 0]
+        if i % 2 == 0:
+            s = tube('s', gp(catmull([base, mid, tip], 8)), .0011, 6, [mat('stemgreen', '#7fae4e', .6)])
+            ps.append(white(s))
+        for j in range(5):                            # ใบแฉก
+            t = .52 + .12 * j + rng.uniform(-.03, .03)
+            c = base * (1 - t) ** 2 + 2 * mid * t * (1 - t) + tip * t * t if t < 1 else tip
+            r = rng.uniform(.013, .021)
+            th = a + (j % 2 * 2 - 1) * rng.uniform(.3, 1.1)
+            up = rng.uniform(-.5, .5)
+            m = 15
+            q = np.linspace(0, 2 * np.pi, m, endpoint=False)
+            rr = r * (.62 + .38 * np.abs(np.cos(q * 1.5)) ** .6) * (1 + .16 * np.cos(q * 9))
+            x, z = rr * np.sin(q), rr * np.cos(q) + r * .7
+            X = c[0] + x * math.cos(th) + z * math.sin(th)
+            Z = c[2] - x * math.sin(th) + z * math.cos(th)
+            Y = c[1] + .3 * r * np.cos(q) * up + .004 * np.cos(q * 3) + rng.uniform(0, .006)
+            b0 = len(V_)
+            V_ += [g(*p) for p in np.c_[X, Y, Z]] + [g(c[0] + math.sin(th) * r * .7, c[1] + .002, c[2] + math.cos(th) * r * .7)]
+            F_ += [(b0 + m, b0 + e, b0 + (e + 1) % m) for e in range(m)]
+            w = rng.random()
+            col_ = np.array(col[0]) * (1 - w) + np.array(col[1]) * w
+            C_ += [col_ * rng.uniform(.92, 1.08) for _ in range(m)] + [col_ * .8]
+    lf = mesh_obj('l', V_, F_, [mat('leafpaint', '#ffffff', .7)])
+    vcol(lf, np.array(C_))
+    return join([lf] + ps, n)
+
+
+def dish_tex():
+    """จานขาวลายดอกไม้เล็กรอบขอบ"""
+    from PIL import Image, ImageDraw
+    S, R = 2048, 1024
+    im = Image.new('RGB', (S, S), '#fbf8f3')
+    d = ImageDraw.Draw(im)
+    c = lambda a, r: (R + math.cos(a) * r * R / 1.02, R + math.sin(a) * r * R / 1.02)
+    for r, w, col in ((.985, 9, '#8fb7a4'), (.70, 5, '#d9d5d2')):
+        q = r * R / 1.02
+        d.ellipse((R - q, R - q, R + q, R + q), outline=col, width=w)
+    rng = np.random.default_rng(3)
+
+    def flower(x, y, s, col, a0):
+        for k in range(5):
+            a = a0 + k * 2 * math.pi / 5
+            px, py = x + math.cos(a) * s * .62, y + math.sin(a) * s * .62
+            d.ellipse((px - s * .46, py - s * .46, px + s * .46, py + s * .46), fill=col, outline='#b2566a', width=3)
+        d.ellipse((x - s * .28, y - s * .28, x + s * .28, y + s * .28), fill='#f2c14e', outline='#b2806a', width=2)
+
+    def leaf(x, y, a, s, col='#7aa668'):
+        p = [(x + math.cos(a) * s * t - math.sin(a) * w, y + math.sin(a) * s * t + math.cos(a) * w) for t, w in ((0, 0), (.3, s * .22), (.65, s * .20), (1, 0), (.65, -s * .20), (.3, -s * .22))]
+        d.polygon(p, fill=col, outline='#4f7a4c')
+    for k in range(8):
+        a = k * math.pi / 4 + .2
+        path = [c(a + t, .85 + .045 * math.sin(t * 9)) for t in np.linspace(-.27, .27, 24)]
+        d.line(path, fill='#6d9a63', width=6, joint='curve')
+        for t in np.linspace(-.25, .25, 9):
+            if abs(t) > .05:
+                x, y = c(a + t, .85 + .045 * math.sin(t * 9))
+                leaf(x, y, a + (1.9 if rng.random() < .5 else -.6) + rng.uniform(-.4, .4), 34)
+        x, y = c(a, .85)
+        flower(x, y, 58, '#ef9fb0' if k % 2 else '#f3b7a0', a)
+        for t in (-.17, .18):
+            x, y = c(a + t, .885 if t > 0 else .815)
+            flower(x, y, 30, '#f6c6cf', a + t)
+    im = im.resize((1024, 1024), Image.LANCZOS)
+    im.save(os.path.join(os.path.dirname(MODELS), 'textures', 'ink_dish.webp'), quality=92, method=5)
+
+
+# ------------------------------------------------------------ เห็ดตัวเอก: ดอกเต็ม + แผ่นหน้าตัด (รูปทรงเดียวกันพอดี)
+CAP = [(0, .0285), (.0125, .0280), (.0230, .0262), (.0310, .0236), (.0352, .0232), (.0372, .0262), (.0366, .0330), (.0322, .0430), (.0235, .0510), (.0120, .0552), (0, .0562)]
+STEM = [(0, 0), (.0112, 0), (.0138, .0030), (.0128, .0120), (.0130, .0220), (.0165, .0300), (0, .0310)]
+
+
+def mush(n='mush'):
+    c = lathe('c', CAP, 56, [mat('mushskin', '#ffffff', .5)], smooth_n=44)
+    P = coords(c)
+    a, rad = np.arctan2(P[:, 1], P[:, 0]), np.hypot(P[:, 0], P[:, 1])
+    under = (P[:, 2] < .0252) & (rad < .0338)
+    q = fbm(P * 105, 3, 7)
+    col = mix(hexc('#c98d58'), hexc('#a56a3a'), sstep(.46, .60, q) * .85)
+    col = mix(col, hexc('#dcae7c'), sstep(.045, .056, P[:, 2]) * .55)
+    col = mix(col, hexc('#efd9b8'), sstep(.0285, .0235, P[:, 2]) * .85)
+    col[under] = mix(hexc('#6d4630'), hexc('#a87a58'), (.5 + .5 * np.sin(a * 28)))[under]
+    vcol(c, col)
+    s = lathe('s', STEM, 36, [mat('mushskin', '#ffffff', .5)], smooth_n=26)
+    P = coords(s)
+    vcol(s, mix(hexc('#e2cba8'), hexc('#f8eedb'), sstep(.0, .020, P[:, 2]) * (.75 + .25 * np.sin(np.arctan2(P[:, 1], P[:, 0]) * 11))))
+    return join([c, s], n)
+
+
+def _section():
+    s = catmull(np.array(STEM[1:-1]), 30)
+    s = s[s[:, 1] < .0268]
+    top = catmull(np.array(CAP), 90)
+    top = top[np.argmax(top[:, 0]):]
+    und = catmull(np.array(CAP), 90)
+    und = und[:np.argmax(und[:, 0])]
+    und = und[und[:, 0] > .0150]
+    half = np.r_[s, und, top]
+    half[:, 0] = np.maximum(half[:, 0], 0)
+    return np.r_[half, (half * [-1, 1])[::-1]]
+
+
+def mush_cut(n='mush_cut', th=.0048):
+    import bmesh as B
+    Q = _section()
+    keep = [0]
+    for i in range(1, len(Q)):
+        if np.linalg.norm(Q[i] - Q[keep[-1]]) > .0004:
+            keep.append(i)
+    Q = Q[keep]
+    if np.linalg.norm(Q[0] - Q[-1]) < .0004:
+        Q = Q[:-1]
+    m = len(Q)
+    ps = []
+    for z in (th / 2, -th / 2):                       # หน้าตัดสองด้าน (จุดแยกจากขอบ สีจะได้ไม่ปน)
+        from mathutils.geometry import tessellate_polygon
+        bm = B.new()
+        vs = [bm.verts.new(g(x, y, z)) for x, y in Q]
+        for t in tessellate_polygon([[Vector((x, y, 0)) for x, y in Q]]):
+            bm.faces.new([vs[i] for i in t])
+        B.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.normal_update()
+        if sum(k.normal.y * k.calc_area() for k in bm.faces) * z > 0:      # หันออก (เกม z = -y)
+            B.ops.reverse_faces(bm, faces=bm.faces)
+        ps.append(white(planar_y(bm_obj('f', bm, [mat('mushcut', '#ffffff', .6)], smooth=False), .080, .060)))
+    V_ = [g(x, y, th / 2) for x, y in Q] + [g(x, y, -th / 2) for x, y in Q]
+    e = mesh_obj('e', V_, [(i, m + i, m + (i + 1) % m, (i + 1) % m) for i in range(m)], [mat('mushskin', '#ffffff', .5)])
+    bm_fix(e)
+    P = coords(e)
+    vcol(e, np.where((P[:, 2] < .0275)[:, None], hexc('#efe0c4'), hexc('#c08650')))
+    return join(ps + [e], n)
+
+
+def planar_y(o, sx, sy):
+    uv = o.data.uv_layers.active or o.data.uv_layers.new(name='UVMap')
+    P = coords(o)
+    for l in o.data.loops:
+        p = P[l.vertex_index]
+        uv.data[l.index].uv = (p[0] / sx + .5, p[2] / sy + .02)
+    return o
+
+
+def mush_tex():
+    from PIL import Image, ImageDraw, ImageFilter
+    W, H = 1024, 1024
+    p = lambda x, y: ((x / .080 + .5) * W, (.98 - y / .060) * H)                       # glTF กลับแกน v
+    im = Image.new('RGB', (W, H), '#c08650')
+    Q = [p(*q) for q in _section()]
+    m = Image.new('L', (W, H), 0)
+    ImageDraw.Draw(m).polygon(Q, fill=255)
+    inner = m.filter(ImageFilter.MinFilter(15))
+    fl = Image.new('RGB', (W, H), '#f7eedd')
+    d = ImageDraw.Draw(fl)
+    rng = np.random.default_rng(4)
+    for i in range(26):                               # เส้นใยในเนื้อ
+        x = rng.uniform(-.010, .010)
+        d.line([p(x * (1 + .5 * t), .002 + .036 * t) for t in np.linspace(0, 1, 9)], fill='#ecdcc2', width=int(rng.integers(3, 7)))
+    for i in range(20):
+        a = rng.uniform(-1.3, 1.3)
+        r0, r1 = rng.uniform(.004, .010), rng.uniform(.014, .024)
+        d.line([p(math.sin(a) * r * 1.25, .030 + math.cos(a) * r * .9) for r in np.linspace(r0, r1, 6)], fill='#efe1c9', width=int(rng.integers(4, 9)))
+    for s in (1, -1):                                 # ครีบใต้หมวก
+        g0 = [p(s * x, y) for x, y in ((.0142, .0270), (.0235, .0252), (.0318, .0226), (.0350, .0240), (.0330, .0288), (.0250, .0324), (.0160, .0322))]
+        gm = Image.new('L', (W, H), 0)
+        ImageDraw.Draw(gm).polygon(g0, fill=255)
+        gl = Image.new('RGB', (W, H), '#9a6a4a')
+        dg = ImageDraw.Draw(gl)
+        for k in range(17):
+            x = .0145 + k * .00125
+            dg.line([p(s * x, .0215), p(s * (x - .0010), .0336)], fill='#6b4431' if k % 2 else '#b98a66', width=6)
+        dg.line([p(s * x, y) for x, y in ((.0155, .0322), (.0250, .0324), (.0330, .0288), (.0352, .0240))], fill='#5d3b2b', width=9)
+        fl.paste(gl, (0, 0), gm)
+    im.paste(fl, (0, 0), inner)
+    im.save(os.path.join(os.path.dirname(MODELS), 'textures', 'ink_mush.webp'), quality=92, method=5)
+
+
+LIST = dict(mush=mush, mush_cut=mush_cut, bowl_red=lambda: deep_bowl('bowl_red', .115, .086, '#d63a35'), bowl_pink=lambda: deep_bowl('bowl_pink', .112, .076, '#e87a92'), bowl_teal=lambda: deep_bowl('bowl_teal', .120, .080, '#3f9fa6'),
+            bowl_yellow=lambda: deep_bowl('bowl_yellow', .090, .060, '#eab447'), steelbowl=steelbowl, slab=slab, stove=stove, coals=coals, dish=dish,
+            saltdish=lambda: heap('saltdish'), pepperdish=lambda: heap('pepperdish', col='#5a4a40', name='pepperheap', top=.012), towel=towel, icedtea=icedtea,
+            herbs=herbs, herbs2=lambda: herbs('herbs2', 24, .15, 7, ((.30, .46, .12), (.52, .68, .22))))
+
+if __name__ == '__main__':
+    reset()
+    dish_tex()
+    mush_tex()
+    objs = []
+    for i, (k, f) in enumerate(LIST.items()):
+        o = f()
+        o.name = k
+        o.location = ((i % 5) * .5, (i // 5) * .5, 0)
+        objs.append(o)
+    bpy.context.view_layer.update()
+    print('TRIS', sorted(((tris([o]), o.name) for o in objs), reverse=True))
+    for o in objs:
+        o.location = (0, 0, 0)
+    export(os.path.join(MODELS, 'ink_props.glb'), objs)

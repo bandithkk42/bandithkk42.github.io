@@ -48,6 +48,12 @@ export class InkFood extends Food {
     if (!p.cookM) { p.cookM = []; p.o.traverse(q => { if (q.isMesh && !Array.isArray(q.material) && q.material.userData.toon?.map) { q.material = cookMaterial(q.material, this.mat(to), { sides, mask: mask ? this.mat(mask).userData.toon.map : null }); p.cookM.push(q); } }); const r0 = p.onReset; p.onReset = pp => { r0?.(pp); for (const q of p.cookM) q.material.userData.set({}); }; }
     for (const q of p.cookM) { q.material.userData.set(o); if (q.morphTargetInfluences) q.morphTargetInfluences[0] = o.morph ?? 0; } return p;
   }
+  /** ตัดชิ้นงานด้วยระนาบโลก: ส่วนที่อยู่ฝั่ง n ของจุด p หายไป (เรียกหลังวางตำแหน่งแล้ว) */
+  cut(prop, p, n) {
+    if (!prop.cutM) { prop.cutM = []; prop.o.traverse(q => { if (!q.isMesh) return; const f = m => { const c = toon({ ...m.userData.toon, name: m.name + '_cut', clip: true, side: THREE.DoubleSide, uniforms: { ...(m.userData.toon.uniforms ?? {}), uClip: U(new THREE.Vector4(0, 0, 0, 99)) } }); return c; }; q.material = Array.isArray(q.material) ? q.material.map(f) : f(q.material); prop.cutM.push(q); }); const r0 = prop.onReset; prop.onReset = pp => { r0?.(pp); for (const q of prop.cutM) for (const m of [q.material].flat()) m.uniforms.uClip.value.set(0, 0, 0, 99); }; }
+    prop.o.updateWorldMatrix(true, true); const N = new THREE.Vector3(...arr(n)).normalize(), P = new THREE.Vector3(...arr(p));
+    for (const q of prop.cutM) { const e = q.matrixWorld.elements, x = N.x * e[0] + N.y * e[1] + N.z * e[2], y = N.x * e[4] + N.y * e[5] + N.z * e[6], z = N.x * e[8] + N.y * e[9] + N.z * e[10], d = N.dot(P) - (N.x * e[12] + N.y * e[13] + N.z * e[14]); for (const m of [q.material].flat()) m.uniforms.uClip.value.set(x, y, z, d); } return prop;
+  }
   sheet(geo, mat) { const s = new Sheet(this.S, geo, mat); s.m.castShadow = !mat.transparent; tag(s.m); return s; }
   slices(name, items, roll, { drop = .22 } = {}) {
     const L = this.once('slices_' + name, () => []), src = this.mesh(name);

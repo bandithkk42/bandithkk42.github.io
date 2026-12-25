@@ -15,6 +15,13 @@ const FN = ['index', 'middle', 'ring', 'pinky'], SPREAD = [1, .2, -.55, -1.25];
 export const ANCHOR = { grip: new Vector3(.082, -.030, .002), tip: new Vector3(.150, -.052, .020), palm: new Vector3(.060, -.017, 0), wrist: new Vector3(0, 0, 0) };
 const hash = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
+/** ผิวหน้าเสื้อด้านหน้า (ท่าตั้งต้น, เมตร) */
+const CHEST = [[1.02, .097, .139], [1.08, .097, .137], [1.14, .104, .142], [1.19, .108, .146], [1.235, .099, .143], [1.275, .077, .128], [1.305, .058, .104], [1.335, .045, .082], [1.37, .032, .062]];
+const chestZ = (x, y) => { let i = 0; while (i < CHEST.length - 2 && y > CHEST[i + 1][0]) i++; const [a, b] = [CHEST[i], CHEST[i + 1]], k = clamp((y - a[0]) / (b[0] - a[0]), 0, 1), w = a[2] + (b[2] - a[2]) * k; return (a[1] + (b[1] - a[1]) * k) * Math.sqrt(Math.max(0, 1 - (x / w) ** 2)); };
+
+/** จุดแตะ: ปลายนิ้วที่ใช้ */
+const TIPS = { index: ['index'], middle: ['middle'], thumb: ['thumb'], touch: ['index', 'middle', 'ring'], nip: ['index', 'thumb'], pinch3: ['index', 'middle', 'thumb'] };
+
 export class InkChar {
   constructor(gltf, name = 'girl', dress = null) {
     this.name = name; this.ink = true; this.root = new THREE.Group(); this.root.name = 'char_' + name; this.b = {}; this.m = {};
@@ -99,10 +106,18 @@ export class InkChar {
     let bl = 0; if (p.blink) { const T = 3.3 + hash(Math.floor(p.seed * 7 + 1)) * .8, c = this.t + p.seed * 1.7, i = Math.floor(c / T), x = c - (i + .45 + .4 * hash(i + p.seed)) * T; bl = x > -.09 && x < .15 ? 1 - Math.min(1, Math.abs(x - .02) / (x < .02 ? .08 : .11)) ** 1.5 : 0; }
     this.faceKit.draw(p.face, this.gaze, bl, Math.atan2(d.x, d.z));
   }
-  /** ผมห้อยตามแรงโน้มถ่วง + แกว่งเบา ๆ */
+  /** ผมห้อยตามแรงโน้มถ่วง + แกว่งเบา ๆ  ปอยข้างพาดบนหน้าอก ไม่จมเข้าเสื้อ */
   #hair() {
-    const H = this.rig.hang; if (!H) return; const hq = this.headQ(), t = this.t, sw = this.p.sway;
-    for (const [n, k, i] of H) { const b = this.b[n]; if (!b) continue; const d0 = this.rig.hangDir?.[n] ? new Vector3(...this.rig.hangDir[n]) : new Vector3(0, -1, 0), a = d0.clone().applyQuaternion(hq), g = new Vector3(Math.sin(t * 1.3 + i) * .020 + sw * (i * .02 + .05), -1, Math.cos(t * 1.1 + i * 1.7) * .014).normalize(), to = a.clone().lerp(g, k).normalize(); this.#world(n, Q().setFromUnitVectors(a, to).multiply(hq)); }
+    const H = this.rig.hang; if (!H) return; const hq = this.headQ(), t = this.t, sw = this.p.sway, k0 = this.p.scale;
+    const cq = this.b.chest.getWorldQuaternion(Q()).multiply(this.rq.chest.clone().invert()), ci = cq.clone().invert(), c0 = this.b.chest.getWorldPosition(new Vector3()), r0 = this.rp.chest;
+    for (const [n, k, i] of H) {
+      const b = this.b[n]; if (!b) continue; const d0 = this.rig.hangDir?.[n] ? new Vector3(...this.rig.hangDir[n]) : new Vector3(0, -1, 0), a = d0.clone().applyQuaternion(hq), g = new Vector3(Math.sin(t * 1.3 + i) * .020 + sw * (i * .02 + .05), -1, Math.cos(t * 1.1 + i * 1.7) * .014).normalize(), to = a.clone().lerp(g, k).normalize();
+      if (n[0] === 'l' && n[2] !== '1') { // จุดปลายท่อนในพิกัดอก: ดันออกมาหน้าเสื้อ
+        const L = (n[2] === '2' ? .074 : .090) * k0, p = b.getWorldPosition(new Vector3()), e = p.clone().addScaledVector(to, L).sub(c0).divideScalar(k0).applyQuaternion(ci).add(r0), z = chestZ(e.x, e.y) + (n[2] === '2' ? .010 : .008);
+        if (e.y < 1.345 && e.z < z) { e.z = z; to.copy(e.sub(r0).applyQuaternion(cq).multiplyScalar(k0).add(c0).sub(p)).normalize(); }
+      }
+      this.#world(n, Q().setFromUnitVectors(a, to).multiply(hq));
+    }
   }
 
   #arm(side, a) {
@@ -112,7 +127,7 @@ export class InkChar {
     const goal = g => {
       if (!g.ik) { loose(g); arm.updateWorldMatrix(false, true); const s0 = arm.getWorldPosition(new Vector3()), w = hand.getWorldPosition(new Vector3()), pole = fore.getWorldPosition(new Vector3()).sub(s0), n = w.clone().sub(s0).normalize(); pole.addScaledVector(n, -pole.dot(n)); return { q: hand.getWorldQuaternion(Q()).multiply(this.rq['hand_' + side].clone().invert()).multiply(B0), w, pole: pole.length() > .006 * k ? pole : this.dir(s * .35, -.5, -.8) }; }
       const F = v3(g.f ?? [0, 0, 1]).normalize(), D = v3(g.d ?? [0, -1, 0]); D.addScaledVector(F, -D.dot(F)).normalize();
-      const N = D.clone().negate(), q = Q().setFromRotationMatrix(new Matrix4().makeBasis(F, N, new Vector3().crossVectors(F, N))), an = (Array.isArray(g.anchor) ? v3(g.anchor) : (ANCHOR[g.anchor] ?? ANCHOR.grip).clone()); if (s < 0) an.z *= -1;
+      const N = D.clone().negate(), q = Q().setFromRotationMatrix(new Matrix4().makeBasis(F, N, new Vector3().crossVectors(F, N))), an = Array.isArray(g.anchor) && typeof g.anchor[0] === 'number' ? v3(g.anchor) : TIPS[g.anchor] || Array.isArray(g.anchor) ? this.tipAnchor(TIPS[g.anchor] ?? g.anchor, g.pose) : (ANCHOR[g.anchor] ?? ANCHOR.grip).clone(); if (s < 0) an.z *= -1;
       return { q, w: v3(g.p).sub(an.multiplyScalar(k).applyQuaternion(q)), pole: g.pole ? v3(g.pole) : this.dir(s * .42, -1, -.30) };
     };
     const G = goal(a); let fing = HANDS[a.lock] ?? pose(a.pose);
@@ -135,6 +150,18 @@ export class InkChar {
     const swing = rel.clone().multiply(qa(X, tw).invert()), up = new Vector3(s, 0, 0).applyQuaternion(swing), wf = Math.asin(clamp(-new Vector3(up.x, up.y, up.z).applyQuaternion(qa(X, -tw)).y, -1, 1)), el = Math.acos(clamp(e.dot(f), -1, 1)), C2 = this.rig.corr, w = (n, ang) => clamp((1 - Math.cos(Math.max(0, ang))) / (1 - Math.cos(C2[n][1])), 0, 1.15);
     this.dbg ??= {}; this.dbg[side] = { tw, wf, el, st };
     for (const o of this.morphs[side]) for (const n in o.morphTargetDictionary) { const i = o.morphTargetDictionary[n]; if (!C2[n]) continue; o.morphTargetInfluences[i] = n === 'wristF' ? w(n, wf) : n === 'wristB' ? w(n, -wf) : n === 'elbow' ? w(n, el) : n === 'thumb3' ? w(n, fing.th[3]) : w(n, fing.f[FN.indexOf(n.slice(0, -1))][1]); }
+  }
+
+  /** ตำแหน่งหน้าปลายนิ้ว (เฉลี่ยหลายนิ้วได้) ในแกนมือ ตามท่านิ้วที่ใช้ -> ให้ปลายนิ้วแตะของได้พอดี */
+  tipAnchor(names, P) {
+    P = pose(P); const o = new Vector3(), A = this.ax.L, r = this.rp, w = r.hand_L;
+    for (const n of names) {
+      const J = [1, 2, 3].map(k => r[`${n}${k}_L`].clone().sub(w)); J.push(new Vector3(...this.rig.tip[n])); const i = FN.indexOf(n), [op, ad, m, ip] = P.th;
+      const q = n === 'thumb' ? [qa(new Vector3(1, 0, 0), op).multiply(qa(Y, ad)), qa(A.thumb2, m), qa(A.thumb3, ip)] : [qa(Y, SPREAD[i] * P.sp).multiply(qa(A[n + 1], P.f[i][0])), qa(A[n + 2], P.f[i][1]), qa(A[n + 3], P.f[i][2])];
+      const R = Q(), p = J[0].clone(); for (let k = 0; k < 3; k++) { R.multiply(q[k]); p.add(J[k + 1].clone().sub(J[k]).applyQuaternion(R)); }
+      const up = new Vector3(...this.rig.up[n]).applyQuaternion(R), al = J[3].clone().sub(J[2]).normalize().applyQuaternion(R); o.add(p.addScaledVector(up, -.0062).addScaledVector(al, -.0045));
+    }
+    return o.multiplyScalar(1 / names.length);
   }
 
   #fingers(side, P) {

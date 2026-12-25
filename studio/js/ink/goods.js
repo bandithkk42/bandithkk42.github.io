@@ -4,7 +4,23 @@ import { toon, tag } from './toon.js';
 
 /** หน้าตาตามชื่อวัสดุ (regex, ค่าของ toon) ตัวแรกที่ตรงชนะ */
 export const LOOKS = [
-  [/^steel|^tray/, { shadeK: [.46, .50, .60], spec: [.9, .90, .02, 0], th: .22 }],
+  [/^steelbowl/, { base: '#c3c8d0', shadeK: [.74, .76, .82], th: .0, alb: `void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ float an = atan( vO.z, vO.x ), r = length( vO.xz ); vec2 q = vec2( cos( an ), sin( an ) ); float a = n2( q*5.+r*3. )*.55+n2( q*13.+9. )*.30+n2( q*31.+4. )*.15;
+      tex *= mix( vec3( .36,.37,.42 ), vec3( .80,.81,.86 ), smoothstep( .30,.44,a ) ); tex = mix( tex, vec3( 1.22 ), smoothstep( .57,.66,a ) ); tex *= mix( .80, 1.06, smoothstep( .0,.09,vO.y ) ); }` }],
+  [/^plastic/, { shadeK: [.66, .42, .50], spec: [.85, .945, .010, 0] }],
+  [/^slabwood/, { base: '#ffffff', shadeK: [.60, .46, .46] }],
+  [/^mushcut/, { base: '#ffffff', shadeK: [.86, .78, .76] }],
+  [/^mushskin/, { shadeK: [.68, .52, .52], spec: [.22, .962, .02, 60], specN: .2 }],
+  [/^gingham/, { base: '#ffffff', shadeK: [.70, .62, .72] }],
+  [/^claystove/, { base: '#e2a886', shadeK: [.58, .42, .42] }],
+  [/^dishpaint/, { base: '#ffffff', shadeK: [.76, .72, .80], spec: [.9, .962, .006, 0] }],
+  [/^coal/, { base: '#ffffff', shadeK: [.7, .6, .6], emit: '#b0b0b0', alb: 'void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ float q = n3( vO*64.+vec3( 0.,uTime*.35,0. ) ), e = smoothstep( .47,.56,q ); tex = mix( vec3( .045,.036,.036 ), mix( vec3( .95,.16,.02 ), vec3( 1.,.62,.16 ), smoothstep( .60,.70,q ) ), e ); tex = mix( tex, vec3( .34,.31,.30 ), smoothstep( .33,.26,q ) ); }' }],
+  [/^stovein/, { shadeK: [.6, .5, .5] }],
+  [/^saltheap/, { shadeK: [.80, .78, .86], alb: 'void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ tex *= mix( .86, 1.04, smoothstep( .35,.5,n2( vO.xz*1500. ) ) ); }' }],
+  [/^leafpaint/, { shadeK: [.42, .56, .38], side: THREE.DoubleSide, line: .8 }],
+  [/^tea/, { shadeK: [.72, .56, .50], spec: [.6, .95, .01, 0] }],
+  [/^ice/, { shadeK: [.86, .78, .74], spec: [1, .93, .01, 0] }],
+  [/^steel|^tray/, { base: '#b9a7a1', shadeK: [.62, .55, .57], spec: [.8, .962, .008, 0], th: .10, user: `void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){
+      vec3 r = reflect( -V, n ); float q = r.y*1.15+r.x*.75+vO.z*1.6+vO.y*2.2, a = smoothstep( -.5,.6,sin( q*4.3+.6 ) ), b = smoothstep( .84,.92,sin( q*3.1+1.9 ) ); c *= mix( vec3( .56,.50,.52 ), vec3( 1.04 ), a ); c = mix( c, vec3( .95,.92,.89 ), b*.62*mix( .4,1.,lit ) ); }` }],
   [/^castiron/, { shadeK: [.42, .40, .46], spec: [.35, .90, .03, 0] }],
   [/^brass|^gold/, { shadeK: [.60, .46, .36], spec: [.9, .90, .02, 0] }],
   [/^ceramic|^eggshell|^mash/, { shadeK: [.72, .66, .70], spec: [.8, .965, .008, 0] }],
@@ -22,7 +38,7 @@ export const LOOKS = [
 const look = n => (LOOKS.find(([r]) => r.test(n)) ?? [0, { shadeK: [.64, .50, .50] }])[1];
 
 /** ลายวาดใหม่แทนลายเดิม (uv เดิม) */
-export const FOODTEX = { beef_raw: 'ink_f_beef_raw', beef_seared: 'ink_f_beef_seared', pastry_raw: 'ink_f_pastry_raw', pastry_baked: 'ink_f_pastry_baked', pastry_mask: 'ink_f_mask' };
+export const FOODTEX = { beef_raw: 'ink_f_beef_raw', beef_seared: 'ink_f_beef_seared', pastry_raw: 'ink_f_pastry_raw', pastry_baked: 'ink_f_pastry_baked', pastry_mask: 'ink_f_mask', slabwood: 'ink_board', gingham: 'ink_gingham', claystove: 'ink_clay', dishpaint: 'ink_dish', mushcut: 'ink_mush' };
 const ftex = {};
 export async function loadFoodTex(assets) { await Promise.all(Object.entries(FOODTEX).map(async ([k, f]) => { const t = await assets.texture(f + '.webp', k !== 'pastry_mask'); t.anisotropy = 8; ftex[k] = t; })); }
 const done = new Map();

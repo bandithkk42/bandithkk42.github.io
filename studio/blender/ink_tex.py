@@ -135,11 +135,11 @@ def board():
     im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
     d = ImageDraw.Draw(im, 'RGBA')
     r = np.random.default_rng(6)
-    for _ in range(260):
+    for _ in range(120):
         x, y = r.normal(.5, .20) * w, r.normal(.5, .22) * h
-        an, L = r.normal(1.35, .25), r.uniform(40, 230)
-        c = (74, 32, 12, int(r.uniform(50, 130))) if r.random() < .6 else (244, 200, 140, int(r.uniform(40, 100)))
-        d.line([(x, y), (x + math.cos(an) * L, y + math.sin(an) * L)], fill=c, width=int(r.integers(1, 4)))
+        an, L = r.normal(1.35, .25), r.uniform(40, 190)
+        c = (74, 32, 12, int(r.uniform(30, 90))) if r.random() < .7 else (244, 200, 140, int(r.uniform(20, 55)))
+        d.line([(x, y), (x + math.cos(an) * L, y + math.sin(an) * L)], fill=c, width=int(r.integers(1, 3)))
     save('board', np.asarray(im, float) / 255, 90)
 
 
