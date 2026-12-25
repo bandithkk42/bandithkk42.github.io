@@ -21,7 +21,10 @@ def load(p, mp3=None):
     return np.stack([x, x], 1) if x.ndim == 1 else x
 
 
-def limiter(x, ceil=.81, look=.004, rel=.09):
+CEIL, CEIL_NATURE = .81, .6      # เพดานพีก: เสียงไฟแตกกับน้ำมันเดือดแหลมมาก พอแปลงเป็น AAC พีกเด้งขึ้นราว 2.5 dB จึงเผื่อไว้มากกว่า
+
+
+def limiter(x, ceil=CEIL, look=.004, rel=.09):
     pk = np.abs(x).max(1)
     g = np.minimum(1, ceil / np.maximum(pk, 1e-9))
     g = minimum_filter1d(g, int(look * SR) * 2 + 1)
@@ -84,7 +87,7 @@ def main():
     mix = (0 if '--sfx-only' in a else 1) * mu * duck[:, None] * g(MUSIC_DB) + (0 if '--music-only' in a else 1) * (fx + amb) * g(SFX_DB)
     for _ in range(3):
         mix *= g(target - lufs(mix))
-        mix = limiter(mix)
+        mix = limiter(mix, CEIL if mu.any() else CEIL_NATURE)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     wavfile.write(out, SR, (np.clip(mix, -1, 1) * 32767).astype(np.int16))
     db = lambda x: f'{lufs(x):.1f}' if np.abs(x).max() > 1e-6 else '-'
