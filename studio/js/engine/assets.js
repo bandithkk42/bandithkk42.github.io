@@ -2,18 +2,21 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { styleMaterial } from './core.js';
 import { Character } from './character.js';
 
 export class Assets {
   constructor(base = 'assets/', gl) {
     this.base = base; this.gl = gl;
-    this.lib = {}; this.gltf = {}; this.env = {}; this.tex = {};
-    this.gltfLoader = new GLTFLoader(); this.hdr = new HDRLoader(); this.tl = new THREE.TextureLoader();
+    this.lib = {}; this.gltf = {}; this.env = {}; this.tex = {}; this.jobs = {};
+    this.gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); this.onBytes = null;      // โมเดลถูกบีบด้วย tools/pack_models.mjs
+    this.hdr = new HDRLoader(); this.tl = new THREE.TextureLoader();
   }
-  async model(name) {
-    if (this.gltf[name]) return this.gltf[name];
-    const g = await this.gltfLoader.loadAsync(`${this.base}models/${name}.glb`);
+  /** ขอซ้ำพร้อมกันได้ โหลดไฟล์ครั้งเดียว */
+  model(name) { return this.jobs[name] ??= this.#model(name); }
+  async #model(name) {
+    const g = await this.gltfLoader.loadAsync(`${this.base}models/${name}.glb`, e => this.onBytes?.(name, e.loaded));
     g.scene.traverse(o => {
       if (!o.isMesh) return;
       o.castShadow = o.receiveShadow = true;

@@ -2,7 +2,7 @@
 
 หน่วยเป็นเมตร, Z ชี้ขึ้น, ตัวละครหันหน้าไปทาง -Y  (พอ export เป็น glTF จะกลายเป็น Y ขึ้น หน้าหัน +Z)
 """
-import math, os, random
+import math, os, random, shutil, subprocess
 import bpy, bmesh
 import numpy as np
 from mathutils import Vector, Matrix, Quaternion, Euler
@@ -767,6 +767,8 @@ def export(path, roots, anim=False, skins=True, morph=True, img='WEBP', quality=
     logging.disable(logging.CRITICAL)
     bpy.ops.export_scene.gltf(**kw)
     logging.disable(logging.NOTSET)
+    if shutil.which('node'):      # บีบไฟล์ให้เกมโหลดเร็ว (รูปทรงเท่าเดิม)
+        subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'pack_models.mjs'), path])
     print(f'EXPORT {os.path.basename(path)}  {os.path.getsize(path) / 1024:.0f} KB  tris={tris(objs)}  nodes={len(objs)}')
 
 

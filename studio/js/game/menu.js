@@ -12,7 +12,7 @@ export class Menu {
     const big = (ic, a, b, go, cls = '') => el('button.mb' + cls, { onclick: () => { app.snd.sfx('pop'); app.go(...go); } }, icon(ic, 30), el('span', {}, el('b', {}, a), el('small', {}, b)));
     this.root = el('div.menu', {},
       el('div.logo', {}, el('b', {}, 'โลกจิ๋ว'), el('span', {}, 'สตูดิโอ')),
-      el('div.m-side', {}, app.soundButton(), ibtn('gear', 'ตั้งค่า', () => app.settings()), document.documentElement.requestFullscreen ? ibtn('full', 'เต็มจอ', () => app.fullscreen()) : null),
+      el('div.m-side', {}, app.soundButton(), ibtn('gear', 'ตั้งค่า', () => app.settings()), el('claude-share', { hidden: true }, ibtn('share', 'แชร์เกม', () => { })), document.documentElement.requestFullscreen ? ibtn('full', 'เต็มจอ', () => app.fullscreen()) : null),
       el('div.m-list', {},
         app.list.length > 1 ? el('div.eps', {}, ...app.list.map(q => el('button.ep' + (q.id === ep.id ? '.on' : ''), { onclick: () => q.id !== ep.id && app.open(q.id) }, el('img', { src: `episodes/${q.id}/${q.cover}`, alt: '' }), el('span', {}, q.title)))) : null,
         big('play', 'ดูคลิป', `${ep.title} · ${mmss(D.duration)} นาที`, ['watch'], '.red'),

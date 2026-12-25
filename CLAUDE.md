@@ -33,6 +33,7 @@ Paths below are relative to `studio/`. First time on a machine: `bash tools/setu
 
 - Rebuilding `blender/kitchen.py` changes the light-map UVs, so bake again: `cd blender && for m in day night; do $PY bake.py kitchen $m --lm lmF 1024 32; done` (use the absolute path of the Python).
 - After changing `blender/goods.py` run `blender/lod.py` (light far-away versions in `goods_lo.glb`).
+- Build scripts export through `lib.export`, which also shrinks the `.glb` (lossless meshopt, `tools/pack_models.mjs`). The game reads packed and unpacked files alike.
 - Build scripts overwrite `blender/scenes/*.blend`. If the owner edited a .blend by hand, ask before running its script.
 - Do not edit `js/` or `episodes/` with broken code while a render runs: it reloads the page every 30 segments.
 - `goods` models are reused by the market stalls; check the market after changing one.

@@ -62,8 +62,7 @@ export class Stage {
 
   async #loadSet(name) {
     const def = SETS[name];
-    await Promise.all((def.needs ?? []).map(m => this.assets.model(m)));
-    const g = await this.assets.model(def.model), set = { def, name, group: new THREE.Group(), nodes: {}, maps: {}, envs: {}, lm: [], sky: {}, glow: [], dress: new THREE.Group() };
+    const [g] = await Promise.all([def.model, ...(def.needs ?? [])].map(m => this.assets.model(m))), set = { def, name, group: new THREE.Group(), nodes: {}, maps: {}, envs: {}, lm: [], sky: {}, glow: [], dress: new THREE.Group() };
     set.group.add(g.scene, set.dress);
     const keys = new Set();
     g.scene.traverse(o => {
