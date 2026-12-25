@@ -302,7 +302,70 @@ def foliage():
     save('foliage', np.asarray(im, float) / 255)
 
 
-ALL = dict(wall=wall, plank=plank, floor=floor, table=table, board=board, weave=weave, cloth=cloth, cloth2=cloth2, brick=brick, clay=clay, garden=garden, foliage=foliage)
+def vor(N, k, seed, jit=.75):
+    """เซลล์สุ่มไร้รอยต่อ -> (ระยะถึงขอบ 0.., เลขเซลล์, เวกเตอร์จากกลางเซลล์)"""
+    from scipy.spatial import cKDTree
+    r = np.random.default_rng(seed)
+    g = np.stack(np.meshgrid(np.arange(k), np.arange(k), indexing='ij'), -1).reshape(-1, 2) + .5 + (r.random((k * k, 2)) - .5) * jit
+    g[:, 1] += (np.floor(g[:, 0]) % 2) * .5
+    P = np.concatenate([g + [a * k, b * k] for a in (-1, 0, 1) for b in (-1, 0, 1)])
+    y, x = np.meshgrid(np.arange(N) / N * k, np.arange(N) / N * k, indexing='ij')
+    w = (noise(N, N, 9, 9, seed + 1, 3) - .5) * .30, (noise(N, N, 9, 9, seed + 2, 3) - .5) * .30
+    q = np.stack([y + w[0], x + w[1]], -1).reshape(-1, 2)
+    d, i = cKDTree(P).query(q, 2)
+    a, b = P[i[:, 0]], P[i[:, 1]]
+    e = ((q - (a + b) / 2) * (a - b)).sum(1) / np.linalg.norm(a - b, axis=1)
+    return e.reshape(N, N), (i[:, 0] % (k * k)).reshape(N, N), (q - a).reshape(N, N, 2)
+
+
+def ground():
+    """ถนนตลาด: หินแบนวางห่าง ๆ บนดิน มีหญ้าแซม"""
+    N = 1536
+    e, c, v = vor(N, 6, 3)
+    r = np.random.default_rng(8)
+    n1, n2 = noise(N, N, 5, 5, 21, 5), noise(N, N, 40, 40, 22, 3)
+    earth = ramp(.15 + .55 * n1 + .28 * n2, [(0, '#6d4a31'), (.45, '#a47a52'), (1, '#cfa677')])
+    tone = r.uniform(-.10, .10, 36)[c] + (noise(N, N, 4, 14, 23, 4) - .5) * .34 + (n2 - .5) * .16
+    st = ramp(.52 + tone, [(0, '#7f7064'), (.35, '#a99682'), (.7, '#cdbb9f'), (1, '#ead9bb')])
+    warm = r.uniform(0, 1, 36)[c][..., None]
+    st = st * (1 - .20 * warm) + st * H_('#f0c89a') * .20 * warm * 1.25
+    lx = (v @ np.array([-.7, -.7]))
+    rim = np.exp(-((e - .055) / .030) ** 2)
+    st = st * (1 + .20 * rim * np.sign(lx) * np.minimum(1, np.abs(lx) * 3))[..., None]
+    m = sst(.018, .040, e + (n2 - .5) * .020)[..., None]
+    a = earth * (1 - .42 * np.exp(-(np.maximum(e, 0) / .028) ** 2))[..., None] * (1 - m) + st * m
+    crack = sst(.010, .0, np.abs(noise(N, N, 7, 7, 31, 4) - .52)) * sst(.52, .66, noise(N, N, 3, 3, 32, 2))
+    a = a * (1 - .38 * crack * m[..., 0])[..., None]
+    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
+    gy, gx = np.nonzero((e < .012) & (noise(N, N, 5, 5, 41, 2) > .56))
+    G = [H_(h) for h in ('#3f6a2f', '#5c8f3c', '#7fae4c', '#a7c765')]
+    k = r.integers(0, len(gy), 1500)
+    for lay in range(3):
+        it = iter(k[lay * 500:(lay + 1) * 500])
+        dabs(im, 500, lambda q: (lambda j: (float(gx[j]) + q.normal(0, 7), float(gy[j]) + q.normal(0, 7)))(next(it)), lambda q, x, y: G[min(3, lay + int(q.random() < .4))] * q.uniform(.88, 1.1), (7, 17), 60 + lay, (-2.3, -.8), .24)
+    save('ground', np.asarray(im, float) / 255)
+
+
+def roof():
+    """หลังคากระเบื้องดินเผาแผ่นเล็กซ้อนเกล็ด (แถวเรียงตามแกน y ลงล่าง)"""
+    N, R, C = 1024, 14, 12
+    y, x = np.meshgrid(np.arange(N) / N * R, np.arange(N) / N * C, indexing='ij')
+    row = np.floor(y).astype(int)
+    xs = x + (row % 2) * .5
+    col = np.floor(xs).astype(int) % C
+    fy, fx = y - row, xs - np.floor(xs)
+    r = np.random.default_rng(5)
+    t = r.uniform(-1, 1, (R, C))[row, col]
+    edge = 1 - .34 * (2 * np.abs(fx - .5)) ** 4 - fy                     # ปลายกระเบื้องโค้ง
+    a = ramp(.5 + .30 * t + (noise(N, N, 9, 9, 7, 4) - .5) * .7, [(0, '#5f3226'), (.4, '#99523a'), (.75, '#c0714e'), (1, '#dd9b70')])
+    sh = .55 * np.exp(-(np.maximum(edge, 0) / .06) ** 2) * (edge > -.02) + .45 * np.exp(-(fy / .16) ** 2) + .40 * np.exp(-(np.minimum(fx, 1 - fx) / .035) ** 2)
+    a = a * np.clip(1 - sh, .2, 1)[..., None] * (1 + .12 * sst(.45, .8, fy))[..., None]
+    moss = sst(.58, .74, noise(N, N, 4, 4, 9, 4))[..., None] * .5
+    a = a * (1 - moss) + a.mean(-1, keepdims=True) * 2.0 * H_('#7f8f4a') * moss
+    save('roof', a)
+
+
+ALL = dict(wall=wall, plank=plank, floor=floor, table=table, board=board, weave=weave, cloth=cloth, cloth2=cloth2, brick=brick, clay=clay, garden=garden, foliage=foliage, ground=ground, roof=roof)
 if __name__ == '__main__':
     from multiprocessing import Pool
     A = sys.argv[1:] or list(ALL)

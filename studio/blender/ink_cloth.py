@@ -19,10 +19,13 @@ FOLD = [(V(*a), V(*b), h, r, s) for a, b, h, r, s in FOLD]
 FOLDS = FOLD + [(a * V(-1, 1, 1) + V(3, 0, 9), b * V(-1, 1, 1) + V(-7, 0, -8), h * .92, r, -s) for a, b, h, r, s in FOLD]
 
 
+BUST = True                            # ผู้ชาย: ปิด
+
+
 def tee_base(P):
     Q = np.abs(P) * V(1, 0, 0) + P * V(0, 1, 1)
     d = loft(P, TEE, 2)
-    d = smin(d, ellip(Q, (56, -58, 1194), (54, 42, 48)), 46)
+    d = smin(d, ellip(Q, (56, -58, 1194), (54, 42, 48)), 46) if BUST else smin(d, ellip(Q, (60, -30, 1206), (74, 62, 74)), 40) - 3
     d = smin(d, rcone(Q, V(54, 13, 1323), V(136, 8, 1294), 33, 34), 26)
     sl = rcone(Q, SHm + D * 10, SHm + D * 175, 41, 59, V(.5, .8, 0), .94)
     d = smin(d, sl, 20)

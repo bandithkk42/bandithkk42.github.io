@@ -401,6 +401,61 @@ def oven_mitt(n, s=1):
     return _name(join([white(o), white(c)], n), n)
 
 
+def bleaf(n='bleaf', L=.40, W=.25):
+    """ใบตองแผ่นรองเนื้อ ก้านกลางตามแกน x ขอบงอนรับของ"""
+    u, v = np.meshgrid(np.linspace(-.5, .5, 61), np.linspace(-.5, .5, 33))
+    x, z = u * L * (1 - .05 * (2 * np.abs(v)) ** 3), v * W * (1 + .05 * np.sin(u * 9 + 1))
+    y = .0020 + 1.55 * z ** 2 + .0022 * np.sin(u * 26 + v * 5) * (2 * np.abs(v)) ** 2 + .10 * np.abs(x) ** 2.0
+    o = grid_mesh(n, np.stack([x, -z, y], -1), [mat('bananaleaf', '#ffffff', .6)], uv_scale=(1, 1))
+    mod(o, 'SOLIDIFY', thickness=.0012, offset=0)
+    return _name(white(o), n)
+
+
+def parcel(n='parcel'):
+    """ห่อเนื้อใบตอง มัดตอก ยาวตามแกน x (24 x 9 x 12 ซม.)"""
+    from sdf import smin, mesh as sdf_mesh
+    H = np.array([.104, .040, .056])
+
+    def f(P):
+        Q = P - [0, .043, 0]
+        bulge = 1 - .10 * np.clip(np.abs(Q[:, 0]) / .12, 0, 1) ** 3
+        q = np.abs(Q) / np.stack([np.ones(len(Q)), bulge, bulge], -1) - (H - .024)
+        d = np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - .024
+        for s in (-1, 1):                                       # ปลายพับทบใต้ห่อ
+            e = np.abs(P - [s * .108, .030, 0]) - [.010, .024, .044]
+            d = smin(d, np.linalg.norm(np.maximum(e, 0), axis=1) + np.minimum(e.max(1), 0) - .006, .010)
+        k = np.exp(-((np.abs(P[:, 0]) - .050) / .006) ** 2)      # รอยรัดของตอก
+        return d + .0035 * k + .0012 * np.sin(P[:, 0] * 90 + P[:, 2] * 40)
+    v, t = sdf_mesh(f, (-.135, -.006, -.075), (.135, .098, .075), .0032)
+    o = meshobj('b', np.stack([v[:, 0], -v[:, 2], v[:, 1]], -1), t, [mat('bananaleaf', '#ffffff', .6)])
+    ps = [white(o)]
+    tw = lambda: [mat('twine', '#d9b878', .8)]
+
+    def ring(fn, k=40):
+        a = np.linspace(0, 2 * np.pi, k)
+        return [fn(q) for q in a]
+
+    def snap(p, c):                                             # ดันจุดเข้าหาผิวห่อ
+        p, c = np.array(p, float), np.array(c, float)
+        lo, hi = 0., 1.
+        for _ in range(24):
+            m = (lo + hi) / 2
+            if f((c + (p - c) * m)[None])[0] < 0:
+                lo = m
+            else:
+                hi = m
+        return c + (p - c) * lo + (p - c) / np.linalg.norm(p - c) * .0014
+    for s in (-1, 1):
+        ps.append(white(tube('r', gp(ring(lambda q: snap((s * .050, .043 + .12 * math.cos(q), .12 * math.sin(q)), (s * .050, .043, 0)))), .0021, 8, tw())))
+    ps.append(white(tube('r', gp([snap((x, .20, .002 * math.sin(x * 60)), (x, .043, 0)) for x in np.linspace(-.050, .050, 14)]), .0021, 8, tw())))
+    top = snap((0, .2, 0), (0, .043, 0))
+    for s in (-1, 1):                                           # โบ
+        L_ = [top, top + [s * .012, .014, .006], top + [s * .030, .013, .012], top + [s * .031, .002, .004], top + [s * .014, .003, .001], top]
+        ps.append(white(tube('b', gp(catmull(L_, 7)), .0018, 7, tw())))
+        ps.append(white(tube('e', gp(catmull([top, top + [s * .010, .005, -.012], top + [s * .024, -.001, -.030]], 7)), .0017, 7, tw())))
+    return _name(join(ps, n), n)
+
+
 def meshobj(n, P, F, mats):
     me = bpy.data.meshes.new(n)
     me.from_pydata([tuple(p) for p in P], [], [tuple(int(i) for i in f) for f in F])
@@ -417,7 +472,7 @@ def meshobj(n, P, F, mats):
     return o
 
 
-LIST = dict(mitt_R2=lambda: oven_mitt('mitt_R2', -1), mitt_L2=lambda: oven_mitt('mitt_L2', 1), pinroll=pinroll, shal=shal, shal_cut=shal_cut, mush=mush, mush_cut=mush_cut, bowl_red=lambda: deep_bowl('bowl_red', .115, .086, '#d63a35'), bowl_pink=lambda: deep_bowl('bowl_pink', .112, .076, '#e87a92'), bowl_teal=lambda: deep_bowl('bowl_teal', .120, .080, '#3f9fa6'),
+LIST = dict(bleaf=bleaf, parcel=parcel, mitt_R2=lambda: oven_mitt('mitt_R2', -1), mitt_L2=lambda: oven_mitt('mitt_L2', 1), pinroll=pinroll, shal=shal, shal_cut=shal_cut, mush=mush, mush_cut=mush_cut, bowl_red=lambda: deep_bowl('bowl_red', .115, .086, '#d63a35'), bowl_pink=lambda: deep_bowl('bowl_pink', .112, .076, '#e87a92'), bowl_teal=lambda: deep_bowl('bowl_teal', .120, .080, '#3f9fa6'),
             bowl_yellow=lambda: deep_bowl('bowl_yellow', .090, .060, '#eab447'), steelbowl=steelbowl, slab=slab, stove=stove, coals=coals, dish=dish,
             saltdish=lambda: heap('saltdish'), pepperdish=lambda: heap('pepperdish', col='#5a4a40', name='pepperheap', top=.012), towel=towel, icedtea=icedtea,
             herbs=herbs, herbs2=lambda: herbs('herbs2', 24, .15, 7, ((.30, .46, .12), (.52, .68, .22))))

@@ -122,8 +122,8 @@ float leaf( vec2 q ){ q = q*uGobo.y+uGobo.zw; float f = n2( q*3.1 )*.55+n2( q*7.
 // แดดตกถึงจุดนี้ไหม: ลากเส้นไปหาดวงอาทิตย์ ผ่านช่องหน้าต่างหรือเปล่า
 float sunIn( vec3 p ){
   if( uWinN == 0 ){ vec3 q = p-uWinD*( p.y/uWinD.y ); return leaf( q.xz ); }
-  float g = 0.; for( int i=0;i<3;i++ ){ if( i >= uWinN ) break; vec4 r = uWin[i], k = uWinK[i]; float t = k.x < .5 ? ( k.y-p.x )/uWinD.x : ( k.y-p.z )/uWinD.z; if( t < 0. ) continue;
-    vec3 q = p+uWinD*t; vec2 w = vec2( k.x < .5 ? q.z : q.x, q.y ), c = vec2( r.x+r.y, r.z+r.w )*.5; float e = k.w;
+  float g = 0.; for( int i=0;i<3;i++ ){ if( i >= uWinN ) break; vec4 r = uWin[i], k = uWinK[i]; float t = k.x < .5 ? ( k.y-p.x )/uWinD.x : k.x < 1.5 ? ( k.y-p.z )/uWinD.z : ( k.y-p.y )/uWinD.y; if( t < 0. ){ if( k.x > 1.5 ) g = max( g, leaf( p.xz-uWinD.xz*( p.y/uWinD.y ) ) ); continue; }
+    vec3 q = p+uWinD*t; vec2 w = k.x > 1.5 ? q.xz : vec2( k.x < .5 ? q.z : q.x, q.y ), c = vec2( r.x+r.y, r.z+r.w )*.5; float e = k.w;
     float a = smoothstep( -e, e, w.x-r.x )*smoothstep( -e, e, r.y-w.x )*smoothstep( -e, e, w.y-r.z )*smoothstep( -e, e, r.w-w.y );
     if( k.z > 0. ) a *= smoothstep( -e, e, abs( w.x-c.x )-k.z )*smoothstep( -e, e, abs( w.y-c.y )-k.z ); g = max( g, a*leaf( w ) ); }
   return g; }

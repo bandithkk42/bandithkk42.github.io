@@ -42,7 +42,7 @@ export class FaceKit {
     // แก้มแดง
     for (const s of [-1, 1]) { g.save(); g.translate(s * 43, -23 + lifted); g.scale(1, .66); const r = 19, G = g.createRadialGradient(0, 0, 1, 0, 0, r); G.addColorStop(0, `rgba(${O.blush},${.42 * f.bl})`); G.addColorStop(.55, `rgba(${O.blush},${.24 * f.bl})`); G.addColorStop(1, `rgba(${O.blush},0)`); g.fillStyle = G; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.restore(); }
     for (const s of [-1, 1]) this.#eye(g, s, f, gaze, blink);
-    this.#nose(g, yaw); this.#mouth(g, f); if (O.old) this.#age(g, f, O.old);
+    this.#nose(g, yaw); this.#mouth(g, f); if (O.stubble) this.#stubble(g, O.stubble); if (O.old) this.#age(g, f, O.old);
     this.tex.needsUpdate = true;
   }
 
@@ -101,6 +101,11 @@ export class FaceKit {
     if (ch > .05) { g.fillStyle = '#b87a62'; g.globalAlpha = ch * .6; brush(g, pts([[23, -44], [27, -48], [27, -54], [24, -58]], 10), taper(.9, .5, .5)); g.globalAlpha = 1; }
   }
 
+  /** เคราสั้น ๆ รอบปากกับคาง */
+  #stubble(g, k) {
+    const h = n => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5; return s - Math.floor(s); }; g.fillStyle = '#5a4038';
+    for (let i = 0; i < 300; i++) { const a = h(i) * 2 - 1, y = -34 - 40 * h(i + 500), x = a * (y > -48 ? 27 : 34), d = Math.hypot(x / 21, (y + 53) / 8.5); if (d < 1.12 || (y > -42 && Math.abs(x) < 3)) continue; const e = Math.min(1, (d - 1.12) * 2) * (1 - sst(24, 36, Math.abs(x))) * (1 - sst(-64, -76, y)); g.globalAlpha = .55 * k * e; const w = .55 + .4 * h(i + 900); g.save(); g.translate(x, y); g.rotate(a * .7 + h(i + 77) * .6 - .3); g.fillRect(-w / 2, -1.6, w, 3); g.restore(); } g.globalAlpha = 1;
+  }
   #age(g, f, k) { g.fillStyle = '#b07a60'; g.globalAlpha = .75 * k; for (const s of [-1, 1]) { brush(g, pts([[s * 12, -31], [s * 19, -36], [s * 22, -43], [s * 22.5, -48]], 12), taper(1.1, .4, .5)); brush(g, pts([[s * 22, -13], [s * 28, -17], [s * 36, -17.5], [s * 42, -15]], 10), taper(.9, .4, .5)); for (const [y0, y1] of [[1, 5], [-2, -3], [-5, -10]]) brush(g, [[s * 53, y0], [s * 57, (y0 + y1) / 2], [s * 60.5, y1]], taper(.8, .3, .6)); } g.globalAlpha = 1; }
 }
 

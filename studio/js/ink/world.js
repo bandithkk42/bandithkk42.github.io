@@ -5,7 +5,7 @@ import { toon, tag, inkU } from './toon.js';
 /** พื้นผิวของชิ้นในฉาก: ชื่อไฟล์ภาพ assets/textures/ink_<..>.webp */
 export const SURF = {
   flat: {}, label: { map: 'labels', line: .5 }, wall: { map: 'wall', line: .5 }, plank: { map: 'plank', line: .8 }, floor: { map: 'floor', line: .5 }, weave: { map: 'weave', line: .7 }, gingham: { map: 'gingham', line: .8 }, thaicloth: { map: 'thaicloth', line: .8 },
-  brick: { map: 'brick', line: .5 }, clay: { map: 'clay', line: .9 }, garden: { map: 'garden', sky: true }, foliage: { map: 'foliage', line: 0 }, table: { map: 'table', line: .7 }, board: { map: 'board', line: 1 },
+  brick: { map: 'brick', line: .5 }, clay: { map: 'clay', line: .9 }, garden: { map: 'garden', sky: true }, foliage: { map: 'foliage', line: 0 }, table: { map: 'table', line: .7 }, board: { map: 'board', line: 1 }, ground: { map: 'ground', line: 0 }, roof: { map: 'roof', line: .6 },
 };
 const cache = {};
 export function surfaceMap(n, base = 'assets/') {
@@ -25,8 +25,8 @@ export async function dressSet(root, base) {
   });
   await Promise.all(jobs); return mats;
 }
-/** ตั้งช่องหน้าต่างให้แดดส่องเข้า: [{x|z: ตำแหน่งผนัง, r:[u0,u1,y0,y1], bar, soft}] */
+/** ตั้งช่องให้แดดส่องเข้า: หน้าต่าง [{x|z: ตำแหน่งผนัง, r:[u0,u1,y0,y1], bar, soft}] หรือช่องฟ้าระหว่างกันสาด {y: สูง, r:[x0,x1,z0,z1]} */
 export function setWindows(list = []) {
   inkU.uWinN.value = Math.min(3, list.length);
-  list.slice(0, 3).forEach((w, i) => { const ax = w.x !== undefined ? 0 : 1; inkU.uWin.value[i].set(...w.r); inkU.uWinK.value[i].set(ax, ax ? w.z : w.x, w.bar ?? .014, w.soft ?? .008); });
+  list.slice(0, 3).forEach((w, i) => { const ax = w.x !== undefined ? 0 : w.y !== undefined ? 2 : 1; inkU.uWin.value[i].set(...w.r); inkU.uWinK.value[i].set(ax, [w.x, w.z, w.y][ax], w.bar ?? (ax > 1 ? 0 : .014), w.soft ?? .008); });
 }

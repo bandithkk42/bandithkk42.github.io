@@ -523,7 +523,7 @@ def heap(fn, n, w, d, y=0., layers=2, step=.045, tilt=True):
 
 
 # ---------------------------------------------------------------- รวม + อบแสง + ส่งออก
-TEXSET = {'flat': None, 'label': 'ink_labels', 'wall': 'ink_wall', 'plank': 'ink_plank', 'floor': 'ink_floor', 'weave': 'ink_weave', 'gingham': 'ink_gingham', 'thaicloth': 'ink_thaicloth', 'brick': 'ink_brick', 'clay': 'ink_clay', 'garden': 'ink_garden', 'foliage': 'ink_foliage', 'table': 'ink_table', 'board': 'ink_board'}
+TEXSET = {'flat': None, 'label': 'ink_labels', 'wall': 'ink_wall', 'plank': 'ink_plank', 'floor': 'ink_floor', 'weave': 'ink_weave', 'gingham': 'ink_gingham', 'thaicloth': 'ink_thaicloth', 'brick': 'ink_brick', 'clay': 'ink_clay', 'garden': 'ink_garden', 'foliage': 'ink_foliage', 'table': 'ink_table', 'board': 'ink_board', 'ground': 'ink_ground', 'roof': 'ink_roof'}
 
 
 def setmat(n):

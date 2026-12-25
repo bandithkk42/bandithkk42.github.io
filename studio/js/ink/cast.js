@@ -26,18 +26,33 @@ const NOSELESS = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPac
 NOSELESS.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
   { vec2 q = ( position.xy-vec2( 0.,1.4705 ) )/vec2( .021,.030 ); transformed.z -= .030*exp( -dot( q,q ) )*step( .02, position.z ); }`); };
 
+/** ลายผ้าโพกหัว/ผ้าขาวม้า/โสร่ง: 1 ตาราง 2 จุด (uv: รอบหัว, แนวตั้ง) */
+const PATTERN = /* glsl */`uniform vec3 uPat; uniform vec4 uPatK;
+void userAlb( inout vec3 c, inout float al, inout vec4 g ){
+  vec2 q = uPatK.x > 2.5 ? vec2( atan( vO.x, vO.z )*2.4, vO.y*9. ) : vU*uPatK.yz, f = fract( q ), e = max( fwidth( q ), 1e-4 ); float k = 0.;
+  if( uPatK.x < 1.5 || uPatK.x > 2.5 ){ vec2 b = smoothstep( vec2( .5 )-e, vec2( .5 ), f )*( 1.-smoothstep( vec2( 1. )-e, vec2( 1. ), f ) ); k = b.x*.5+b.y*.5; }
+  else { vec2 o = vec2( mod( floor( q.y ), 2. )*.5, 0. ), d = fract( q+o )-.5; d.x *= uPatK.w; k = 1.-smoothstep( .20, .20+max( e.x, e.y )*1.5, length( d ) ); }
+  c = mix( c, uPat, k );
+}`;
 export const CAST = {
   girl: { model: 'ink_girl', skin: ['#f8cbaa', '#d29a7e'], blush: '#f3a596', nail: ['#f5b8b0', '#d99089'], hair: ['#352221', '#1d1010'], hi: '#75595a', band: ['#cf3b43', '#8f2130'], tee: ['#f7efeb', '#d9c3cb'], teeIn: '#b59aa6', skirt: ['#dcb9ae', '#ab8488'], sandal: ['#8a5637', '#4f2d20'], face: {} },
+  auntie: { model: 'ink_auntie', skin: ['#f0bd97', '#c58c70'], blush: '#ef9c8a', nail: ['#e9ab98', '#bf8072'], hair: ['#4b3a36', '#2b2020'], hi: '#8d7670', band: ['#e39a3c', '#b0602c'], bandPat: { c: '#fff2d8', k: [2, 26, 4, 1.5] }, tee: ['#86b6a6', '#5a8685'], teeIn: '#5a8685', apron: ['#f6ead3', '#d0b7ae'], skirt: ['#92566a', '#5f3653'], sandal: ['#8a5637', '#4f2d20'], face: { iris: ['#1a0f0e', '#3a2620', '#86604c'], brow: '#4a332c', lip: '#d27a6c', old: .55, eye: .92 } },
+  uncle: { model: 'ink_uncle', skin: ['#dda277', '#ad7457'], blush: '#dd8a72', nail: ['#dba38a', '#ab7462'], hair: ['#2d2524', '#181212'], hi: '#6a5b5a', band: ['#f3eadc', '#c9b4ae'], bandPat: { c: '#c4434c', k: [1, 30, 5, 1] }, tee: ['#5f7f97', '#40586f'], teeIn: '#40586f', apron: ['#8a4a40', '#5a2f35'], skirt: ['#47577c', '#2f3757'], skirtPat: { c: '#9a5a62', k: [3, 1, 1, 1] }, sandal: ['#6a4632', '#3f271d'], face: { iris: ['#150d0c', '#2c1d19', '#6a4c3e'], brow: '#1d1515', browW: 1.75, lip: '#b8715c', lipK: .55, lashK: .85, old: .5, eye: .88, stubble: .8 } },
+  // คนเดินตลาด (โมเดลเดิม สลับสีผม เสื้อ ผ้า)
+  walker1: { model: 'ink_auntie', skin: ['#f3c6a2', '#c89177'], blush: '#ef9c8a', nail: ['#e9ab98', '#bf8072'], hair: ['#2e2322', '#191212'], hi: '#6f5b5a', band: ['#5f8fb0', '#3f6484'], bandPat: { c: '#f6ecdc', k: [1, 30, 4, 1] }, tee: ['#e7a08f', '#b46f70'], teeIn: '#b46f70', apron: ['#f1e2c6', '#cbb0a4'], skirt: ['#5d7a8c', '#3e5468'], sandal: ['#8a5637', '#4f2d20'], face: { iris: ['#1a0f0e', '#3a2620', '#86604c'], brow: '#33231f', eye: .95 } },
+  walker2: { model: 'ink_uncle', skin: ['#e3ab80', '#b27a5c'], blush: '#dd8a72', nail: ['#dba38a', '#ab7462'], hair: ['#3a2c28', '#201615'], hi: '#7a6660', band: ['#7f9f5c', '#566f42'], bandPat: { c: '#f3eadc', k: [1, 30, 5, 1] }, tee: ['#ecdcbc', '#bfa597'], teeIn: '#bfa597', apron: ['#5f7a63', '#3f5448'], skirt: ['#7a4b45', '#50302f'], skirtPat: { c: '#c79a6a', k: [3, 1, 1, 1] }, sandal: ['#6a4632', '#3f271d'], face: { iris: ['#150d0c', '#2c1d19', '#6a4c3e'], brow: '#2a1e1a', browW: 1.6, lip: '#b8715c', lipK: .55, lashK: .85, old: .3, eye: .88 } },
 };
 
+const pat = (p, [b]) => { if (!p) return {}; const c = C(p.c), d = C(b); return { alb: PATTERN, uniforms: { uPat: { value: new THREE.Color(c.r / d.r, c.g / d.g, c.b / d.b) }, uPatK: { value: new THREE.Vector4(...p.k) } } }; };
 export function dressFor(spec) {
   const kit = new FaceKit(spec.face), two = ([base, shade], o = {}) => toon({ base, shade, ...o });
   const M = {
     skin: two(spec.skin, { blush: spec.blush, name: 'skin', user: `void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){ ${INK} }` }),
     face: two(spec.skin, { blush: spec.blush, name: 'face', user: FACE_GLSL, uniforms: { uFace: { value: kit.tex } } }),
-    nail: two(spec.nail, { spec: [.65, .93, .02, 0], name: 'nail' }), hair: two(spec.hair, { user: HAIR, uniforms: { uHi: { value: C(spec.hi) }, uHiK: { value: .9 } }, th: .02, name: 'hair' }), band: two(spec.band, { name: 'band' }),
-    tee: two(spec.tee, { side: THREE.DoubleSide, user: CLOTH, uniforms: { uSeam: { value: C('#a3868f') }, uIn: { value: C(spec.teeIn) } }, name: 'tee' }), skirt: two(spec.skirt, { side: THREE.DoubleSide, user: CLOTH, uniforms: { uSeam: { value: C('#7d5c60') }, uIn: { value: C(spec.skirt[1]) } }, name: 'skirt' }), sandal: two(spec.sandal, { name: 'sandal' }),
+    nail: two(spec.nail, { spec: [.65, .93, .02, 0], name: 'nail' }), hair: two(spec.hair, { user: HAIR, uniforms: { uHi: { value: C(spec.hi) }, uHiK: { value: .9 } }, th: .02, name: 'hair' }), band: two(spec.band, { name: 'band', side: THREE.DoubleSide, ...pat(spec.bandPat, spec.band) }),
+    tee: two(spec.tee, { side: THREE.DoubleSide, user: CLOTH, uniforms: { uSeam: { value: C('#a3868f') }, uIn: { value: C(spec.teeIn) } }, name: 'tee' }), skirt: (q => two(spec.skirt, { side: THREE.DoubleSide, user: CLOTH, name: 'skirt', ...q, uniforms: { uSeam: { value: C('#7d5c60') }, uIn: { value: C(spec.skirt[1]) }, ...q.uniforms } }))(pat(spec.skirtPat, spec.skirt)), sandal: two(spec.sandal, { name: 'sandal' }),
+    ...(spec.apron ? { apron: two(spec.apron, { side: THREE.DoubleSide, user: CLOTH, uniforms: { uSeam: { value: C(spec.apron[1]).multiplyScalar(.55) }, uIn: { value: C(spec.apron[1]) } }, name: 'apron' }) } : {}),
   };
-  const pick = n => /^nails/.test(n) ? M.nail : /^limb|^legs/.test(n) ? M.skin : M[n.replace(/_.*/, '')] ?? (n === 'scrunchie' ? M.band : M.skin), code = { limb: 5, legs: 5, face: 5, nails: 5, hair: 13, scrunchie: 27, tee: 31, skirt: 44, sandal: 58 };
+  const pick = n => /^nails/.test(n) ? M.nail : /^limb|^legs/.test(n) ? M.skin : M[n.replace(/_.*/, '')] ?? (n === 'scrunchie' || n === 'headband' ? M.band : M.skin), code = { limb: 5, legs: 5, face: 5, nails: 5, hair: 13, scrunchie: 27, tee: 31, skirt: 44, sandal: 58, apron: 36, headband: 27 };
   return ch => { ch.faceKit = kit; ch.mat = M; for (const n in ch.m) for (const o of ch.m[n]) { o.material = n === 'scrunchie' ? M.band : pick(n); if (n === 'face') o.customDepthMaterial = NOSELESS; tag(o, regionCode(code[n.replace(/_.*/, '')] ?? 71)); } };
 }
