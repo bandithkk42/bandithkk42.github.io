@@ -67,7 +67,7 @@ function marketDress() {
 
 export const SETS = {
   market: {
-    model: 'market', needs: ['goods', 'props', 'wellington'],
+    model: 'market', needs: ['goods', 'goods_lo', 'props', 'wellington'],
     moods: {
       day: {
         env: 'market_day', lightmap: 'market_day', lmI: 1.25, envI: .95, amb: [1, 1, 1], rim: [.42, .38, .30], bg: [.55, .80, 1], skyC: [1.02, 1.02, 1.02], bulb: 1.4, skin: [.98, .95, .92, .42],
@@ -78,7 +78,7 @@ export const SETS = {
     dress: marketDress(),
   },
   kitchen: {
-    model: 'kitchen', needs: ['goods', 'props'],
+    model: 'kitchen', needs: ['goods', 'goods_lo', 'props'],
     moods: {
       day: {
         env: 'kitchen_day', lightmap: 'kitchen_day', lmI: .56, envI: .60, amb: [1, 1, 1], rim: [.30, .29, .26], bg: [.75, .88, 1], skyC: [1.05, 1.05, 1.05], bulb: 1.6,

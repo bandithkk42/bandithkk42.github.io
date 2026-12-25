@@ -24,7 +24,7 @@ export class Assets {
         styleMaterial(m);
       }
     });
-    if (!name.startsWith('char_')) for (const c of g.scene.children) this.lib[c.name] = c;
+    if (!name.startsWith('char_') && !name.endsWith('_lo')) for (const c of g.scene.children) this.lib[c.name] = c;
     return this.gltf[name] = g;
   }
   async character(name) { return new Character(await this.model('char_' + name), name); }

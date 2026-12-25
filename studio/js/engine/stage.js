@@ -94,20 +94,28 @@ export class Stage {
     const extra = sh => { Object.assign(sh.uniforms, u); }; extra.key = 'lm2'; styleMaterial(c, extra);
     set.lm.push({ m: c, key, u }); set.cache.set(id, c); return c;
   }
-  /** วางของตกแต่งจำนวนมากแบบ instance: [ชื่อ, x, y, z, หมุนY, ขนาด, หมุนX, หมุนZ, หมุนรอบตัวเอง] */
+  /** วางของตกแต่งจำนวนมากแบบ instance: [ชื่อ, x, y, z, หมุนY, ขนาด, หมุนX, หมุนZ, หมุนรอบตัวเอง]
+      แบ่งเป็นกลุ่มตามตำแหน่ง (นอกจอไม่ต้องวาด) และสลับเป็นโมเดลเบาเมื่ออยู่ไกลกล้อง */
   #dress(set, list) {
-    const by = {}; for (const d of list) (by[d[0]] ??= []).push(d);
-    const M = new Matrix4(), Q = new Quaternion(), Q2 = new Quaternion(), Eu = new Euler(), UP = new Vector3(0, 1, 0);
-    for (const n in by) {
-      const src = this.assets.lib[n]; if (!src) { console.warn('ไม่มีของตกแต่ง', n); continue; }
+    const by = {}; for (const d of list) (by[`${d[0]}|${Math.round(d[1] / 2.6)}|${Math.round(d[3] / 3.3)}`] ??= []).push(d);
+    const M = new Matrix4(), Q = new Quaternion(), Q2 = new Quaternion(), Eu = new Euler(), UP = new Vector3(0, 1, 0), low = {}; set.lod = [];
+    for (const n in this.assets.gltf) if (n.endsWith('_lo')) for (const c of this.assets.gltf[n].scene.children) low[c.name] = c;
+    for (const k in by) {
+      const n = k.split('|')[0], src = this.assets.lib[n]; if (!src) { console.warn('ไม่มีของตกแต่ง', n); continue; }
       src.updateMatrixWorld(true); const inv = new Matrix4().compose(src.position, src.quaternion, src.scale).premultiply(src.parent ? src.parent.matrixWorld : new Matrix4()).invert();
-      src.traverse(o => {
-        if (!o.isMesh) return;
-        const q = new THREE.InstancedMesh(o.geometry, o.material, by[n].length), L = inv.clone().multiply(o.matrixWorld);
-        by[n].forEach((d, i) => { const [, x, y, z, ry = 0, s = 1, rx = 0, rz = 0, own = 0] = d; q.setMatrixAt(i, M.compose(new Vector3(x, y, z), Q.setFromEuler(Eu.set(rx, ry, rz, 'YXZ')).multiply(Q2.setFromAxisAngle(UP, own)), new Vector3(s, s, s)).multiply(L)); });
+      const lo = []; low[n]?.traverse(o => { if (o.isMesh) lo.push(o); }); const hi = []; src.traverse(o => { if (o.isMesh) hi.push(o); });
+      hi.forEach((o, j) => {
+        const q = new THREE.InstancedMesh(o.geometry, o.material, by[k].length), L = inv.clone().multiply(o.matrixWorld);
+        by[k].forEach((d, i) => { const [, x, y, z, ry = 0, s = 1, rx = 0, rz = 0, own = 0] = d; q.setMatrixAt(i, M.compose(new Vector3(x, y, z), Q.setFromEuler(Eu.set(rx, ry, rz, 'YXZ')).multiply(Q2.setFromAxisAngle(UP, own)), new Vector3(s, s, s)).multiply(L)); });
         q.castShadow = !/glass/.test(o.name); q.receiveShadow = true; q.computeBoundingSphere(); q.name = 'dress_' + n; set.dress.add(q);
+        const g = lo.length === hi.length ? (lo.find(x => x.material.name === o.material.name) ?? lo[j]).geometry : null; if (g) set.lod.push({ q, hi: o.geometry, lo: g, c: q.boundingSphere.center, r: q.boundingSphere.radius });
       });
     }
+  }
+  /** เลือกโมเดลละเอียด/เบาตามขนาดบนจอ */
+  #lod() {
+    const k = 2 * Math.tan(this.cam.fov * Math.PI / 360) * (this.lodAt ?? 3.4);
+    for (const s of this.set.lod ?? []) s.q.geometry = Math.max(.05, s.c.distanceTo(this.cam.position) - s.r) * k > 3.4 ? s.lo : s.hi;
   }
 
   /** เริ่มเฟรม */
@@ -237,6 +245,8 @@ export class Stage {
     const sc = s.shadow.camera; sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.near = .5; sc.far = 18; sc.updateProjectionMatrix();
     s.shadow.radius = clamp((m.soft ?? .03) / (2 * r) * 2048, 1.5, 22); s.shadow.normalBias = clamp(r * .012, .004, .05);
     for (const [L, d] of [[this.L.fill, m.fillD], [this.L.back, m.backD]]) { L.target.position.copy(C0); L.position.copy(C0).add(new Vector3(...d).setLength(6)); }
+    this.lamp.visible = this.lamp.intensity > 0;
+    this.#lod();
     this.fx.flush();
     this.scene.updateMatrixWorld(true);
   }
