@@ -56,6 +56,7 @@ Paths below are relative to `studio/`. First time on a machine: `bash tools/setu
 ## Things that bite
 
 - `checkContinuity` lists slices, shells and other things that are meant to appear; only `กระโดด` (jump) entries are mistakes.
+- Fine-leaved plants turn into a black clump when they are far from the camera, because every leaf gets its own outline. Add a new one to `LEAFY` in `js/ink/stage.js` (leaf size in metres): its lines then get thinner with distance.
 - After editing code reload the preview page (`curl localhost:8123/__reload`), otherwise it still shows the old code.
 - A prop made of one single piece with a `loc` loses that offset on export (it ends up half inside the table): move the mesh itself, see `slab()` in `blender/ink_props.py`.
 - Rebuilding `blender/kitchen.py` changes the light-map UVs, so bake again: `cd blender && for m in day night; do $PY bake.py kitchen $m --lm lmF 1024 32; done` (use the absolute path of the Python).
