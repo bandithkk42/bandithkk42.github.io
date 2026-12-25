@@ -49,6 +49,7 @@ Paths below are relative to `studio/`. First time on a machine: `bash tools/setu
 
 - Toon. Prop: a function in `blender/goods.py`, `props.py` or `wellington.py`. Character: `characters.py`. Place: `blender/<set>.py` + entry in `js/sets.js`.
 - Anime. Prop: `blender/ink_props.py`. Person: `ink_folk.py` (body, face shape, hair, clothes from `ink_body.py`, `ink_head.py`, `ink_hair.py`, `ink_hand.py`, `ink_cloth.py`) + entry in `js/ink/cast.js`. Place: `ink_kitchen.py` / `ink_market.py` built from the pieces in `ink_kit.py` + entry in `js/ink/sets.js`. Painted textures: `ink_tex.py`, food paint: `ink_food.py`.
+- Anime people can be adjusted without Blender in `js/ink/cast.js`: `fit: { head, neck, sh }` (head size, neck length and shoulder width in metres), `face: { eye, iris, lids: 1 }` (`lids: 1` = the lead's narrower eyes). Her fringe is one sheet cut along `EDGE` in `blender/ink_hair.py` (angle around the head, height, 1 = tip / 0 = notch).
 - Toon goods, props and wellington models are redrawn in ink automatically; colours and line weights per object are in `js/ink/goods.js`.
 
 ## Things that bite

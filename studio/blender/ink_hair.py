@@ -139,29 +139,152 @@ def chain(P, joints, names, first='head', soft=.5):
     return W
 
 
+# ---------------------------------------------------------------- ผมหน้าของนางเอก: ผืนเดียวจากรอยแสกโค้ง ปลายแหลมปัดข้าง
+# ขอบล่างของผืน (มุมรอบหัว, มุมเงย, แหลม): สลับปลายผม (1) กับร่อง V (0)
+EDGE = [(-74, 16, 0), (-61, -20, 1), (-55, -2, 0), (-52.8, -23, 1), (-45.5, 1, 0), (-43.4, -14, 1), (-35.5, 8, 0), (-33.6, -7, 1), (-26, 13, 0), (-24.4, 1, 1), (-14, 23, 0), (-11.2, -13.5, 1), (-5.5, 4, 0), (-3.6, -11, 1), (2.6, 7, 0), (4.2, -6, 1),
+        (16.5, 23, 0), (26.6, -2, 1), (28.6, 11, 0), (37.6, -10, 1), (39.8, 6, 0), (49.2, -20, 1), (52, -2, 0), (61, -20, 1), (74, 16, 0)]
+SEAM = nrm(V(0, -.13, 1))      # ระนาบรอยแสก: เอนมาหน้านิดเดียว
+
+
+def edge_el(az):
+    """มุมเงยของขอบผืนผมที่มุม az: จากร่อง V ตกชันก่อนแล้วค่อยโค้งออกไปหาปลาย"""
+    az = np.asarray(az, float)
+    A = np.array(EDGE, float)
+    k = np.clip(np.searchsorted(A[:, 0], az, 'right') - 1, 0, len(A) - 2)
+    a, b = A[k], A[k + 1]
+    t = np.clip((az - a[:, 0]) / (b[:, 0] - a[:, 0]), 0, 1)
+    long = np.abs(b[:, 0] - a[:, 0]) > 3.5
+    p = np.where(long, .62, 1.)
+    up = a[:, 2] > .5                       # a เป็นปลาย b เป็นร่อง
+    f = np.where(up, 1 - (1 - t) ** p, t ** p)
+    return a[:, 1] + (b[:, 1] - a[:, 1]) * f
+
+
+def sweep(az, s):
+    """ปลายผมปัดออก: ซ้ายกับกลางปัดไปทาง -, ขวาของร่องใหญ่ปัดไปทาง +"""
+    k = np.interp(az, [-74, -58, -40, -14, 10, 16.49, 16.51, 24, 45, 60, 74], [0, -3, -12, -13, -12, -10, 9, 12, 12, 3, 0])
+    return k * np.clip((s - .50) / .50, 0, 1) ** 1.5
+
+
+def flow(az, s):
+    """ทิศจากกลางหัวของผมเส้นที่ az ตรงระยะ s (0 รอยแสก .. 1 = มุมเงย -32)"""
+    th = np.radians(90 - az * (90 - 14) / 74)
+    r = np.cos(th)[..., None] * V(1, 0, 0) + np.sin(th)[..., None] * SEAM
+    a, e = np.radians(az + sweep(az, s)), np.radians(-32.)
+    q = np.stack([np.sin(a) * np.cos(e), -np.cos(a) * np.cos(e), np.full(a.shape, np.sin(e))], -1)
+    w = np.arccos(np.clip((r * q).sum(-1), -1, 1))
+    return (np.sin((1 - s) * w)[..., None] * r + np.sin(s * w)[..., None] * q) / np.sin(w)[..., None]
+
+
+def cast_rays(D, off):
+    """ทิศจากกลางหัว + ระยะห่างผิว -> จุดบนหัว (ทำทีเดียวทั้งผืน)"""
+    lo, hi = np.full(len(D), 20.), np.full(len(D), 190.)
+    for _ in range(34):
+        m = (lo + hi) / 2
+        c = skull(C0 + D * m[:, None]) < off
+        lo, hi = np.where(c, m, lo), np.where(c, hi, m)
+    return C0 + D * lo[:, None]
+
+
+def sheet_at(az, s):
+    """จุดบนผืนผมหน้า: az = มุมที่ปลาย, s = 0 รอยแสก .. 1 สุดทาง (-32 องศา)"""
+    az, s = np.broadcast_arrays(np.asarray(az, float), np.asarray(s, float))
+    d = flow(az, s)
+    off = np.interp(s, [0, .035, .10, .30, .55, .75, .90, 1], [6.6, 10.2, 12.6, 13.8, 12.2, 9.4, 6.4, 5.2])
+    sh = d.shape
+    return cast_rays(d.reshape(-1, 3), off.reshape(-1)).reshape(sh), np.degrees(np.arcsin(np.clip(d[..., 2], -1, 1)))
+
+
+def cut_s(az):
+    """s ที่ผืนผมถูกตัดเป็นปลายแหลม"""
+    g = np.linspace(0, 1, 160)
+    A, G = np.broadcast_arrays(np.asarray(az, float)[:, None], g[None])
+    el = np.degrees(np.arcsin(np.clip(flow(A, G)[..., 2], -1, 1)))
+    want = edge_el(az)
+    return np.array([np.interp(-want[i], -el[i], g) for i in range(len(az))])
+
+
+ringz = lambda P: 62 + 13 * np.clip(np.abs(P[:, 0]) / 66, 0, 1.2) ** 2          # แถบแสงโค้งรับหัว
+
+
+def front_sheet(rows=30):
+    A = np.array(EDGE, float)[:, 0]
+    az = np.unique(np.round(np.r_[np.arange(-73.9, 74, .85), (A[1:-1, None] + np.array([-.9, -.45, -.15, 0, .15, .45, .9])).ravel()], 3))
+    az = az[np.r_[True, np.diff(az) > .08]]
+    sc = cut_s(az)
+    v = np.linspace(0, 1, rows) ** .92
+    S = sc[:, None] * v[None]
+    P, _ = sheet_at(az[:, None], S)
+    na = len(az)
+    P = P.reshape(-1, 3)
+    N = grad(skull, P, 9.)
+    arc = np.radians(az) * 88                                     # มม. ตามแนวขวาง
+    F = np.array([x for i in range(na - 1) for j in range(rows - 1) for a, b in ((i * rows + j, (i + 1) * rows + j),) for x in ((a, a + 1, b + 1), (a, b + 1, b))])
+    fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+    if (fn * N[F[:, 0]]).sum() < 0:
+        F = F[:, ::-1]
+    n = len(P)
+    vv = np.tile(v, na)
+    th = 2.4 * (1 - vv ** 5)
+    Q = P - N * th[:, None]                                       # ด้านใน
+    uv = np.c_[np.repeat(arc / 64, rows), vv]
+    w = np.full(n, .85) * (1 - .40 * np.clip((vv - .86) / .14, 0, 1)) * (1 - .42 * np.clip((.10 - vv) / .06, 0, 1))      # ปลายกับรอยแสกเส้นบาง
+    A_ = np.c_[np.clip(.5 + (P[:, 2] - ringz(P)) / 80, 0, 1), np.ones(n), np.zeros(n), np.ones(n)]
+    R = np.c_[np.full((n, 2), .5), np.zeros(n), w]
+    return dict(P=np.r_[P, Q], N=np.r_[N, -N], F=np.r_[F, F[:, ::-1] + n], uv=np.r_[uv, uv], R=np.r_[R, R], A=np.r_[A_, A_ * V(0, 1, 1, 1)], v=np.r_[vv, vv])
+
+
+def ink_strand(az, s0, s1, w0, bend=0., both=False, n=26):
+    """เส้นผมหมึกบนผืนผมหน้า จาก s0 ไป s1: หนาที่ต้นเส้น เรียวหายไปที่ปลาย"""
+    t = np.linspace(0, 1, n)
+    P, _ = sheet_at(az + bend * t ** 1.4, s0 + (s1 - s0) * t)
+    N = grad(skull, P, 9.)
+    P = P + N * .45
+    T = nrm(np.gradient(P, axis=0))
+    X = nrm(np.cross(N, T))
+    w = w0 * (1 - t) ** .8 * (np.clip(t / .22, .12, 1) if both else 1) + .10
+    Q = np.r_[P - X * w[:, None] / 2, P + X * w[:, None] / 2]
+    F = np.array([x for i in range(n - 1) for x in ((i, i + 1, i + 1 + n), (i, i + 1 + n, i + n))])
+    fn = np.cross(Q[F[:, 1]] - Q[F[:, 0]], Q[F[:, 2]] - Q[F[:, 0]])
+    if (fn * N[F[:, 0] % n]).sum() < 0:
+        F = F[:, ::-1]
+    m = 2 * n
+    return dict(P=Q, N=np.r_[N, N], F=F, uv=np.zeros((m, 2)), R=np.tile([.5, .5, 0, .85], (m, 1)), A=np.tile([0, 1, 1, 1.], (m, 1)), v=np.zeros(m))
+
+
 LK = [V(65, -28, 2), V(70, -35, -56), V(66, -50, -122), V(47, -74, -208)]
 PT = [BP, V(0, 146, 96), V(0, 160, 10), V(0, 150, -90), V(0, 134, -215)]
 
 
 def girl_hair(dec):
     parts = []
-    B = []
     head = lambda q: q.update(W={'head': np.ones(len(q['P']))}) or parts.append(q)
-    head(cap(dec))
-    # หน้าม้า (มุมรอบหัว, มุมเงย, ห่างผิว): ช่อใหญ่ ปลายแหลมปัดข้าง
-    F = [((-16, 68, 10.5), (-24, 40, 10), (-25, 12, 8), (-13, -9, 4), 34, 0), ((-2, 70, 12), (-4, 42, 12), (-6, 15, 9.5), (6, -8, 4.5), 30, 1), ((8, 68, 10.5), (11, 40, 10.5), (15, 12, 8), (25, -10, 4), 37, 2),
-         ((26, 65, 12), (36, 36, 11.5), (39, 10, 9), (43, -14, 5), 32, 3), ((36, 62, 10.5), (55, 32, 10), (59, 6, 8), (56, -22, 5), 30, 0),
-         ((-28, 65, 12), (-42, 36, 11.5), (-45, 10, 9), (-34, -15, 5), 34, 3), ((-38, 62, 10.5), (-57, 32, 10), (-60, 6, 8), (-55, -24, 5), 30, 2)]
-    for a, b, c, d, w, k in F:
-        head(fringe([a, b, c, d], w, 6.5, CODES[k]))
-    # ปอยเล็ก
-    for a, b, c, d, w, k in [((-8, 66, 12), (-14, 38, 13.5), (-17, 12, 11), (-3, -13, 5), 10, 6), ((18, 66, 12), (25, 36, 13.5), (28, 10, 10.5), (34, -16, 5), 9, 4)]:
-        head(fringe([a, b, c, d], w, 4., CODES[k]))
-    # ปอยข้างยาว หน้าใบหู
+    c = cap(dec)
+    c['R'][:, :2] = .14, .86                                      # คนละรหัสกับผมหน้า -> เส้นรอยแสกโค้งขึ้นเอง
+    head(c)
+    head(front_sheet())
+    sc = lambda a: float(cut_s(np.array([a]))[0])
+    for a, up, w, b in ((-14, .48, 1.2, -1.5), (16.5, .52, 1.2, 2.), (-26, .24, .95, -1.), (-35.5, .34, 1.0, -1.), (-45.5, .28, .95, -1.), (-5.5, .26, .95, 1.), (2.6, .20, .9, 1.), (28.6, .24, .95, 1.), (39.8, .34, 1.0, 1.5)):
+        k = sc(a)
+        head(ink_strand(a, k + .012, k * (1 - up), w, b))
+    for a, s0, s1, w, b in ((-33, .03, .36, .8, 3), (4, .03, .28, .8, -2), (38, .03, .38, .8, -3)):
+        head(ink_strand(a, s0, s1, w, b, True))
+    for pts, w in (([(50, 26, 6), (54, 6, 7.5), (55, -14, 6.5), (52, -34, 5), (47, -50, 5)], 3.6), ([(-51, 22, 6), (-54, 2, 7.5), (-55, -20, 6), (-51, -42, 5)], 3.4)):     # เส้นบางข้างแก้ม
+        q = fringe(pts, w, 1.6, (.5, .5), n=24)
+        q['A'][:, 3] = .05
+        head(q)
+    # ปอยข้างยาว หน้าใบหู: งอกจากผืนผมหน้าเป็นเนื้อเดียวกัน แล้วค่อยแยกเป็นช่อ
     for s, S in ((1, '_L'), (-1, '_R')):
         m = V(s, 1, 1)
-        for off, w, k, tip in ((0, 33, 1 if s > 0 else 5, 0), (-9, 13, 6, -30)):
-            q = fringe([(s * 40, 63, 11), (s * 62, 34, 11.5), (s * 66, 8, 9.5), ('p', *(LK[0] * m + V(s * 3, off, -16))), ('p', *(LK[1] * m + V(s * 2, off, 0))), ('p', *(LK[2] * m + V(0, off, 0))), ('p', *(LK[3] * m + V(-s * 2, off * .5, tip)))], w, 6.5, CODES[k], n=46, long=True)
+        k = 1 if s > 0 else 5
+        # ช่อหลักโค้งตัว S รับแก้ม ปลายงอนออก + ช่อเล็กแยกออกมาครึ่งทาง (รหัสสีเดียวกัน จึงไม่มีเส้นวงซ้อนข้างใน)
+        for w, h, pts in ((26, 5.5, ((5, -7, -24), (4, -3, 0), (1, 0, 0), (-6, -1, 4), (3, -5, 0))), (10, 3.4, ((8, -3, -24), (8, 1, 0), (6, 5, 0), (4, 4, 10), (15, -1, 40)))):
+            c = [LK[0], LK[1], LK[2], LK[2] * .5 + LK[3] * .5, LK[3]]
+            q = fringe([(s * 55, 42, 11.6 - (w < 20) * 4), (s * 59, 22, 12.4 - (w < 20) * 4), (s * 62, 2, 11.4 - (w < 20) * 3)] + [('p', *((a + V(*b)) * m)) for a, b in zip(c, pts)], w, h, CODES[k], n=50, long=True)
+            q['A'][:, 0] = np.clip(.5 + (q['P'][:, 2] - ringz(q['P'])) / 80, 0, 1)
+            q['R'][:, 3] *= np.clip((q['v'] - .04) / .16, .15, 1)
+            k1 = np.clip((q['v'] - .30) / .30, 0, 1)[:, None]
+            q['R'][:, :2] = .5 * (1 - k1) + np.array(CODES[k]) * k1
             q['W'] = chain(q['P'], [p * m for p in LK], ['lk1' + S, 'lk2' + S, 'lk3' + S])
             parts.append(q)
         # ผมเส้นเล็กหลังหู
@@ -170,8 +293,7 @@ def girl_hair(dec):
             q['A'][:, 0] = 0
             head(q)
     # หางม้า
-    rng = np.random.default_rng(4)
-    for i, (x, y, w, L, k) in enumerate([(0, 9, 40, 1.0, 0), (-17, 2, 34, .92, 1), (17, 3, 34, .96, 2), (-9, -9, 34, .84, 3), (10, -10, 34, .88, 5), (0, 14, 22, 1.06, 6), (-23, -5, 20, .74, 4), (22, -6, 20, .80, 6)]):
+    for x, y, w, L, k in [(0, 9, 40, 1.0, 0), (-17, 2, 34, .92, 1), (17, 3, 34, .96, 2), (-9, -9, 34, .84, 3), (10, -10, 34, .88, 5), (0, 14, 22, 1.06, 6), (-23, -5, 20, .74, 4), (22, -6, 20, .80, 6)]:
         J = [BP + V(x * .30, 2, y * .2), PT[1] + V(x * .7, y * .7, y * .3), PT[2] + V(x, y, 0), PT[3] + V(x * .95, y, 0), PT[4] + V(x * .55, y * .6, 0)]
         n = 44
         c = spline(J, 200)

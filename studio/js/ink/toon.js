@@ -87,6 +87,9 @@ in vec3 vN, vW, vV; in vec2 vU; in vec4 vP, vR, vS;
 float gSheen = 1., gGloss = 0., gWarm = 0.;
 uniform vec3 uBase, uShade, uDeep, uRid, uSun, uKey, uDark, uSunC, uAmbC, uBlush, uSpecC, uEmit; uniform float uTh, uSoft, uLineW, uCls, uAoK, uOp, uTime; uniform vec4 uSpec, uShadowK, uGobo; uniform float uSpecN; uniform vec3 uSpecA;
 uniform sampler2DShadow uShadow;
+#ifdef SPOT
+uniform mat4 uShadowM;
+#endif
 #ifdef MAP
 uniform sampler2D uMap;
 #endif
@@ -116,6 +119,12 @@ float shadowAt( float bk ){
   vec3 c = vS.xyz/vS.w; if( any( lessThan( c.xy, vec2( .002 ) ) ) || any( greaterThan( c.xy, vec2( .998 ) ) ) || c.z > 1. ) return 1.;
   c.z -= uShadowK.z*bk; vec2 r = vec2( uShadowK.x*uShadowK.y );
   float s = texture( uShadow, vec3( c.xy+r*vec2( -.7,-.25 ), c.z ) )+texture( uShadow, vec3( c.xy+r*vec2( .25,-.7 ), c.z ) )+texture( uShadow, vec3( c.xy+r*vec2( .7,.25 ), c.z ) )+texture( uShadow, vec3( c.xy+r*vec2( -.25,.7 ), c.z ) );
+  #ifdef SPOT
+  if( s > .9 ){      // จุดแสงเล็ก ๆ ที่ลอดช่องผม: รอบข้างมืดเกือบหมด = ลบทิ้ง (ไม่งั้นดูเหมือนหยดน้ำตาบนแก้ม)
+    float q = SPOT*length( vec3( uShadowM[0][0], uShadowM[1][0], uShadowM[2][0] ) );
+    for( int j=0;j<2;j++ ){ float k = 0.; for( int i=0;i<8;i++ ){ float a = .39+.7854*float( i ); k += texture( uShadow, vec3( c.xy+q*vec2( cos( a ), sin( a ) ), c.z ) ); } s *= smoothstep( 2.4, 3.5, k ); q *= .55; }
+  }
+  #endif
   vec2 e = smoothstep( vec2( .002 ), vec2( .03 ), c.xy )*smoothstep( vec2( .002 ), vec2( .03 ), 1.-c.xy ); return mix( 1., smoothstep( SHADOW_LO, SHADOW_HI, s*.25 ), e.x*e.y );
 }
 #if defined( LM ) || defined( VL )
@@ -223,13 +232,13 @@ export const newRegion = () => regionCode((rid = (rid + 37) % 1000));
 
 const col = c => c instanceof Color ? c.clone() : Array.isArray(c) ? new Color(c[0], c[1], c[2]) : new Color(c);
 
-/** สร้างวัสดุ  o: { base, shade | shadeK, map, th, soft, line, bg, spec:[แรง,ขอบ,นุ่ม,ความถี่ลายวาว (1/ม.)], specC, blush, matcap, matK, lm, uv1, emit, cut, glass, side, user(โค้ด GLSL), uniforms, lift, wrist, elbow(ระยะ |x| ของข้อมือกับข้อศอกในท่าตั้งต้น), pit([|x|, y] ของรักแร้เสื้อ) } */
+/** สร้างวัสดุ  o: { base, shade | shadeK, map, th, soft, line, bg, spec:[แรง,ขอบ,นุ่ม,ความถี่ลายวาว (1/ม.)], specC, blush, matcap, matK, lm, uv1, emit, cut, glass, side, user(โค้ด GLSL), uniforms, lift, wrist, elbow(ระยะ |x| ของข้อมือกับข้อศอกในท่าตั้งต้น), pit([|x|, y] ของรักแร้เสื้อ), spot(รัศมีเมตร: ลบจุดแสงที่เล็กกว่านี้) } */
 export function toon(o = {}) {
   const base = col(o.base ?? '#ffffff'), k = o.shadeK ?? [.60, .50, .52], shade = o.shade ? col(o.shade) : new Color(base.r * k[0], base.g * k[1], base.b * k[2]);
   const d = { SHADOW_LO: (o.shLo ?? .32).toFixed(3), SHADOW_HI: (o.shHi ?? .68).toFixed(3) };
   if (o.map) d.MAP = ''; if (o.cut) d.CUT = ''; if (o.spec) d.SPEC = ''; if (o.blush) d.BLUSH = ''; if (o.matcap) d.MATCAP = ''; if (o.lm) { d.LM = ''; d.UV1 = ''; } if (o.vl) d.VL = ''; if (o.lm2) d.LM2 = ''; if (o.uv1) d.UV1 = '';
   if (o.glass !== undefined) { d.GLASS = ''; d.GLASS_LINE = (o.glassLine ?? 1).toFixed(2); }
-  if (o.wrist) { d.WRIST = o.wrist.toFixed(4); d.ELBOW = (o.elbow ?? 0).toFixed(4); } if (o.pit) d.PIT = `vec2( ${o.pit.map(v => v.toFixed(4))} )`; if (o.rim) d.RIM = `vec2( ${o.rim.map(v => v.toFixed(4))} )`; if (o.alb) d.USER_ALB = ''; if (o.clip) { d.CLIP = ''; d.CLIP_P = o.clip === 2 ? 'abs( vO )' : 'vO'; }
+  if (o.wrist) { d.WRIST = o.wrist.toFixed(4); d.ELBOW = (o.elbow ?? 0).toFixed(4); } if (o.spot) d.SPOT = o.spot.toFixed(4); if (o.pit) d.PIT = `vec2( ${o.pit.map(v => v.toFixed(4))} )`; if (o.rim) d.RIM = `vec2( ${o.rim.map(v => v.toFixed(4))} )`; if (o.alb) d.USER_ALB = ''; if (o.clip) { d.CLIP = ''; d.CLIP_P = o.clip === 2 ? 'abs( vO )' : 'vO'; }
   if (o.user) d[o.lm || o.vl ? 'USER_LM' : 'USER'] = '';
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('#include_user', (o.alb ?? '') + '\n' + (o.user ?? '')), defines: d, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vcol,

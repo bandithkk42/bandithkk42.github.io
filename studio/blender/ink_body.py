@@ -247,6 +247,18 @@ def make(name, q, rig, m, off=(0, 0, 0)):
     return o
 
 
+def shape_face(q, jaw, cheek, neck):
+    """ปรับโครงหน้า: กราม แก้ม คอ (เท่าของเดิม)"""
+    P = q['P']
+    k = 1 + (jaw - 1) * np.exp(-((P[:, 2] + 62) / 34) ** 2) + (cheek - 1) * np.exp(-((P[:, 2] + 28) / 26) ** 2)
+    nk = np.clip((-84 - P[:, 2]) / 26, 0, 1)
+    neck = 1 + (neck - 1) * np.clip((P[:, 2] + 150) / 24, 0, 1)          # ใต้คอเสื้อเท่าเดิม ไม่ทะลุผ้า
+    front = np.clip((40 - P[:, 1]) / 60, 0, 1)
+    P[:, 0] *= (1 + (k - 1) * front) * (1 - nk) + neck * nk
+    P[:, 1] = P[:, 1] * (1 - nk) + (18 + (P[:, 1] - 18) * (1 + (neck - 1) * .7)) * nk
+    return q
+
+
 def face_part():
     """หัว+คอ+หู พร้อมพิกัดแปะหน้าวาด"""
     f, s = (lambda P: HD.skin_sdf(P)), (lambda P: HD.skin_sdf(P, 0.))
@@ -271,7 +283,9 @@ def face_part():
     wh = np.maximum(H.sstep(-3, 9, nk - hd), H.sstep(-74, -30, v[:, 2]))
     wn = (1 - wh) * H.sstep(-172, -132, v[:, 2])
     W = H.smooth_weights({'head': wh, 'neck': wn, 'chest': np.clip(1 - wh - wn, 0, 1)}, t, n, 14)
-    parts = [dict(P=v, N=N, F=t, uv=uv, R=np.tile([.5, .5, 0, 1.], (n, 1)), A=np.c_[np.zeros(n), ao_, np.zeros(n), np.where(on, 0., 1.)], W=W)]
+    R = np.tile([.5, .5, 0, 1.], (n, 1))
+    R[:, 0] -= .36 * (1 - W['head'])                     # คอคนละรหัสกับหน้า ไล่ทีละนิดใต้คาง: เส้นกรามจึงเต็มเส้นเสมอ
+    parts = [dict(P=v, N=N, F=t, uv=uv, R=R, A=np.c_[np.zeros(n), ao_, np.zeros(n), np.where(on, 0., 1.)], W=W)]
     from scipy.spatial import cKDTree
     e, et = sdf_mesh(HD.ear_sdf, (50, -25, -50), (112, 50, 50), 1.1)
     e, et = decimated(e, et, .22)
@@ -289,7 +303,7 @@ def face_part():
             ff = ff[(CL.collar(q + HO) > 1)[ff].all(1)]
         k = len(q)
         i = tree.query(q)[1]
-        parts.append(dict(P=q, N=nn, F=ff, uv=np.zeros((k, 2)), R=np.tile([.92, .92, 0, 1.] if kind == 'ear' else [.5, .5, 0, 1.], (k, 1)), A=np.tile([0, 1, 1, 1.], (k, 1)), W={'head': np.ones(k)} if kind == 'ear' else {b: w[i] for b, w in W.items()}))
+        parts.append(dict(P=q, N=nn, F=ff, uv=np.zeros((k, 2)), R=np.tile([.92, .92, 0, 1.] if kind == 'ear' else [.14, .5, 0, 1.], (k, 1)), A=np.tile([0, 1, 1, 1.], (k, 1)), W={'head': np.ones(k)} if kind == 'ear' else {b: w[i] for b, w in W.items()}))
     return merge(parts)
 
 
@@ -312,7 +326,7 @@ def girl():
     sk, nl = mat('skin', '#f8cbaa'), mat('nail', '#f2b0a8')
     for s in 'LR':
         make_arm(D, s, rig, sk, nl)
-    make('face', memo('face', ['ink_head.py', 'ink_cloth.py', 'sdf.py'], face_part), rig, sk, HO)
+    make('face', shape_face(memo('face2', ['ink_head.py', 'ink_cloth.py', 'sdf.py'], face_part), 1.07, 1.035, 1.), rig, sk, HO)
     make('hair', merge(HR.girl_hair(decimated)), rig, mat('hair', '#33201f'), HO)
     make('scrunchie', HR.scrunchie(), rig, mat('band', '#c8343c'), HO)
     print('หัว', round(time.time() - t0, 1), 's')

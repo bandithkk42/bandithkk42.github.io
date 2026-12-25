@@ -5,18 +5,6 @@ from ink_hair import *
 from ink_head import ribbon_on
 
 
-def shape_face(q, jaw, cheek, neck):
-    """ปรับโครงหน้า: กราม แก้ม คอ (เท่าของเดิม)"""
-    P = q['P']
-    k = 1 + (jaw - 1) * np.exp(-((P[:, 2] + 62) / 34) ** 2) + (cheek - 1) * np.exp(-((P[:, 2] + 28) / 26) ** 2)
-    nk = np.clip((-84 - P[:, 2]) / 26, 0, 1)
-    neck = 1 + (neck - 1) * np.clip((P[:, 2] + 150) / 24, 0, 1)          # ใต้คอเสื้อเท่าเดิม ไม่ทะลุผ้า
-    front = np.clip((40 - P[:, 1]) / 60, 0, 1)
-    P[:, 0] *= (1 + (k - 1) * front) * (1 - nk) + neck * nk
-    P[:, 1] = P[:, 1] * (1 - nk) + (18 + (P[:, 1] - 18) * (1 + (neck - 1) * .7)) * nk
-    return q
-
-
 def headband(el0, el1, off=12.5, wave=1.6, seed=2):
     """ผ้าโพกหัว: el0/el1 = มุมเงยขอบล่าง/บน (หน้า, ข้าง, หลัง)"""
     r = np.random.default_rng(seed)

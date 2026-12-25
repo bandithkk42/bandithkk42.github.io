@@ -34,6 +34,9 @@ export class InkChar {
     this.rig = rig; if (dress) dress(this);
     this.root.updateMatrixWorld(true); this.rq = {}; this.rp = {}; this.lq = {}; this.lp = {};
     for (const n in this.b) { const b = this.b[n]; this.rq[n] = b.getWorldQuaternion(Q()); this.rp[n] = b.getWorldPosition(new Vector3()); this.lq[n] = b.quaternion.clone(); this.lp[n] = b.position.clone(); }
+    // สัดส่วนเฉพาะตัว (CAST.fit): ขนาดหัว ความยาวคอ ความกว้างไหล่ (เมตร) เลื่อนข้อต่อจากท่าตั้งต้น เนื้อกับเสื้อตามไปเอง
+    const f = this.fit, mv = (n, x, y) => { const b = this.b[n]; if (!b) return; this.lp[n].add(new Vector3(x, y, 0).applyQuaternion(this.#pq(b).clone().invert())); b.position.copy(this.lp[n]); }; this.hs = f?.head ?? 1;
+    if (f) { mv('head', 0, f.neck ?? 0); for (const s of ['L', 'R']) for (const n of ['arm_', 'slv_']) mv(n + s, (s === 'L' ? 1 : -1) * (f.sh ?? 0), f.shy ?? 0); this.b.head.scale.setScalar(this.hs); }
     this.L1 = this.rp.fore_L.distanceTo(this.rp.arm_L); this.L2 = this.rp.hand_L.distanceTo(this.rp.fore_L);
     // แกนข้อนิ้วของมือขวา = กลับด้าน
     this.ax = { L: {}, R: {} }; for (const k in rig.axes) { const a = rig.axes[k]; this.ax.L[k] = new Vector3(...a).normalize(); this.ax.R[k] = new Vector3(a[0], -a[1], -a[2]).normalize(); }
@@ -66,7 +69,7 @@ export class InkChar {
   dir(x, y, z) { const c = Math.cos(this.p.ry), s = Math.sin(this.p.ry); return new Vector3(x * c + z * s, y, -x * s + z * c); }
   headQ() { return this.b.head.getWorldQuaternion(Q()).multiply(this.rq.head.clone().invert()); }
   /** จุดบนหัว (เมตรจากข้อต่อคอ) -> โลก ตามท่าที่สั่งไว้แล้ว */
-  onHead(x, y, z) { this.apply(); return new Vector3(x, y, z).multiplyScalar(this.p.scale).applyQuaternion(this.headQ()).add(this.b.head.getWorldPosition(new Vector3())); }
+  onHead(x, y, z) { this.apply(); return new Vector3(x, y, z).multiplyScalar(this.p.scale * this.hs).applyQuaternion(this.headQ()).add(this.b.head.getWorldPosition(new Vector3())); }
   mouth(up = 0, out = 0) { const m = this.rig.mouth ?? [0, .035, .085]; return this.onHead(m[0], m[1] + up, m[2] + out); }
   eye(fwd = 0, up = 0) { const e = this.rig.eye ?? [0, .095, .075]; return this.onHead(e[0], e[1] + up, e[2] + fwd); }
 
@@ -116,7 +119,7 @@ export class InkChar {
     for (const [n, k, i] of H) {
       const b = this.b[n]; if (!b) continue; const d0 = this.rig.hangDir?.[n] ? new Vector3(...this.rig.hangDir[n]) : new Vector3(0, -1, 0), a = d0.clone().applyQuaternion(hq), g = new Vector3(Math.sin(t * 1.3 + i) * .020 + sw * (i * .02 + .05), -1, Math.cos(t * 1.1 + i * 1.7) * .014).normalize(), to = a.clone().lerp(g, k).normalize();
       if (n[0] === 'l' && n[2] !== '1') { // จุดปลายท่อนในพิกัดอก: ดันออกมาหน้าเสื้อ
-        const L = (n[2] === '2' ? .074 : .090) * k0, p = b.getWorldPosition(new Vector3()), e = p.clone().addScaledVector(to, L).sub(c0).divideScalar(k0).applyQuaternion(ci).add(r0), z = chestZ(e.x, e.y) + (n[2] === '2' ? .010 : .008);
+        const L = (n[2] === '2' ? .074 : .090) * k0 * this.hs, p = b.getWorldPosition(new Vector3()), e = p.clone().addScaledVector(to, L).sub(c0).divideScalar(k0).applyQuaternion(ci).add(r0), z = chestZ(e.x, e.y) + (n[2] === '2' ? .010 : .008);
         if (e.y < 1.345 && e.z < z) { e.z = z; to.copy(e.sub(r0).applyQuaternion(cq).multiplyScalar(k0).add(c0).sub(p)).normalize(); }
       }
       this.#world(n, Q().setFromUnitVectors(a, to).multiply(hq));
