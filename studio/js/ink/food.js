@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Food, Sheet, slabGeo, gridGeo, COOK0 } from '../engine/food.js';
 import { arr, clamp, lerp, smooth, hash, noise, E } from '../engine/util.js';
 import { toon, tag } from './toon.js';
+import { smoothNode } from './goods.js';
 
 const U = v => ({ value: v });
 /** ดิบ -> สุก, ทาเคลือบ, กรีดลาย, โรยแป้ง (ขอบรอยต่อคมแบบวาด) */
@@ -23,7 +24,7 @@ void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){
   float on = step( .0005, s ), k1 = smoothstep( 0., .42, s+( nn-.5 )*.22*on ), k2 = smoothstep( .40, .86, s+( nn-.5 )*.50*on )*on;
   tex = mix( mix( raw, md, k1*on ), bk, k2 );
   #ifdef COOK_MASK
-  vec4 mk = texture( tMask, vU ); float sk = mk.r*smoothstep( mk.g-.012, mk.g+.012, uScore*1.04 )*step( .001, uScore ); tex *= mix( vec3( 1. ), mix( vec3( .62,.42,.24 ), vec3( .52,.32,.18 ), k2 ), smoothstep( .35,.55, sk ) );
+  vec4 mk = texture( tMask, vU ); float sk = mk.r*smoothstep( mk.g-.012, mk.g+.012, uScore*1.04 )*step( .001, uScore ); tex *= mix( vec3( 1. ), mix( vec3( .66,.46,.28 ), vec3( 1. ), k2 ), smoothstep( .35,.55, sk ) );
   #endif
   float st = n2( vec2( q.x*7., q.y*52. ) )*.6+n2( vec2( q.x*17., q.y*118. ) )*.4, cx = q.x+( n2( q*vec2( 5.,22. ) )-.5 )*.17; gCoat = smoothstep( .008, -.008, cx-( uCoat*1.24-.12 ) )*step( .001, uCoat );
   tex = mix( tex, mix( uCoatC, tex*uCoatC*1.25, uCoatP.z )*mix( .84, 1.12, smoothstep( .42,.58, st ) ), gCoat*uCoatP.x );
@@ -41,7 +42,7 @@ function cookMaterial(src, to, { sides = false, mask = null } = {}) {
 }
 
 export class InkFood extends Food {
-  mesh(node) { let q; this.S.assets.lib[node].traverse(o => { if (o.isMesh && !q) q = o; }); return q; }
+  mesh(node) { let q; smoothNode(this.S.assets.lib[node]).traverse(o => { if (o.isMesh && !q) q = o; }); return q; }
   cook(name, to, o = {}, { key = name, mask = null, sides = false } = {}) {
     const p = this.S.prop(name, key);
     if (!p.cookM) { p.cookM = []; p.o.traverse(q => { if (q.isMesh && !Array.isArray(q.material) && q.material.userData.toon?.map) { q.material = cookMaterial(q.material, this.mat(to), { sides, mask: mask ? this.mat(mask).userData.toon.map : null }); p.cookM.push(q); } }); const r0 = p.onReset; p.onReset = pp => { r0?.(pp); for (const q of p.cookM) q.material.userData.set({}); }; }

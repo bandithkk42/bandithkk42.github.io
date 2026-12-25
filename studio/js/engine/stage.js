@@ -192,7 +192,7 @@ export class Stage {
     const k = side === 'L' ? 1 : -1, v = a => new Vector3(a[0], a[1], a[2] * k).normalize(), y = v(g.y); let z, x;
     if (g.x) { x = v(g.x); z = new Vector3().crossVectors(x, y).normalize(); } else { z = v(g.z); x = new Vector3().crossVectors(y, z).normalize(); }
     const y2 = new Vector3().crossVectors(z, x), q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y2, z)), p = new Vector3(g.p[0], g.p[1], g.p[2] * k);
-    if (g.at) p.addScaledVector(z, -g.at); return { p, q };
+    if (g.at) p.addScaledVector(z, -g.at); if (g.o) p.sub(new Vector3(...g.o).applyQuaternion(q)); return { p, q };
   }
   /** มือตามไปจับพร็อพที่ขยับเอง (สั่งตำแหน่งพร็อพก่อน):  S.grab(chef,'R',knife,'knife') ; ofs = เลื่อนจุดจับในพิกัดพร็อพ */
   grab(ch, side, prop, grip, { pose, pole, ofs } = {}) {

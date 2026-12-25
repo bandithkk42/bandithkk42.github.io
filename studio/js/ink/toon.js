@@ -33,6 +33,7 @@ in vec4 _light; out vec3 vL;
 #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
 out vec3 vC;
 #endif
+out vec3 vO;
 out vec3 vN, vW, vV; out vec2 vU; out vec4 vP, vR; out vec4 vS;
 uniform mat4 uShadowM; uniform vec4 uShadowK; uniform mat3 uUvT; uniform float uLift;
 float hsh( float n ){ return fract( sin( n*127.1+3.7 )*43758.5453 ); }
@@ -56,6 +57,7 @@ void main(){
 #ifdef USE_INSTANCING
   vR.xy = fract( vR.xy+vec2( hsh( float( gl_InstanceID ) ), hsh( float( gl_InstanceID )+31.7 ) ) );
 #endif
+  vO = position;
   #include <beginnormal_vertex>
   #include <morphinstance_vertex>
   #include <morphnormal_vertex>
@@ -77,8 +79,12 @@ void main(){
 const FRAG = /* glsl */`
 precision highp float; precision highp sampler2DShadow;
 layout( location = 0 ) out vec4 oC; layout( location = 1 ) out vec4 oR; layout( location = 2 ) out vec4 oN;
+in vec3 vO;
+#ifdef CLIP
+uniform vec4 uClip;
+#endif
 in vec3 vN, vW, vV; in vec2 vU; in vec4 vP, vR, vS;
-uniform vec3 uBase, uShade, uDeep, uRid, uSun, uKey, uDark, uSunC, uAmbC, uBlush, uSpecC, uEmit; uniform float uTh, uSoft, uLineW, uCls, uAoK, uOp, uTime; uniform vec4 uSpec, uShadowK, uGobo; uniform float uSpecN;
+uniform vec3 uBase, uShade, uDeep, uRid, uSun, uKey, uDark, uSunC, uAmbC, uBlush, uSpecC, uEmit; uniform float uTh, uSoft, uLineW, uCls, uAoK, uOp, uTime; uniform vec4 uSpec, uShadowK, uGobo; uniform float uSpecN; uniform vec3 uSpecA;
 uniform sampler2DShadow uShadow;
 #ifdef MAP
 uniform sampler2D uMap;
@@ -103,6 +109,8 @@ uniform vec3 uWinD; uniform int uWinN; uniform vec4 uWin[3], uWinK[3]; uniform f
 #endif
 float h2( vec2 p ){ return fract( sin( dot( p, vec2( 127.1,311.7 ) ) )*43758.5453 ); }
 float n2( vec2 p ){ vec2 i = floor( p ), f = p-i; f = f*f*( 3.-2.*f ); return mix( mix( h2( i ), h2( i+vec2( 1,0 ) ), f.x ), mix( h2( i+vec2( 0,1 ) ), h2( i+vec2( 1,1 ) ), f.x ), f.y ); }
+float h3( vec3 p ){ return fract( sin( dot( p, vec3( 127.1,311.7,74.7 ) ) )*43758.5453 ); }
+float n3( vec3 p ){ vec3 i = floor( p ), f = p-i; f = f*f*( 3.-2.*f ); return mix( mix( mix( h3( i ), h3( i+vec3( 1,0,0 ) ), f.x ), mix( h3( i+vec3( 0,1,0 ) ), h3( i+vec3( 1,1,0 ) ), f.x ), f.y ), mix( mix( h3( i+vec3( 0,0,1 ) ), h3( i+vec3( 1,0,1 ) ), f.x ), mix( h3( i+vec3( 0,1,1 ) ), h3( i+vec3( 1,1,1 ) ), f.x ), f.y ), f.z ); }
 float shadowAt(){
   vec3 c = vS.xyz/vS.w; if( any( lessThan( c.xy, vec2( .002 ) ) ) || any( greaterThan( c.xy, vec2( .998 ) ) ) || c.z > 1. ) return 1.;
   c.z -= uShadowK.z; vec2 r = vec2( uShadowK.x*uShadowK.y );
@@ -122,6 +130,9 @@ float sunIn( vec3 p ){
 #endif
 #include_user
 void main(){
+#ifdef CLIP
+  if( dot( uClip.xyz, vO ) > uClip.w ) discard;
+#endif
   vec3 n = normalize( vN ); if( !gl_FrontFacing ) n = -n;
   vec3 tex = vec3( 1. ); float al = uOp;
 #ifdef MAP
@@ -164,7 +175,11 @@ void main(){
   #endif
   c = mix( b*uDark, a*uKey, lit );
   #ifdef SPEC
-  { vec3 h = normalize( uSun+V ); float s = max( dot( n, h ), 0. ); if( uSpec.w > .01 ) s += ( n2( vU*uSpec.w )*.65+n2( vU*uSpec.w*2.7 )*.35-.62 )*uSpecN; s = smoothstep( uSpec.y-uSpec.z, uSpec.y+uSpec.z, s )*mix( .35, 1., lit ); c = mix( c, uSpecC, s*uSpec.x*gA.x ); }
+  { vec3 h = normalize( uSun+V ); float s = max( dot( n, h ), 0. ), k = mix( .14, 1., lit )*gA.x;
+    if( uSpec.w > .01 ){ vec3 q = vO*uSpec.w*uSpecA; float a = n3( q )*.6+n3( q*2.3+7. )*.4-.5, b = n3( q*1.7+31. )*.62+n3( q*4.1+3. )*.38-.5;      // แสงวาวแบบวาด: แผ่นจาง + ประกายขาวเป็นหย่อม
+      float sh1 = smoothstep( uSpec.y-.085, uSpec.y-.065, s+a*uSpecN*.9 ), gl = smoothstep( uSpec.y-uSpec.z, uSpec.y+uSpec.z, s+b*uSpecN*1.5-.012 );
+      c = mix( c, min( c*1.22+uSpecC*.10, vec3( 1. ) ), sh1*k*uSpec.x*.75 ); c = mix( c, uSpecC, gl*k*uSpec.x ); }
+    else c = mix( c, uSpecC, smoothstep( uSpec.y-uSpec.z, uSpec.y+uSpec.z, s )*uSpec.x*k ); }
   #endif
   #ifdef USER
   userCel( c, reg, sub, n, lit, sh, V );
@@ -184,19 +199,19 @@ export const newRegion = () => regionCode((rid = (rid + 37) % 1000));
 
 const col = c => c instanceof Color ? c.clone() : Array.isArray(c) ? new Color(c[0], c[1], c[2]) : new Color(c);
 
-/** สร้างวัสดุ  o: { base, shade | shadeK, map, th, soft, line, bg, spec:[แรง,ขอบ,นุ่ม,ลาย], specC, blush, matcap, matK, lm, uv1, emit, cut, glass, side, user(โค้ด GLSL), uniforms, lift } */
+/** สร้างวัสดุ  o: { base, shade | shadeK, map, th, soft, line, bg, spec:[แรง,ขอบ,นุ่ม,ความถี่ลายวาว (1/ม.)], specC, blush, matcap, matK, lm, uv1, emit, cut, glass, side, user(โค้ด GLSL), uniforms, lift } */
 export function toon(o = {}) {
   const base = col(o.base ?? '#ffffff'), k = o.shadeK ?? [.60, .50, .52], shade = o.shade ? col(o.shade) : new Color(base.r * k[0], base.g * k[1], base.b * k[2]);
   const d = { SHADOW_LO: (o.shLo ?? .32).toFixed(3), SHADOW_HI: (o.shHi ?? .68).toFixed(3) };
   if (o.map) d.MAP = ''; if (o.cut) d.CUT = ''; if (o.spec) d.SPEC = ''; if (o.blush) d.BLUSH = ''; if (o.matcap) d.MATCAP = ''; if (o.lm) { d.LM = ''; d.UV1 = ''; } if (o.vl) d.VL = ''; if (o.lm2) d.LM2 = ''; if (o.uv1) d.UV1 = '';
   if (o.glass !== undefined) { d.GLASS = ''; d.GLASS_LINE = (o.glassLine ?? 1).toFixed(2); }
-  if (o.alb) d.USER_ALB = '';
+  if (o.alb) d.USER_ALB = ''; if (o.clip) d.CLIP = '';
   if (o.user) d[o.lm || o.vl ? 'USER_LM' : 'USER'] = '';
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('#include_user', (o.alb ?? '') + '\n' + (o.user ?? '')), defines: d, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vcol,
     uniforms: {
       ...inkU, uBase: { value: base }, uShade: { value: shade }, uDeep: { value: col(o.deep ?? '#000000') }, uRid: { value: new Vector3() }, uTh: { value: o.th ?? .06 }, uSoft: { value: o.soft ?? .022 }, uLineW: { value: o.line ?? 1 }, uCls: { value: o.bg ? 0 : 1 }, uAoK: { value: o.aoK ?? .9 }, uOp: { value: o.glass ?? 1 },
-      uBlush: { value: col(o.blush ?? '#ffffff') }, uSpec: { value: new Vector4(...(o.spec ?? [0, 1, .01, 0])) }, uSpecC: { value: col(o.specC ?? '#ffffff') }, uSpecN: { value: o.specN ?? .10 }, uEmit: { value: col(o.emit ?? '#000000') }, uLift: { value: o.lift ?? 0 },
+      uBlush: { value: col(o.blush ?? '#ffffff') }, uSpec: { value: new Vector4(...(o.spec ?? [0, 1, .01, 0])) }, uSpecC: { value: col(o.specC ?? '#ffffff') }, uSpecN: { value: o.specN ?? .10 }, uSpecA: { value: new Vector3(...(o.specA ?? [1, 1, 1])) }, uEmit: { value: col(o.emit ?? '#000000') }, uLift: { value: o.lift ?? 0 },
       uMap: { value: o.map ?? null }, uUvT: { value: o.map?.matrix ?? new THREE.Matrix3() }, uMat: { value: o.matcap ?? null }, uMatK: { value: new Vector3(...(o.matK ?? [1, 0, 1])) }, uLm: { value: null }, uLm2: { value: null }, uLmI: { value: 1 }, ...(o.uniforms ?? {}),
     },
   });

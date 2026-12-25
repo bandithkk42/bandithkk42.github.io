@@ -7,7 +7,7 @@ import { InkChar } from './char.js';
 import { CAST, dressFor } from './cast.js';
 import { INKSETS } from './sets.js';
 import { dressSet, setWindows } from './world.js';
-import { inkify } from './goods.js';
+import { inkify, smoothNode, loadFoodTex } from './goods.js';
 import { InkFX } from './fx.js';
 import { InkFood } from './food.js';
 import { INKGRIPS } from './grips.js';
@@ -25,10 +25,11 @@ export class InkStage extends Stage {
     const s = this.L.sun; s.shadow.mapSize.set(4096, 4096); s.shadow.bias = 0; s.shadow.normalBias = 0; s.shadow.radius = 1; s.shadow.camera.layers.enable(1);
     R.look = defaults();
   }
+  prop(name, key = name) { if (!this.items[key]) { const n = this.assets.lib[name]; if (n) smoothNode(n); } return super.prop(name, key); }
   makeFX() { return new InkFX(this); }
   makeFood() { return new InkFood(this); }
 
-  async load(o, onStep) { await super.load({ ...o, models: [] }, onStep); const M = await Promise.all((o.models ?? []).map(m => this.assets.model(m).then(g => { onStep?.(); return g; }))); for (const g of M) inkify(g.scene); return this; }
+  async load(o, onStep) { await super.load({ ...o, models: [] }, onStep); await loadFoodTex(this.assets); const M = await Promise.all((o.models ?? []).map(m => this.assets.model(m).then(g => { onStep?.(); return g; }))); for (const g of M) inkify(g.scene); return this; }
   async loadChar(k, file) { const spec = CAST[file] ?? CAST[k]; const g = await this.assets.model(spec.model); return new InkChar(g, k, dressFor(spec)); }
   async loadSet(name) {
     const def = INKSETS[name], g = await this.assets.model(def.model), set = { def, name, group: new THREE.Group(), nodes: {}, dress: new THREE.Group() }; set.group.add(g.scene, set.dress);
