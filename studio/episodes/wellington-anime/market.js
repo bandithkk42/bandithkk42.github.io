@@ -50,7 +50,7 @@ export const market = [
     id: 'pick', name: 'เลือกเห็ด', dur: 4, step: 0, set: 'market',
     act(S, t) {
       const h = girl(S).at(-1.02, 0, .04, -PI / 2).body({ spine: [.10, 0, 0], chest: [.10, 0, 0] }).lookAt([TR[0], .9, 0], .8).face('down'), a = auntie(S, t, false).lookAt([-1.05, 1.4, 0], .8); a.face('happy');
-      for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; a.hand(q, { p: a.local(m * .20, CY + .15, .28), f: a.dir(-m * .35, -.1, 1), d: [0, -1, 0], pose: 'relax', anchor: 'palm' }); }
+      for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; a.hand(q, { p: a.local(m * .045, 1.04, m > 0 ? .185 : .205), f: a.dir(-m * .95, -.15, .30), d: a.dir(0, -.1, -1), pose: 'relax', anchor: 'palm' }); }      // ประสานมือหน้าผ้ากันเปื้อน (วางบนแผงแล้วมือจมลังข้าวโพด)
       const B = basket(S, 'bk', 'ablt').at(-1.215, .615, .135).rot(0, PI / 2 + .12, 0).size(.80); h.hand('L', { p: B.world(0, .309, 0), f: h.dir(-.45, -.55, .6), d: h.dir(-.6, -.7, -.2), pose: 'grip', pole: h.dir(.9, -.3, -.4) });
       const I = [19, 22], at = i => [MU[i][0], MU[i][1] + .034, MU[i][2]], home = [TR[0] + .10, 1.02, -.16], show = [TR[0] + .10, 1.10, .035], bx = [[-1.265, .935, .105], [-1.255, .935, .150]], in1 = [[-1.268, .868, .088], [-1.236, .866, .142]];
       const T = [[.45, 1.95], [2.55, 3.35]]; let p = path(t, [[0, home], [.42, at(I[0])], [.55, at(I[0])], [1.05, show], [1.45, show], [1.90, bx[0]], [2.02, bx[0]], [2.48, at(I[1])], [2.60, at(I[1])], [3.0, [show[0], show[1] - .05, .06]], [3.32, bx[1]], [3.45, bx[1]], [4, [TR[0] + .16, 1.04, -.14]]]);

@@ -128,7 +128,7 @@ export class InkChar {
 
   #arm(side, a) {
     const s = side === 'L' ? 1 : -1, B = this.b, clav = B['clav_' + side], arm = B['arm_' + side], fore = B['fore_' + side], hand = B['hand_' + side], k = this.p.scale, B0 = s > 0 ? Q() : qa(Y, Math.PI);
-    fore.position.copy(this.lp['fore_' + side]); hand.position.copy(this.lp['hand_' + side]); arm.position.copy(this.lp['arm_' + side]);
+    fore.position.copy(this.lp['fore_' + side]); hand.position.copy(this.lp['hand_' + side]); arm.position.copy(this.lp['arm_' + side]); for (const n of ['fore1_', 'fore2_']) if (B[n + side]) B[n + side].position.copy(this.lp[n + side]);      // คืนที่ทุกเฟรม ไม่งั้นแขนที่เคยยืดจะค้าง
     const loose = g => { const [sw, out, el] = g.fk; this.#set('arm_' + side, qa(X, -sw).multiply(qa(Z, -s * (Math.PI / 2 - out)))); if (B['slv_' + side]) this.#set('slv_' + side, qa(X, -sw).multiply(qa(Z, -s * (Math.PI / 2 - out)))); this.#set('fore_' + side, qa(Y, -s * el)); this.#set('fore1_' + side, Q()); this.#set('fore2_' + side, Q()); this.#set('hand_' + side, g.wrist ? eul(...g.wrist) : Q()); };
     const goal = g => {
       if (!g.ik) { loose(g); arm.updateWorldMatrix(false, true); const s0 = arm.getWorldPosition(new Vector3()), w = hand.getWorldPosition(new Vector3()), pole = fore.getWorldPosition(new Vector3()).sub(s0), n = w.clone().sub(s0).normalize(); pole.addScaledVector(n, -pole.dot(n)); return { q: hand.getWorldQuaternion(Q()).multiply(this.rq['hand_' + side].clone().invert()).multiply(B0), w, pole: pole.length() > .006 * k ? pole : this.dir(s * .35, -.5, -.8) }; }
