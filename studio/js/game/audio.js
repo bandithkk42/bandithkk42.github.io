@@ -5,6 +5,7 @@ export class Sound {
   constructor() { this.ctx = null; this.buf = {}; this.meta = null; this.music = null; this.live = new Set(); this.vol = { music: 1, sfx: 1 }; this.muted = false; }
   /** ต้องเรียกตอนผู้ใช้แตะจอครั้งแรก (กติกาของเบราว์เซอร์) */
   async unlock() {
+    if (this.held) return;
     if (!this.ctx) {
       const C = this.ctx = new AudioContext(), lim = this.lim = C.createDynamicsCompressor(); lim.threshold.value = -8; lim.knee.value = 6; lim.ratio.value = 8; lim.attack.value = .003; lim.release.value = .12;
       this.master = C.createGain(); this.master.gain.value = this.muted ? 0 : 1.25; this.gM = C.createGain(); this.gS = C.createGain(); this.gM.gain.value = MUSIC * this.vol.music; this.gS.gain.value = this.vol.sfx;
@@ -19,8 +20,8 @@ export class Sound {
   }
   async #decode(url) { const a = await (await fetch(url)).arrayBuffer(), C = this.ctx ?? new OfflineAudioContext(2, 48000, 48000); return C.decodeAudioData(a); }
   async loadMusic(url) { if (this.musicUrl === url) return; this.music = await this.#decode(url).catch(() => null); this.musicUrl = url; }
-  /** พักเสียงตอนสลับไปแท็บอื่น */
-  sleep(v) { if (this.ctx) (v ? this.ctx.suspend() : this.ctx.resume()).catch(() => { }); }
+  /** พักเสียงทั้งเกม (สลับไปแท็บอื่น ดูคลิปตัวอย่าง) */
+  sleep(v) { this.held = v; if (this.ctx) (v ? this.ctx.suspend() : this.ctx.resume()).catch(() => { }); }
   setMute(m) { this.muted = m; if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 1.25, this.ctx.currentTime, .02); }
   setVol(k, v) { this.vol[k] = v; if (this.ctx) (k === 'music' ? this.gM : this.gS).gain.setTargetAtTime(v * (k === 'music' ? MUSIC : 1), this.ctx.currentTime, .02); }
   get now() { return this.ctx?.currentTime ?? 0; }

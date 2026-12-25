@@ -22,6 +22,8 @@ const P = {
   hand: '<path d="M9 11.500V4.800a1.600 1.600 0 0 1 3.200 0v5.500l5 1.100a2.400 2.400 0 0 1 1.900 2.700l-.6 4a3.700 3.700 0 0 1-3.700 3.100h-2.300a4 4 0 0 1-3.100-1.500L5.300 15a1.600 1.600 0 0 1 2.300-2.200z" fill="#fff" stroke="#3a2418" stroke-width="1.500"/>',
 };
 export const icon = (n, s = 24) => { const e = el('span.ic'); e.innerHTML = `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`; return e; };
+/** จำค่าไว้ในเครื่อง (บางที่ห้ามใช้ localStorage ก็แค่ไม่จำ) */
+export const store = { get: (k, d = {}) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
 export const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 /** แถบเลือกมุมกล้อง: จอใหญ่เห็นทุกปุ่ม จอมือถือพับเหลือปุ่มเดียว */
 export function camBar(list, cur, set) {

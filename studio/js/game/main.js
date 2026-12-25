@@ -5,28 +5,28 @@ import { Stage } from '../engine/stage.js';
 import { Director } from '../engine/director.js';
 import { Sound } from './audio.js';
 import { Input } from './input.js';
-import { Recorder } from './export.js';
+import { Recorder, saveBox } from './export.js';
 import { makeIcons } from './icons.js';
 import { Menu } from './menu.js';
 import { Play } from './play.js';
 import { Free } from './free.js';
 import { Player, ASPECTS } from './player.js';
-import { $, el, icon, ibtn } from './ui.js';
+import { $, el, icon, ibtn, store } from './ui.js';
 
-const url = new URLSearchParams(location.search), store = { get: () => { try { return JSON.parse(localStorage.getItem('studio') ?? '{}'); } catch { return {}; } }, set: v => { try { localStorage.setItem('studio', JSON.stringify(v)); } catch { } } };
+const url = new URLSearchParams(location.search);
 // ระดับภาพ: ย่อขนาดจอวาด + ปิดเอฟเฟกต์ เมื่อเครื่องวาดไม่ทัน
 const LEVELS = [{ s: 1, fx: 2 }, { s: .82, fx: 2 }, { s: .72, fx: 1 }, { s: .58, fx: 1 }, { s: .46, fx: 0 }, { s: .34, fx: 0 }];
 const NAMES = { auto: 'อัตโนมัติ', 0: 'สวยสุด', 2: 'กลาง', 4: 'เร็วสุด' };
 
 class App {
   constructor() {
-    this.ui = $('#ui'); this.canvas = $('#c'); this.prefs = store.get(); this.snd = new Sound(); this.input = new Input(this.canvas); this.input.onKey = (c, e) => { if (!this.busy && !e.ctrlKey && !e.metaKey) { if (c === 'KeyM') this.mute(); else this.cur?.key?.(c); } };
+    this.ui = $('#ui'); this.canvas = $('#c'); this.prefs = store.get('studio'); this.snd = new Sound(); this.input = new Input(this.canvas); this.input.onKey = (c, e) => { if (!this.busy && !e.ctrlKey && !e.metaKey) { if (c === 'KeyM') this.mute(); else this.cur?.key?.(c); } };
     this.q = { level: 0, fx: 2, auto: true }; const p = url.get('q') ?? this.prefs.quality ?? 'auto'; if (p !== 'auto') { this.q.auto = false; this.q.level = +p; } else if (matchMedia('(pointer:coarse)').matches) this.q.level = 1; this.q.fx = LEVELS[this.q.level].fx;
     this.box = { x: 0, y: 0, w: innerWidth, h: innerHeight }; this.fit = ['full', 'full']; this.ms = []; this.now = 0; this.rec = new Recorder(this);
     addEventListener('resize', () => this.layout()); for (const e of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(e, () => { if (this.snd.ctx?.state !== 'running') this.snd.unlock(); }, true); document.addEventListener('visibilitychange', () => { if (document.hidden) this.cur?.stop?.(); if (!this.busy && !this.rec.on) this.snd.sleep(document.hidden); });
     if (this.prefs.mute) this.snd.muted = true; for (const k of ['music', 'sfx']) if (this.prefs['vol_' + k] !== undefined) this.snd.vol[k] = this.prefs['vol_' + k];
   }
-  setPref(k, v) { this.prefs[k] = v; store.set(this.prefs); }
+  setPref(k, v) { this.prefs[k] = v; store.set('studio', this.prefs); }
 
   // ------------------------------------------------------------ โหลด
   async boot() {
@@ -71,7 +71,7 @@ class App {
   soundButton() { return ibtn(this.snd.muted ? 'mute' : 'sound', 'เปิด/ปิดเสียง', () => this.mute(), 'snd'); }
   recButton() { if (!('MediaRecorder' in window) || !this.canvas.captureStream) return null; return this.recB = ibtn('rec', 'อัดคลิป', () => this.toggleRec(), 'rec'); }
   async toggleRec() {
-    const b = this.recB; if (this.rec.on) { clearInterval(this.recT); b?.classList.remove('on'); b?.replaceChildren(icon('rec')); await this.rec.stop(); this.layout(true); return; }
+    const b = this.recB; if (this.rec.on) { clearInterval(this.recT); b?.classList.remove('on'); b?.replaceChildren(icon('rec')); const f = await this.rec.stop(); this.layout(true); if (f?.blob.size) saveBox(this, f.blob, f.name, 'อัดเสร็จแล้ว!'); return; }
     const { w, h } = this.box, L = this.q.level < 2 ? 1080 : this.q.level < 4 ? 720 : 540, k = L / Math.min(w, h), t = this.q.auto; this.q.auto = false; this.recAuto = t; this.R.setSize(Math.round(w * k / 2) * 2, Math.round(h * k / 2) * 2); this.rec.start(); b?.classList.add('on'); const t0 = performance.now(), tick = () => b?.replaceChildren(icon('stop'), `${Math.floor((performance.now() - t0) / 60000)}:${String(Math.floor((performance.now() - t0) / 1000) % 60).padStart(2, '0')}`); tick(); this.recT = setInterval(tick, 500); this.q.auto = t;
   }
   settings() {

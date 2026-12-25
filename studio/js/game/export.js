@@ -1,7 +1,18 @@
 // ส่งออก MP4 ในเบราว์เซอร์ (WebCodecs + Mediabunny) + อัดหน้าจอสด (MediaRecorder)
+import { el, icon } from './ui.js';
+
+// เปิดเกมผ่านหน้า claude.ai: เบราว์เซอร์ไม่ให้เซฟไฟล์ตรง ๆ ต้องขอผ่านแอป (ถามไว้ตั้งแต่เปิดหน้า)
+const host = window.claude?.use ? Promise.resolve(window.claude.use('downloads')).catch(() => null) : null;
+/** เซฟไฟล์ลงเครื่อง คืน true เมื่อส่งให้เบราว์เซอร์แล้ว, false เมื่อผู้ใช้กดไม่เอา */
 export async function download(blob, name) {
-  if (window.claude?.use) { const d = await window.claude.use('downloads'); if (d) return d.save({ filename: name, data: blob }).catch(e => { if (e?.code !== 'declined') throw e; }); }      // เปิดผ่านหน้า claude.ai: ต้องขอเซฟผ่านแอป
-  const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  const d = await host; if (d) { try { await d.save({ filename: name, data: blob }); return true; } catch (e) { if (e?.code === 'declined') return false; throw new Error(e?.code === 'rate_limited' ? 'รอสักครู่แล้วกดบันทึกอีกครั้ง' : 'เซฟจากหน้านี้ไม่ได้ ลองเปิดเกมในเบราว์เซอร์บนคอม'); } }
+  const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return true;
+}
+/** กล่องหลังถ่ายเสร็จ: ดูตัวอย่างแล้วบันทึก */
+export function saveBox(app, blob, name, title) {
+  const src = URL.createObjectURL(blob), note = el('p.muted', {}, `${name} · ${(blob.size / 1e6).toFixed(1)} MB`), vid = el('video.shot', { src, controls: true, playsInline: true, loop: true, onplay: () => app.snd.sleep(true), onerror: () => vid.remove() });      // ฟังตัวอย่าง: พักเพลงของเกมไว้ก่อน
+  const save = async () => { btn.disabled = true; try { if (await download(blob, name)) note.textContent = `บันทึก ${name} แล้ว ดูในโฟลเดอร์ดาวน์โหลด`; } catch (e) { note.textContent = e.message; } btn.disabled = false; }, btn = el('button.btn.red', { onclick: save }, icon('down', 22), 'บันทึกไฟล์');
+  const box = el('div.modal', {}, el('div.m-box', {}, el('h2', {}, title), vid, note, el('div.row', {}, btn, el('button.btn.ghost', { onclick: () => { box.remove(); vid.pause(); vid.onerror = null; URL.revokeObjectURL(src); app.snd.sleep(false); } }, 'ปิด')))); app.ui.append(box); app.snd.sfx('chime');
 }
 const tick = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
 
@@ -31,5 +42,5 @@ export class Recorder {
     const T = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)); this.ext = T?.includes('mp4') ? 'mp4' : 'webm'; this.parts = [];
     this.r = new MediaRecorder(st, { mimeType: T, videoBitsPerSecond: 12e6, audioBitsPerSecond: 192e3 }); this.r.ondataavailable = e => e.data.size && this.parts.push(e.data); this.r.start(1000); this.t0 = performance.now();
   }
-  stop() { const r = this.r; if (!r) return Promise.resolve(); this.r = null; return new Promise(done => { r.onstop = () => { if (this.dest) this.app.snd.master.disconnect(this.dest); const b = new Blob(this.parts, { type: r.mimeType }); download(b, `game-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}.${this.ext}`); done(b); }; r.stop(); }); }
+  stop() { const r = this.r; if (!r) return Promise.resolve(); this.r = null; return new Promise(done => { r.onstop = () => { if (this.dest) this.app.snd.master.disconnect(this.dest); done({ blob: new Blob(this.parts, { type: r.mimeType }), name: `game-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}.${this.ext}` }); }; r.stop(); }); }
 }
