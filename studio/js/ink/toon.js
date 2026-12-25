@@ -166,7 +166,11 @@ void main(){
 #else
   const vec4 gA = vec4( 1., 0., 0., 0. );
 #endif
-  vec3 V = normalize( -vV ); float nl = dot( n, uSun ), sh = shadowAt( sb ); vec3 c; vec4 reg = vec4( uRid, uLineW*vR.a ); vec2 sub = vR.xy;
+  vec3 V = normalize( -vV ); float nl = dot( n, uSun ), sh = shadowAt( sb ); vec3 c; vec4 reg = vec4( uRid, min( uLineW*vR.a, .98 ) );
+  #ifdef PIT
+  reg.a = vR.a < .93 ? 1. : .98;      // 1 = เขตที่มีแต่เส้นขอบชิ้น ไม่มีเส้นยับ (ใต้แขน รอยพับที่วาดไว้): ขอบเสื้อเต็มเส้นตลอด ไม่ขาดเป็นช่วง
+  #endif
+  vec2 sub = vR.xy;
 #if defined( LM ) || defined( VL )
   #ifdef VL
   vec3 L = vL*vL*4.;
@@ -195,8 +199,9 @@ void main(){
   { vec3 h = normalize( uSun+V ); float s = max( dot( n, h ), 0. )+gGloss, k = mix( .14, 1., lit )*gA.x;
     if( uSpec.w > .01 ){ vec3 q = vO*uSpec.w*uSpecA; float a = n3( q )*.6+n3( q*2.3+7. )*.4-.5, b = n3( q*1.7+31. )*.62+n3( q*4.1+3. )*.38-.5;      // แสงวาวแบบวาด: แผ่นจาง + ประกายขาวเป็นหย่อม
       float sh1 = smoothstep( uSpec.y-.085, uSpec.y-.065, s+a*uSpecN*.9 ), gl = smoothstep( uSpec.y-uSpec.z, uSpec.y+uSpec.z, s+b*uSpecN*1.5-.012 );
-      c = mix( c, min( c*1.22+uSpecC*.10, vec3( 1. ) ), sh1*k*uSpec.x*.75*gSheen ); if( gWarm > .01 ){ float d = n3( q*3.1+11. )*.6+n3( q*vec3( 5.,8.,8. )+5. )*.4-.5, g2 = smoothstep( uSpec.y-uSpec.z, uSpec.y+uSpec.z, s+d*uSpecN*2.4-.036 );      // เนื้อจี่: ฉาบน้ำมันบาง ๆ เห็นลายข้างใต้ มีประกายเล็ก ๆ ข้างใน
-        c = mix( c, min( c*1.42+vec3( .085,.05,.02 ), vec3( 1. ) ), gl*k*gWarm*.85 ); c = mix( c, vec3( 1.,.90,.73 ), gl*g2*k*gWarm*.90 ); }
+      c = mix( c, min( c*1.22+uSpecC*.10, vec3( 1. ) ), sh1*k*uSpec.x*.75*gSheen*( 1.-gWarm ) );
+      if( gWarm > .01 ){ float f = n3( vO*vec3( 30.,330.,330. )+11. )*.62+n3( vO*vec3( 95.,150.,150. )+5. )*.38, w = smoothstep( .80, 1., s );      // เนื้อจี่: อุ่นสว่างขึ้นนุ่ม ๆ ตรงแนวแสง + เส้นมันวาวบาง ๆ ตามแนวเนื้อ
+        c = mix( c, min( c*1.34+vec3( .075,.042,.016 ), vec3( 1. ) ), w*k*gWarm*.75 ); c = mix( c, vec3( 1.,.915,.76 ), smoothstep( .640,.675, f-( 1.-smoothstep( .90, .985, s ) )*.30 )*k*gWarm*.88 ); }
       c = mix( c, uSpecC, gl*k*uSpec.x*( 1.-gWarm ) ); }
     else c = mix( c, uSpecC, smoothstep( uSpec.y-uSpec.z, uSpec.y+uSpec.z, s )*uSpec.x*k ); }
   #endif

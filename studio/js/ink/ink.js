@@ -34,7 +34,8 @@ export class InkPass {
         ivec2 q = p+d; vec4 r1 = T( tR, q ), n1 = T( tN, q ); float z1 = Z( q ); float w = z0 < z1 ? r0.a : r1.a;
         vec3 dr = abs( r0.rgb-r1.rgb ); vec2 ds = abs( n0.zw-n1.zw ); float e = step( .04, max( dr.x, max( dr.y, dr.z ) ) ); e = max( e, smoothstep( .10, .22, max( ds.x, ds.y ) ) ); float s = e;
         float dz = abs( z1-z0 ), sl = min( abs( z0-Z( p-d ) ), abs( Z( q+d )-z1 ) ); float fl = step( length( n0.xy-.5 )+length( n1.xy-.5 ), .02 );      // เขตที่วัสดุสั่งไม่ให้มีเส้นยับ (ข้อมือ ข้อศอก): ต้องลึกต่างกันมากจริง ๆ ถึงจะขีด
-        float gap = ( dz-1.6*sl )/( uK.x*min( z0, z1 )*( 1.+4.*fl ) ), fold = length( n0.xy-n1.xy );
+        float own = 1.-step( .99, r0.a )*step( .99, r1.a );      // น้ำหนัก 1 เต็ม = เขตที่มีแต่เส้นขอบชิ้น
+        float gap = own*( dz-1.6*sl )/( uK.x*min( z0, z1 )*( 1.+4.*fl ) ), fold = own*length( n0.xy-n1.xy );
         e = max( e, max( smoothstep( 1., 2.2, gap ), uK.z*smoothstep( uK.y, uK.y*1.9, fold ) ) );
         return vec3( e, s, max( s, max( smoothstep( .25, 1., gap ), smoothstep( uK.y*.55, uK.y, fold ) ) ) )*w; }
       // ร่องลึก (ผิวสองข้างหันเข้าหากัน) เช่น ซอกนิ้ว รอยพับ  นับเฉพาะในชิ้นเดียวกัน (ต่างชิ้นมีเส้นขอบอยู่แล้ว)
@@ -42,7 +43,7 @@ export class InkPass {
       float val( ivec2 p, ivec2 d ){ return dot( T( tN, p-d*2 ).xy-T( tN, p+d*2 ).xy, vec2( d ) )*2.; }
       void main(){ S = textureSize( tD, 0 )-1; ivec2 p = ivec2( gl_FragCoord.xy ); vec4 r0 = T( tR, p ), n0 = T( tN, p ); float z0 = Z( p );
         vec3 e = max( E( p, ivec2( 1,0 ), r0, n0, z0 ), E( p, ivec2( 0,1 ), r0, n0, z0 ) );
-        if( uK.w > 0. && e.x < .5 ){ for( int i=0;i<2;i++ ){ ivec2 d = i==0 ? ivec2( 1,0 ) : ivec2( 0,1 ); float a = val( p, d ); if( a > .25 && a >= val( p-d, d ) && a > val( p+d, d ) && same( p-d*2, r0.rgb ) && same( p+d*2, r0.rgb ) ) e = max( e, vec3( uK.w*smoothstep( .45, 1.0, a ), 0., smoothstep( .25, .45, a ) )*r0.a ); } }
+        if( uK.w > 0. && e.x < .5 && r0.a < .99 ){ for( int i=0;i<2;i++ ){ ivec2 d = i==0 ? ivec2( 1,0 ) : ivec2( 0,1 ); float a = val( p, d ); if( a > .25 && a >= val( p-d, d ) && a > val( p+d, d ) && same( p-d*2, r0.rgb ) && same( p+d*2, r0.rgb ) ) e = max( e, vec3( uK.w*smoothstep( .45, 1.0, a ), 0., smoothstep( .25, .45, a ) )*r0.a ); } }
         o = vec4( e, 1. ); }`,
       { tD: U(null), tR: U(null), tN: U(null), tC: U(null), uNF: V2(), uK: U(new THREE.Vector4(.004, .30, .75, .6)) });
     // 1.5) เก็บเส้นให้เหมือนวาดมือ: เดินตามเส้นไปทั้งสองทาง ช่องขาดเล็ก ๆ ถูกต่อให้ติดกัน เศษเส้นสั้น ๆ หายไป ปลายเส้นค่อย ๆ เรียว (เส้นขอบชิ้นไม่ถูกแตะ)

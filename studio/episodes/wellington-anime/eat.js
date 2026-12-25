@@ -1,5 +1,5 @@
 // ยกมาเสิร์ฟริมหน้าต่าง ตัดคำแรก กิน แล้วอิ่มใจ
-import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, table, eyes, rest } from './common.js';
+import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, table, eyes, front, rest } from './common.js';
 import { plated } from './finale.js';
 const { THREE } = U, V3 = THREE.Vector3, Qn = THREE.Quaternion;
 
@@ -16,6 +16,7 @@ const FOOD = { slices: [1, 1] };
 /** ถือส้อม/มีดตั้งพักบนโต๊ะ */
 const upright = (S, h, sides, dy = 0) => { for (const q of sides) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: [X + m * .195, TOP + .060 + dy, .30], f: h.dir(-m * .30, .06, 1), d: h.dir(-m, 0, -.15), pose: 'fist', pole: h.dir(m * .8, -.5, -.2) }); S.carry(h, q, S.prop(q === 'L' ? 'fork' : 'tableknife'), 'upright'); } };
 
+const LINE = 1.12, OFF = 1.70;      // วินาทีที่เห็นรอยตัด / คำแรกขาดจากชิ้น
 export const eat = [
   {
     id: 'serve', name: 'ยกมาเสิร์ฟ', dur: 3.5, set: 'kitchen',
@@ -30,14 +31,20 @@ export const eat = [
   {
     id: 'bite', name: 'ตัดคำแรก', dur: 4.25, step: 0, set: 'kitchen',
     act(S, t) {
-      const h = sit(S).lookAt([X, TOP, .43], .8).face('down'); setting(S, t); const pl = plated(S, PL, { ...FOOD, bitten: 1 }), sl = S.items.pl_1b, w = sl.world(0, .076, -.042), b = S.prop('bite'), fork = S.prop('fork'), knife = S.prop('tableknife'), q0 = sl.o.getWorldQuaternion(new Qn());
+      const h = sit(S).lookAt([X, TOP, .43], .8).face('down'), off = t >= LINE; setting(S, t); plated(S, PL, { ...FOOD, bitten: off ? 1 : -1 }); const sl = S.items[off ? 'pl_1b' : 'pl_1'], gp = .0034 * E.io(seg(t, OFF - .12, OFF + .20)), w = sl.world(.001, .076 + .5 * gp, -.042 - gp), fork = S.prop('fork'), knife = S.prop('tableknife'), q0 = sl.o.getWorldQuaternion(new Qn());
       const ey = h.eye(0, 0), e = [ey.x, ey.y, ey.z], H = [e[0] - .005, e[1] - .115, e[2] + .235], M = [e[0], e[1] - .085, e[2] + .06], stab = E.in(seg(t, .10, .36)), u1 = E.io(seg(t, 2.15, 2.85)), u2 = E.in(seg(t, 3.65, 4.25)); let c = [w.x, w.y, w.z]; c = U.mix3(c, H, u1); c = U.mix3(c, M, u2); c[1] += .005 * Math.sin(t * 4) * u1 * (1 - u2);
-      const n = new V3(e[0] - H[0], e[1] - H[1], e[2] - H[2]).normalize(), Z = new V3(-1, .15, 0).addScaledVector(n, -new V3(-1, .15, 0).dot(n)).normalize(), q1 = new Qn().setFromRotationMatrix(new THREE.Matrix4().makeBasis(n, new V3().crossVectors(Z, n), Z)); if (q0.dot(q1) < 0) q1.set(-q1.x, -q1.y, -q1.z, -q1.w); b.at(c).quat(q0.clone().slerp(q1, E.io(seg(t, 2.15, 2.75))));
+      const n = new V3(e[0] - H[0], e[1] - H[1], e[2] - H[2]).normalize(), Z = new V3(-1, .15, 0).addScaledVector(n, -new V3(-1, .15, 0).dot(n)).normalize(), q1 = new Qn().setFromRotationMatrix(new THREE.Matrix4().makeBasis(n, new V3().crossVectors(Z, n), Z)); if (q0.dot(q1) < 0) q1.set(-q1.x, -q1.y, -q1.z, -q1.w); if (off) S.prop('bite').at(c).quat(q0.clone().slerp(q1, E.io(seg(t, 2.15, 2.75))));
       const fb = U.norm(U.mix3([.62, .62, -.48], [.62, -.42, -.66], E.io(seg(t, 2.15, 2.9)))), tip = [c[0], c[1] + .14 * (1 - stab), c[2] - .03 * (1 - stab)]; A.aimTool(fork, tip, fb, .090, .3 * u1); S.grab(h, 'L', fork, 'fork', { pole: h.dir(.8, -.5, -.3) });
-      const on = E.io(seg(t, .25, .55)) * (1 - E.io(seg(t, 1.9, 2.2))), s = Math.sin((t - .5) * TAU * 1.5), kp = sl.world(.016, .052 + .022 * s, -.012), kt = U.mix3([X - .20, TOP + .035, .40], [kp.x, kp.y + .004 - .022 * seg(t, .6, 1.85), kp.z], on); A.aimTool(knife, kt, [-.58, .52, -.62], .100, 0); S.grab(h, 'R', knife, 'tableknife', { pole: h.dir(-.8, -.5, -.3) });
+      // มีดกดลงตามแนวตัด (ด้านในของชิ้น bite) ชักไปมาแล้วจมลึกขึ้นจนขาด
+      const on = E.io(seg(t, .22, .55)) * (1 - E.io(seg(t, 1.88, 2.25))), s = Math.sin((t - .5) * TAU * 1.5), k = seg(t, .55, OFF), at = (y, d) => { const q = sl.world(.014 - d, .0724 + .939 * y, -.0229 + .343 * y); return new V3(q.x, q.y, q.z); };
+      const N = at(0, 0).sub(at(0, 1)).normalize(), L = at(1, 0).sub(at(0, 0)).normalize(), bk = L.addScaledVector(N, lerp(.36, .10, k)).normalize(), pose = (Y, B) => { const z = B.clone().negate(), x = new V3().crossVectors(Y, z).normalize(); return new Qn().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new V3().crossVectors(z, x), z)); };
+      const kt = at(-.036 - .008 * s, lerp(.002, .026, k)), kr = new V3(X - .20, TOP + .035, .40), kq = pose(new V3(0, 1, 0), new V3(-.58, .52, -.62).normalize()).slerp(pose(N, bk), on), kp = kr.lerp(kt, on).addScaledVector(new V3(0, 1, 0), .16 * on * (1 - on)); knife.at(kp.add(new V3(0, 0, -.100).applyQuaternion(kq))).quat(kq); S.grab(h, 'R', knife, 'tableknife', { pole: h.dir(-.8, -.5, -.3) });
       S.fx.steam(t, [c[0], c[1] + .03, c[2]], { n: 7, r: .02, rise: .14, size: .016, alpha: .20 * u1 * (1 - u2) });
     },
-    cams: [[0, (S, t) => { const k = E.io(seg(t, 2.1, 2.85)); return eyes(S, [X + .022 * (1 - k), lerp(TOP + .02, TOP + .255, k), lerp(.445, .52, k)], 48, { up: .02 }); }]],
+    cams: [
+      [0, (S, t, l) => front(S, [X + .034, TOP + .058, .432], { a: .75 - .05 * l, d: .46, h: .30, fov: 34, push: .07, l: l / 2, soft: 2.4 })],
+      [2.0, (S, t) => { const k = E.io(seg(t, 2.1, 2.85)); return eyes(S, [X + .022 * (1 - k), lerp(TOP + .02, TOP + .255, k), lerp(.445, .52, k)], 48, { up: .02 }); }],
+    ],
     cues: [[.29, 'n_stab'], [.62, 'n_cut'], [1.29, 'n_cut', { rate: 1.03 }], [3.55, 'n_sniff', { gain: .4, rate: 1.15 }]],
   },
   {

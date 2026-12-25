@@ -14,13 +14,15 @@ export class InkFX extends FX {
     m.fragmentShader = `uniform sampler2D tD; uniform vec2 uRes; varying vec2 vP; varying vec4 vC; varying vec3 vK;
       float h( vec2 p ){ return fract( sin( dot( p, vec2( 127.1,311.7 ) ) )*43758.5453 ); }
       float n( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f = f*f*( 3.-2.*f ); return mix( mix( h( i ), h( i+vec2( 1,0 ) ), f.x ), mix( h( i+vec2( 0,1 ) ), h( i+vec2( 1,1 ) ), f.x ), f.y ); }
+      float drop( float v ){ return v<=0. || v>=1. ? 0. : 1.26*pow( v, .42 )*pow( 1.-v, 1.05 ); }
       void main(){ if( texture2D( tD, gl_FragCoord.xy/uRes ).r < gl_FragCoord.z ) discard; vec2 p = vP; float r = length( p ), a = 0.; vec3 c = vC.rgb; float add = vK.z; int k = int( vK.x+.5 );
-        if( k==0 || k==10 ){ float q = n( p*1.9+vK.y*17. )*.6+n( p*4.3+vK.y*31. )*.4; float e = r+( q-.5 )*1.05; a = smoothstep( .92, .30, e )*.62+smoothstep( .66, .56, e )*.38; }
+        if( k==0 || k==10 ){ float q = n( p*1.9+vK.y*17. )*.6+n( p*4.3+vK.y*31. )*.4; float e = r+( q-.5 )*1.05; a = smoothstep( .94, .24, e )*.72+smoothstep( .74, .46, e )*.28; }
         else if( k==1 ){ vec2 s = abs( p ); a = smoothstep( 1.05,.90, pow( s.x,.5 )+pow( s.y,.5 ) ); }
         else if( k==2 ){ a = exp( -r*r*4.5 )-.011; }
         else if( k==3 ){ a = smoothstep( 1.,.82,r ); c += vec3( .45 )*smoothstep( .34,.24,length( p-vec2( -.3,.35 ) ) ); }
         else if( k==7 || k==11 ){ float q = n( p*1.8+vK.y*13. )*.6+n( p*4.1+vK.y*7. )*.4; float e = r+( q-.5 )*.9; a = smoothstep( .80,.66,e ); c *= mix( .86, 1.06, smoothstep( -.2,.2, p.y+( q-.5 )*.8 ) ); }
-        else if( k==8 ){ float w = ( 1.-smoothstep( -1.,1.,p.y ) )*.78*( .8+.4*n( vec2( p.y*2.+vK.y*9., vK.y*5. ) ) ), x = abs( p.x+( n( vec2( p.y*1.7-vK.y*20., 3. ) )-.5 )*.5*( p.y+1. ) ); a = smoothstep( w, w*.86, x )*smoothstep( -1.,-.9,p.y ); c = mix( c, vec3( 1.,.86,.42 ), smoothstep( w*.62, w*.52, x )*step( p.y,.25 ) ); c = mix( c, vec3( 1.,.98,.86 ), smoothstep( w*.32, w*.24, x )*step( p.y,-.25 ) ); }
+        else if( k==8 ){ float v = ( p.y+1. )*.5, q = .82+.36*n( vec2( p.y*2.+vK.y*9., vK.y*5. ) ), x = p.x+( n( vec2( p.y*1.7-vK.y*20., 3. ) )-.5 )*.95*v*v+( n( vec2( vK.y*37., 8. ) )-.5 )*.35*v;      // เปลวไฟ = หยดซ้อนสามชั้น ก้นมน ปลายแหลมพลิ้ว
+          float w = drop( v )*q, w1 = drop( ( v-.035 )/.66 )*.66*q, w2 = drop( ( v-.07 )/.38 )*.44*q; x = abs( x ); a = smoothstep( w, w*.90-.004, x )*step( .001, w ); c = mix( c, vec3( 1.,.80,.30 ), smoothstep( w1, w1*.88-.004, x )*step( .001, w1 ) ); c = mix( c, vec3( 1.,.97,.80 ), smoothstep( w2, w2*.86-.004, x )*step( .001, w2 ) ); }
         else { a = smoothstep( 1.,.9,r ); }
         a *= vC.a; if( a<.004 ) discard; gl_FragColor = vec4( c*a, a*( 1.-add ) ); }`;
     this.scene.add(this.sprites);
@@ -45,7 +47,7 @@ export class InkFX extends FX {
     for (let i = 0; i < n * k; i++) { const o = t * rate * (.7 + .6 * hash(i, seed)) + hash(i, 9), c = Math.floor(o), u = o - c, s = i * 7.3 + c * 1.9 + seed, a = hash(s, 1) * TAU, q = Math.sqrt(hash(s, 2)) * r, v = .3 + .7 * hash(s, 3), d = q + u * .03 * v; this.sprite('drop', [p[0] + Math.cos(a) * d, p[1] + 4 * h * v * u * (1 - u), p[2] + Math.sin(a) * d], size * (.7 + .9 * hash(s, 4)), color, .95 * (1 - u ** 4), 0, 0); } }
   /** เปลวไฟถ่าน/ฟืน */
   flames(t, p, r, k = 1, { n = 12, size = .05, seed = 0, color = [1, .46, .10], depth = 0 } = {}) { p = arr(p);
-    for (let i = 0; i < n; i++) { const u = (i + .5) / n, f = .62 + .38 * Math.sin(t * (9 + 4 * hash(i, seed)) + i * 2.1) * Math.sin(t * 6.3 + i * 1.3), s = size * (.6 + .8 * hash(i, seed + 2)) * f * k; this.sprite('flame', [p[0] + (u * 2 - 1) * r + Math.sin(t * 3 + i) * .004, p[1] + s * 1.35, p[2] + (hash(i, seed + 3) - .5) * 2 * (depth || r * .5)], s, color, 1, 0, 0, hash(i, seed + 1) + Math.floor(t * 8) * .13); } }
+    for (let i = 0; i < n; i++) { const u = (i + .5) / n, f = .62 + .38 * Math.sin(t * (9 + 4 * hash(i, seed)) + i * 2.1) * Math.sin(t * 6.3 + i * 1.3), s = size * (.6 + .8 * hash(i, seed + 2)) * f * k; this.sprite('flame', [p[0] + (u * 2 - 1) * r + Math.sin(t * 3 + i) * .004, p[1] + s * 1.02, p[2] + (hash(i, seed + 3) - .5) * 2 * (depth || r * .5)], s, color, 1, 0, 0, hash(i, seed + 1) + Math.floor(t * 8) * .13); } }
   /** ฝุ่นแป้งฟุ้ง */
   dust(t, t0, p, o = {}) { const { n = 9, life = 1.2, r = .12, size = .030, color = [1, .98, .94], alpha = .55, rise = .05, seed = 0 } = o, u = (t - t0) / life; if (u <= 0 || u >= 1) return; p = arr(p);
     for (let i = 0; i < n; i++) { const s = i + seed * 17, a = (i + hash(s, 1)) / n * TAU, d = r * E.out3(u) * (.4 + .7 * hash(s, 2)); this.sprite('wisp', [p[0] + Math.cos(a) * d, p[1] + rise * u * (.4 + hash(s, 3)) + .008, p[2] + Math.sin(a) * d], size * (.6 + 1.5 * E.out(u)) * (.7 + .5 * hash(s, 4)), color, alpha * (1 - smooth(u)) * smooth(u / .08), s, 0, hash(s, 5)); } }

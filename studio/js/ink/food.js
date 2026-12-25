@@ -37,7 +37,7 @@ void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){
 
 function cookMaterial(src, to, { sides = false, mask = null } = {}) {
   const o = src.userData.toon, b = to.userData.toon, vc = src.vertexColors, F = v => v.toFixed(2);
-  const m = toon({ ...o, name: src.name + '_cook', shadeK: o.shadeK, spec: [.80, .962, .012, 60], specN: .16, alb: COOK.replace('*CV', vc ? '*vC' : '').replace('SPA', F(o.spec?.[0] ?? .15)).replace('SPB', F(b.spec?.[0] ?? .15)),
+  const m = toon({ ...o, name: src.name + '_cook', shadeK: o.shadeK, spec: [.80, .970, .010, 60], specN: .16, alb: COOK.replace('*CV', vc ? '*vC' : '').replace('SPA', F(o.spec?.[0] ?? .15)).replace('SPB', F(b.spec?.[0] ?? .15)),
     uniforms: { tB: U(b.map), tMask: U(mask), uSides: U(new THREE.Vector4()), uEnds: U(0), uCook: U(0), uCoat: U(0), uCoatC: U(new THREE.Vector3()), uCoatP: U(new THREE.Vector3(1, .3, 0)), uScore: U(0), uMid: U(new THREE.Vector4()), uDust: U(0), uGloss: U(0) } });
   if (sides) m.defines.COOK_SIDES = ''; if (mask) m.defines.COOK_MASK = ''; const u = m.uniforms;
   m.userData.set = q => { const c = { ...COOK0(), coatC: [.80, .50, .08], ...q }; u.uSides.value.set(...c.sides); u.uEnds.value = c.ends; u.uCook.value = c.cook; u.uCoat.value = c.coat; u.uCoatC.value.set(...c.coatC); u.uCoatP.value.set(c.coatO, c.coatR, c.coatMul ?? 0); u.uScore.value = c.score; u.uMid.value.set(...c.mid, c.midK); u.uDust.value = c.dust; u.uGloss.value = c.gloss ?? 0; };
