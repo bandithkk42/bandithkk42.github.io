@@ -1,7 +1,30 @@
 """พื้นผิวทั้งหมดวาดด้วย numpy (ไม่ใช้รูปจากภายนอก) ต่อขอบไร้รอย"""
 from lib import *
+import functools, hashlib
 
 
+def _cached(fn):
+    """จำผลลายที่คำนวณแล้วไว้ใน .cache (ปั้นรอบต่อไปเร็วขึ้นมาก)"""
+    import inspect
+    src = inspect.getsource(fn)
+
+    @functools.wraps(fn)
+    def w(*a, **k):
+        d = os.path.join(HERE, '.cache')
+        os.makedirs(d, exist_ok=True)
+        p = os.path.join(d, fn.__name__ + '_' + hashlib.md5((src + repr(a) + repr(sorted(k.items()))).encode()).hexdigest()[:12] + '.npz')
+        if os.path.exists(p):
+            z = np.load(p)
+            r = [z[n] for n in z.files]
+        else:
+            r = fn(*a, **k)
+            r = list(r) if isinstance(r, tuple) else [r]
+            np.savez(p, *[x.astype(np.float32) for x in r])
+        return tuple(r) if len(r) > 1 else r[0]
+    return w
+
+
+@_cached
 def planks(name, N=1024, rows=8, cols=2, base=('#c98f56', '#a86c3a'), gap='#5f3a20', var=.16, grain=1., seed=0, fmt='WEBP'):
     """ไม้แผ่น เรียงแนวนอน (u = ตามยาวแผ่น)"""
     U, V = grid_uv(N, N)
@@ -12,9 +35,9 @@ def planks(name, N=1024, rows=8, cols=2, base=('#c98f56', '#a86c3a'), gap='#5f3a
     fu, fv = uu % 1, (V * rows) % 1
     pid = r * 31 + c * 7 + seed
     rnd = _harr(pid, 3)
-    g = fbm(np.stack([U * 6, V * 90, pid * 3.7], -1), 4, seed + 1, None)
-    g = g * .65 + .35 * fbm(np.stack([U * 14, V * 260, pid * 1.3], -1), 2, seed + 2, None)
-    ring = .5 + .5 * np.sin((fbm(np.stack([U * 3, V * rows * 1.6, pid * 9.1], -1), 3, seed + 5) * 9 + fv * 2.2) * 6)
+    g = fbm(np.stack([fu * 6 / cols, V * 90, pid * 3.7], -1), 4, seed + 1, None)
+    g = g * .65 + .35 * fbm(np.stack([fu * 14 / cols, V * 260, pid * 1.3], -1), 2, seed + 2, None)
+    ring = .5 + .5 * np.sin((fbm(np.stack([fu * 3 / cols, V * rows * 1.6, pid * 9.1], -1), 3, seed + 5) * 9 + fv * 2.2) * 6)
     t = np.clip(.45 + (rnd - .5) * var * 5 + (g - .5) * 1.0 * grain + (ring - .5) * .28 * grain, 0, 1)
     col = mix(hexc(base[0]), hexc(base[1]), t)
     e = np.minimum(np.minimum(fv, 1 - fv) / rows, np.minimum(fu, 1 - fu) / cols)
@@ -34,6 +57,7 @@ def _harr(n, s=0):
     return x - np.floor(x)
 
 
+@_cached
 def butcher(N=1024, seed=3):
     """ท็อปไม้ต่อชิ้น"""
     U, V = grid_uv(N, N)
@@ -45,7 +69,7 @@ def butcher(N=1024, seed=3):
     fu, fv = uu % 1, (V * rows) % 1
     pid = r * 17 + c * 5 + seed
     rnd = _harr(pid, 1)
-    g = fbm(np.stack([U * 5, V * 80, pid * 2.3], -1), 4, seed)
+    g = fbm(np.stack([fu * 1.7, V * 80, pid * 2.3], -1), 4, seed)
     t = np.clip(.40 + (rnd - .5) * .62 + (g - .5) * .85, 0, 1)
     col = mix(hexc('#e8bd84'), hexc('#c08a4e'), t)
     e = np.minimum(np.minimum(fv, 1 - fv) / rows, np.minimum(fu, 1 - fu) / 3)
@@ -54,6 +78,7 @@ def butcher(N=1024, seed=3):
     return col, k * .3 + g * .1
 
 
+@_cached
 def tiles(N=1024, n=8, cols=('#9fcabd', '#b9dccf', '#86b8aa'), grout='#f1ead9', seed=2, gap=.045, wob=.012):
     """กระเบื้องทำมือ ขอบบิดนิด ๆ"""
     U, V = grid_uv(N, N)
@@ -75,6 +100,7 @@ def tiles(N=1024, n=8, cols=('#9fcabd', '#b9dccf', '#86b8aa'), grout='#f1ead9', 
     return col, h, m
 
 
+@_cached
 def cobble(N=1024, n=9, seed=5):
     """หินปูถนน (voronoi ต่อขอบ)"""
     U, V = grid_uv(N, N)
@@ -107,6 +133,7 @@ def cobble(N=1024, n=9, seed=5):
     return col, h
 
 
+@_cached
 def plaster(N=512, c=('#f6ead7', '#efe0c8'), seed=1):
     U, V = grid_uv(N, N)
     n = fbm(tile_p(U, V, 5, 5), 5, seed, (5, 5, 1))
@@ -114,6 +141,7 @@ def plaster(N=512, c=('#f6ead7', '#efe0c8'), seed=1):
     return mix(hexc(c[0]), hexc(c[1]), np.clip((n - .5) * 1.6 + .5, 0, 1)) * (.985 + .03 * m)[..., None], n * .3 + m * .12
 
 
+@_cached
 def brick(N=1024, rows=12, cols=5, c=('#c9775a', '#a95a42'), mortar='#e6d6c0', seed=4):
     U, V = grid_uv(N, N)
     w = (fbm(tile_p(U, V, 12, 12), 2, seed, (12, 12, 1)) - .5) * .010
@@ -130,6 +158,7 @@ def brick(N=1024, rows=12, cols=5, c=('#c9775a', '#a95a42'), mortar='#e6d6c0', s
     return mix(hexc(mortar), b, m), m * .6 + n * .2
 
 
+@_cached
 def rooftile(N=512, rows=8, cols=8, c=('#d2694a', '#a9462f'), seed=2):
     U, V = grid_uv(N, N)
     r = np.floor(V * rows).astype(int)
@@ -144,6 +173,7 @@ def rooftile(N=512, rows=8, cols=8, c=('#d2694a', '#a9462f'), seed=2):
     return col * sh[..., None], fy * .6 * m
 
 
+@_cached
 def check(N=512, n=8, a='#d8453e', b='#fff8ec', seed=1):
     """ผ้าตารางหมากรุก"""
     U, V = grid_uv(N, N)
@@ -153,12 +183,14 @@ def check(N=512, n=8, a='#d8453e', b='#fff8ec', seed=1):
     return mix(hexc(b), hexc(a), k * .92) * (.96 + .05 * w)[..., None]
 
 
+@_cached
 def stripes(N=512, n=6, a='#d8453e', b='#fff6e6'):
     U, V = grid_uv(N, N)
     s = (np.floor(U * n * 2).astype(int) % 2).astype(float)
     return mix(hexc(b), hexc(a), s)
 
 
+@_cached
 def marble(N=1024, seed=6):
     U, V = grid_uv(N, N)
     w = fbm(tile_p(U, V, 3, 3), 5, seed, (3, 3, 1))
@@ -168,6 +200,7 @@ def marble(N=1024, seed=6):
     return mix(hexc('#f7f3ea'), hexc('#c9c2b4'), v * .75) * (.98 + .03 * w2)[..., None]
 
 
+@_cached
 def panorama(night=False, W=2048, H=640, seed=3):
     """วิวรอบบ้าน: ฟ้า เมฆ เนินเขา ต้นไม้ บ้านหลังเล็ก"""
     x = (np.arange(W) + .5) / W

@@ -54,11 +54,17 @@ export function patchShaders() {
   rep('lights_fragment_maps', 'irradiance += getIBLIrradiance( geometryNormal );', `#ifndef USE_LIGHTMAP
 				irradiance += getIBLIrradiance( geometryNormal ) * uAmbTint;
 			#endif`);
+  // ผสม lightmap สองชุด (กลางวัน -> เย็น)
+  rep('lights_fragment_maps', 'vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );', `vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );
+			#ifdef USE_LM2
+				lightMapTexel = mix( lightMapTexel, texture2D( uLm2, vLightMapUv ), uLmMix );
+			#endif`);
+  rep('lightmap_pars_fragment', '#ifdef USE_LIGHTMAP', '#ifdef USE_LIGHTMAP\n#ifdef USE_LM2\n\tuniform sampler2D uLm2;\n\tuniform float uLmMix;\n#endif');
   rep('lights_fragment_begin', 'getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
 		#if defined( USE_LIGHTMAP ) && ( UNROLLED_LOOP_INDEX > 0 )
 			directLight.color *= 0.0;
 		#endif`);
-  rep('envmap_physical_pars_fragment', '#ifdef USE_ENVMAP', '#ifndef AMB_TINT\n#define AMB_TINT\nuniform vec3 uAmbTint;\nuniform vec3 uRim;\n#endif\n#ifdef USE_ENVMAP');
+  rep('envmap_physical_pars_fragment', '#ifdef USE_ENVMAP', '#ifndef AMB_TINT\n#define AMB_TINT\nuniform vec3 uAmbTint;\nuniform vec3 uRim;\nuniform vec4 uSkin;\n#endif\n#ifdef USE_ENVMAP');
   // แสงขอบ (rim) ให้ตัวละคร/อาหารเด้งออกจากฉาก
   rep('opaque_fragment', 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `#if defined( STANDARD ) && ! defined( USE_LIGHTMAP ) && ! defined( NO_RIM )
 	{
@@ -67,6 +73,9 @@ export function patchShaders() {
 		outgoingLight += uRim * fr * ( 0.45 + 0.55 * dot( normal, upV ) ) * ( 0.35 + 0.65 * diffuseColor.rgb );
 	}
 #endif
+#ifdef IS_SKIN
+	outgoingLight = mix( outgoingLight, diffuseColor.rgb * uSkin.rgb, uSkin.a );   // ผิวสว่างสม่ำเสมอแบบการ์ตูน ไม่ไหม้ ไม่มืด
+#endif
 gl_FragColor = vec4( clamp( outgoingLight, vec3( 0.0 ), vec3( 24.0 ) ), diffuseColor.a );`);
 }
 
@@ -74,6 +83,7 @@ export const shared = {
   uAmbTint: { value: new THREE.Color(1, 1, 1) },
   uRim: { value: new THREE.Color(.35, .33, .3) },
   uTime: { value: 0 },
+  uSkin: { value: new THREE.Vector4(1, 1, 1, 0) },
 };
 
 /** ใส่ uniform กลางให้วัสดุ PBR ทุกตัว + เสริมเชดเดอร์เฉพาะ (extra) */

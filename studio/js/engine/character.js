@@ -136,7 +136,7 @@ export class Character {
     this.root.add(model);
     this.b = {}; this.m = {};
     model.traverse(o => {
-      if (o.isBone) this.b[o.name] = o;
+      if (o.isBone) { o.name = o.name.replace(/_\d+$/, ''); this.b[o.name] = o; }      // GLTFLoader เติม _1 ถ้าชื่อซ้ำกับเมช
       else if (o.isMesh) {
         o.castShadow = o.receiveShadow = true;
         o.frustumCulled = false;

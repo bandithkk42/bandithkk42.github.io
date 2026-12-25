@@ -37,10 +37,11 @@ export class Assets {
     t.dispose(); p.dispose();
     return this.env[name] = e;
   }
+  /** แสงที่อบจากเบลนเดอร์ (WebP: ค่า/4 เข้ารหัส sRGB) */
   async lightmap(name) {
     if (this.tex[name]) return this.tex[name];
-    const t = await this.hdr.loadAsync(`${this.base}textures/${name}.hdr`);
-    t.flipY = false; t.channel = 1; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+    const t = await this.tl.loadAsync(`${this.base}textures/${name}.webp`);
+    t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.channel = 1; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
     return this.tex[name] = t;
   }
   async texture(name, srgb = true) {
@@ -52,7 +53,7 @@ export class Assets {
   clone(name) {
     const s = this.lib[name];
     if (!s) throw new Error('ไม่มีโมเดลชื่อ ' + name);
-    const o = s.clone(true);
+    const o = s.clone(true); o.userData.model = name;
     o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
     return o;
   }

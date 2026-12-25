@@ -537,6 +537,8 @@ def remesh(objs, voxel, name=None, smooth=6, factor=.5, dec=None, mats=None):
 
 
 def cut(o, cutter, op='DIFFERENCE', keep=False):
+    if not len(cutter.data.materials) and len(o.data.materials):   # ผิวที่ถูกเจาะใช้วัสดุเดียวกับชิ้นหลัก
+        cutter.data.materials.append(o.data.materials[0])
     m = o.modifiers.new('b', 'BOOLEAN')
     m.operation = op
     m.object = cutter

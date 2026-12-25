@@ -433,8 +433,9 @@ def build(name, cfg, outdir=None):
 
         # ---- แขนเสื้อลาย + ปลายแขนพับ
         L = UP + FO
-        xs = [-.045]
-        x = -.012
+        R0 = .0560 * (1 + (fat - 1) * .55)
+        xs = [-R0 * math.sin(v) for v in np.linspace(math.pi / 2 * .985, .12, 9)]
+        x = -.0001
         while x < L - .055:
             xs += [x, x + dark, x + dark + .004]
             x += period
@@ -447,12 +448,12 @@ def build(name, cfg, outdir=None):
         dx = np.array(dx)
         u = np.clip(dx / L, 0, 1)
         rad = (.0560 + (.0400 - .0560) * u ** .8) * (1 + (fat - 1) * .55)
-        rad = np.where(dx < .02, rad * (1 - .10 * sstep(.02, -.045, dx)), rad)
+        rad = np.where(dx < 0, np.sqrt(np.maximum(R0 ** 2 - dx ** 2, 1e-7)), rad)
         sg = 28
         an = np.linspace(0, math.tau, sg, endpoint=False)
         P = np.array([np.stack([np.full(sg, SH[0] + q), rr_ * np.cos(an) * .96, SH[2] + rr_ * np.sin(an)], 1) for q, rr_ in zip(dx, rad)])
         sl = grid_mesh('sleeve' + S, P, [A, B], wrap_u=True, cap0=True, cap1=True,
-                       midx_fn=lambda i, j: int(stripes and ((((dx[j] + dx[j + 1]) / 2) + .012) % period) < dark and dx[j] >= -.013))
+                       midx_fn=lambda i, j: int(stripes and ((((dx[j] + dx[j + 1]) / 2) + .0001) % period) < dark and dx[j] >= 0))
         # ปลายแขนพับ
         rc = rad[-1]
         cu = lathe('cuff' + S, [(rc * .82, -.052), (rc * 1.10, -.056), (rc * 1.19, -.048), (rc * 1.20, -.026), (rc * 1.12, -.018), (rc * .90, -.018), (rc * .74, -.024)], 28, [cuff], smooth_n=22, axis='X')
@@ -609,14 +610,22 @@ def build(name, cfg, outdir=None):
             z0 = .792
             a = math.radians(-90 + s * 36)
             r = torso_r(z0, fat) + .012
-            st.append(tube('st', catmull(np.array([(r * math.cos(a), r * math.sin(a) * DEPTH, z0), (s * .088, -.072, .862), (s * .082, -.010, .915), (s * .050, .058, .915), (0, .072, .908)]), 18), .0085, 8, [at], flat=.45))
+            pts = [(r * math.cos(a), r * math.sin(a) * DEPTH, z0)]
+            for (x_, y_, z_) in ((.088, -.072, .862), (.080, -.012, .912), (.050, .058, .915), (0, .072, .908)):
+                q = max(1., (torso_r(z_, fat) + .008) / max(math.hypot(x_, y_ / DEPTH), 1e-4)) if z_ < .90 else 1.
+                pts.append((s * x_ * q, y_ * q, z_ + (.006 if z_ > .9 else 0) + (fat - 1) * .02))
+            st.append(tube('st', catmull(np.array(pts), 22), .0095, 8, [at], flat=.5))
         wb = []
         for q in np.linspace(0, math.tau, 48, endpoint=False):
             r = torso_r(.565, fat) + .010 + .0165 * sstep(.25, -.12, math.sin(q))
             wb.append((r * math.cos(q), r * math.sin(q) * (DEPTH + .02), .565))
         wb.append(wb[0])
         st.append(tube('wb', wb, .0125, 8, [at], caps=False, flat=.36, normal0=np.array(wb) * [1, 1, 0]))
-        ap = join([ap, pk, *st], 'apron')
+        ap = join([ap, pk], 'apron')
+        ao([ap], rays=28, dist=.10, strength=.55)
+        for q in st:
+            vcol(q, np.ones((len(q.data.vertices), 3)))
+        ap = join([ap, *st], 'apron')
         skin(ap, rig, spine_w(coords(ap)[:, 2]))
         skinned.append(ap)
 
@@ -626,7 +635,7 @@ def build(name, cfg, outdir=None):
     hats = [o for o in body if o.name == 'hat']
     ao([o for o in body if o not in hats and o.name != 'apron'], rays=28, dist=.16, strength=.62, blockers=[], floor=0)
     # หมวก/ผ้ากันเปื้อนถอดได้ จึงอบแยก ไม่ให้เงาติดบนตัว
-    for o in hats + [o for o in body if o.name == 'apron']:
+    for o in hats:
         ao([o], rays=28, dist=.10, strength=.55)
     for o, bone in rigid:
         to_bone(o, rig, bone)
@@ -652,7 +661,7 @@ CAST = {
     'baker': dict(skin='#ffd3b6', hair_col='#d9d4cc', hair='bun', shirt=('#f3b7bd', '#e08f9b'), pants='#6d5a7a', shoe='#8a4a55', fat=1.2, stripes=False,
                   apron='#fffaf0', apron_trim='#e08f9b', cuff='#fffaf0'),
     'walker1': dict(skin='#c98d63', hair_col='#2c2222', hair='curly', shirt=('#58a6a0', '#3b7f7c'), pants='#3e4a6b', shoe='#e9e2d4', fat=1.0, cuff='#58a6a0'),
-    'walker2': dict(skin='#ffd0b0', hair_col='#c98a3f', hair='short', shirt=('#c76a8a', '#a94d70'), pants='#e8dcc6', shoe='#6b4a8a', fat=1.05, stripes=False, cap='#5b6ea8', cuff='#c76a8a'),
+    'walker2': dict(skin='#ffd0b0', hair_col='#c98a3f', hair='short', shirt=('#c76a8a', '#a94d70'), pants='#e8dcc6', shoe='#6b4a8a', fat=1.05, stripes=False, cuff='#c76a8a'),
 }
 
 if __name__ == '__main__':

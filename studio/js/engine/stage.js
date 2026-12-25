@@ -1,6 +1,6 @@
 // เวที: ฉาก + ไฟ + ตัวละคร + พร็อพ  ทุกเฟรมเริ่มจากศูนย์ (begin) แล้วสั่งใหม่ (finish)
 import * as THREE from 'three';
-import { shared } from './core.js';
+import { shared, styleMaterial } from './core.js';
 import { FX } from './fx.js';
 import { Character, GRIP } from './character.js';
 import { arr, clamp, lerp, wob, E } from './util.js';
@@ -57,26 +57,53 @@ export class Stage {
   }
 
   async #loadSet(name) {
-    const def = SETS[name], g = await this.assets.model(def.model), set = { def, name, group: new THREE.Group(), nodes: {}, maps: {}, envs: {}, lm: [] };
-    set.group.add(g.scene);
+    const def = SETS[name];
+    await Promise.all((def.needs ?? []).map(m => this.assets.model(m)));
+    const g = await this.assets.model(def.model), set = { def, name, group: new THREE.Group(), nodes: {}, maps: {}, envs: {}, lm: [], sky: {}, glow: [], dress: new THREE.Group() };
+    set.group.add(g.scene, set.dress);
+    const keys = new Set();
     g.scene.traverse(o => {
       if (o.name && !(o.name in set.nodes)) set.nodes[o.name] = { n: o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), v: o.visible };
-      if (o.isMesh && o.geometry.attributes.uv1) {
-        // วัสดุที่มี lightmap แยกชุดจากตัวที่ไม่มี
-        o.material = this.#lmMat(set, o.material); o.receiveShadow = true;
-        if (/^noshadow/.test(o.name) || /^noshadow/.test(o.parent?.name ?? '')) o.castShadow = false;
+      if (!o.isMesh) return;
+      const nm = o.name + '|' + (o.parent?.name ?? ''), lk = nm.match(/lm([A-Z])/)?.[0];
+      if (lk && o.geometry.attributes.uv1) { keys.add(lk); o.material = this.#lmMat(set, o.material, lk); o.receiveShadow = true; }
+      if (/(^|\|)(sky|glass|noshadow)/.test(nm)) o.castShadow = false;
+      if (/(^|\|)glass/.test(nm)) o.renderOrder = 8;
+      const sk = nm.match(/sky_(day|night)/)?.[1];
+      if (sk) {
+        o.material = new THREE.MeshBasicMaterial({ map: o.material.emissiveMap ?? o.material.map, side: THREE.DoubleSide, fog: false, transparent: sk === 'night', depthWrite: false });
+        o.receiveShadow = false; o.renderOrder = sk === 'night' ? -9 : -10; set.sky[sk] = o;
       }
-      if (o.isMesh && /^(sky|glass|noshadow)/.test(o.name)) { o.castShadow = false; }
+      if (/bulb|glow/.test(o.material.name)) { if (!set.glow.includes(o.material)) { o.material.userData.e0 = 1; set.glow.push(o.material); } }
     });
+    if (def.dress) this.#dress(set, def.dress);
     const moods = Object.values(def.moods);
-    await Promise.all([...new Set(moods.map(m => m.env))].map(async e => { set.envs[e] = await this.assets.environment(e); }));
-    await Promise.all([...new Set(moods.map(m => m.lightmap).filter(Boolean))].map(async e => { set.maps[e] = await this.assets.lightmap(e); }));
+    await Promise.all([...new Set(moods.map(m => m.env))].map(async e => { set.envs[e] = await this.assets.environment(e).catch(() => { console.warn('ยังไม่มีแสงรอบฉาก', e); return null; }); }));
+    await Promise.all([...new Set(moods.map(m => m.lightmap).filter(Boolean))].map(async e => { const M = set.maps[e] = {}; await Promise.all([...keys].map(async k => { M[k] = await this.assets.lightmap(`lm_${e}_${k}`).catch(() => { console.warn('ยังไม่มี lightmap', e, k); return null; }); })); }));
     set.group.visible = false; this.scene.add(set.group); this.sets[name] = set;
   }
-  #lmMat(set, m) {
+  #lmMat(set, m, key) {
     set.cache ??= new Map();
-    if (set.cache.has(m)) return set.cache.get(m);
-    const c = m.clone(); c.userData = { ...m.userData }; c.onBeforeCompile = m.onBeforeCompile; c.userData.lm = true; set.lm.push(c); set.cache.set(m, c); return c;
+    const id = m.uuid + key; if (set.cache.has(id)) return set.cache.get(id);
+    const c = m.clone(), u = { uLm2: { value: null }, uLmMix: { value: 0 } };
+    c.userData = {}; c.defines = { ...m.defines, USE_LM2: '' };
+    const extra = sh => { Object.assign(sh.uniforms, u); }; extra.key = 'lm2'; styleMaterial(c, extra);
+    set.lm.push({ m: c, key, u }); set.cache.set(id, c); return c;
+  }
+  /** วางของตกแต่งจำนวนมากแบบ instance: [ชื่อ, x, y, z, หมุนY, ขนาด, หมุนX, หมุนZ] */
+  #dress(set, list) {
+    const by = {}; for (const d of list) (by[d[0]] ??= []).push(d);
+    const M = new Matrix4(), Q = new Quaternion(), Eu = new Euler();
+    for (const n in by) {
+      const src = this.assets.lib[n]; if (!src) { console.warn('ไม่มีของตกแต่ง', n); continue; }
+      src.updateMatrixWorld(true); const inv = new Matrix4().compose(src.position, src.quaternion, src.scale).premultiply(src.parent ? src.parent.matrixWorld : new Matrix4()).invert();
+      src.traverse(o => {
+        if (!o.isMesh) return;
+        const q = new THREE.InstancedMesh(o.geometry, o.material, by[n].length), L = inv.clone().multiply(o.matrixWorld);
+        by[n].forEach((d, i) => { const [, x, y, z, ry = 0, s = 1, rx = 0, rz = 0] = d; q.setMatrixAt(i, M.compose(new Vector3(x, y, z), Q.setFromEuler(Eu.set(rx, ry, rz, 'YXZ')), new Vector3(s, s, s)).multiply(L)); });
+        q.castShadow = !/glass/.test(o.name); q.receiveShadow = true; q.computeBoundingSphere(); q.name = 'dress_' + n; set.dress.add(q);
+      });
+    }
   }
 
   /** เริ่มเฟรม */
@@ -102,9 +129,16 @@ export class Stage {
     this.scene.environment = s.envs[m.env]; this.scene.environmentIntensity = m.envI;
     this.scene.background = new THREE.Color(...m.bg);
     this.scene.fog = m.fog ? new THREE.Fog(new THREE.Color(...m.fogColor), m.fog[0], m.fog[1]) : null;
-    shared.uAmbTint.value.setRGB(...m.amb); shared.uRim.value.setRGB(...m.rim);
+    shared.uAmbTint.value.setRGB(...m.amb); shared.uRim.value.setRGB(...m.rim); shared.uSkin.value.set(...m.skin);
     this.L.sun.color.setRGB(...m.sunC); this.L.sun.intensity = m.sunI; this.L.fill.color.setRGB(...m.fillC); this.L.fill.intensity = m.fillI; this.L.back.color.setRGB(...m.backC); this.L.back.intensity = m.backI;
-    for (const c of s.lm) { const t = s.maps[m.lightmap]; if (t && c.lightMap !== t) { const had = !!c.lightMap; c.lightMap = t; if (!had) c.needsUpdate = true; } c.lightMapIntensity = m.lmI; c.envMapIntensity = 1; }
+    const la = s.maps[A.lightmap], lb = s.maps[B.lightmap] ?? la;
+    for (const { m: c, key, u } of s.lm) {
+      const t = la?.[key]; if (t && c.lightMap !== t) { const had = !!c.lightMap; c.lightMap = t; if (!had) c.needsUpdate = true; }
+      u.uLm2.value = lb?.[key] ?? t; u.uLmMix.value = lb === la ? 0 : k * (B.lmI / Math.max(m.lmI, 1e-3)); c.lightMapIntensity = Math.PI * 4 * m.lmI; c.envMapIntensity = 1;
+    }
+    if (s.sky.day) { s.sky.day.material.color.setRGB(...m.skyC); s.sky.day.visible = m.night < 1; }
+    if (s.sky.night) { s.sky.night.material.opacity = m.night; s.sky.night.visible = m.night > 0; }
+    for (const q of s.glow) q.emissiveIntensity = /bulb/.test(q.name) ? m.bulb : 1;
     Object.assign(this.R.look, m.look);
     this.shadowBox(m.shadow.c, m.shadow.r);
     return s;
@@ -154,7 +188,7 @@ export class Stage {
     this.cam.fov = Math.atan(v) * 360 / Math.PI; this.cam.aspect = a; this.cam.updateProjectionMatrix();
   }
   /** กล้องมุมมองบุคคลที่หนึ่ง: อยู่ตรงตา มองไปที่ look */
-  fpv(ch, look, fov = 66, { back = .02, up = .30, side = 0, roll = 0, bob = 1, aperture = .012, focus = null, maxCoc, arms = true } = {}) {
+  fpv(ch, look, fov = 58, { back = -.10, up = .36, side = 0, roll = 0, bob = 1, aperture = .012, focus = null, maxCoc, arms = true } = {}) {
     this.fpvOn = ch; this.fpvArms = arms;
     const t = this.t, e = ch.local(side + wob(t * .5, 11) * .006 * bob, 1.0 + up + wob(t * .6, 12) * .005 * bob, .10 - back), T = arr(look);
     this.cam.position.copy(e); this.cam.lookAt(T[0] + wob(t * .45, 13) * .006 * bob, T[1] + wob(t * .52, 14) * .006 * bob, T[2]); this.cam.rotateZ(roll + wob(t * .4, 15) * .006 * bob);
@@ -186,7 +220,7 @@ export class Stage {
 }
 
 const MOOD = {
-  env: null, envI: 1, bg: [.7, .85, 1], fog: null, fogColor: [.8, .9, 1], amb: [1, 1, 1], rim: [.30, .28, .24], lightmap: null, lmI: 1,
+  env: null, envI: 1, bg: [.7, .85, 1], fog: null, fogColor: [.8, .9, 1], amb: [1, 1, 1], rim: [.30, .28, .24], skin: [.92, .92, .92, .42], lightmap: null, lmI: 1,
   sunD: [.4, 1, .5], sunC: [1, .93, .82], sunI: 3, fillD: [-.5, .5, 1], fillC: [1, .97, .92], fillI: .4, backD: [0, .6, -1], backC: [1, .95, .85], backI: .5, soft: .03,
-  shadow: { c: [0, .8, .4], r: 2.4 }, look: {},
+  shadow: { c: [0, .8, .4], r: 2.4 }, look: {}, night: 0, skyC: [1, 1, 1], bulb: 1,
 };
