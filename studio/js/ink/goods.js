@@ -34,6 +34,11 @@ export const LOOKS = [
   [/^beef_seared/, { base: '#ffffff', shadeK: [.56, .42, .42], spec: [.80, .972, .010, 130], specN: .18, specA: [.45, 1, 1], specC: '#ffeccd' }],
   [/^cross/, { shadeK: [.74, .56, .56], spec: [.75, .955, .010, 130], specN: .22 }],
   [/^ham/, { shadeK: [.70, .50, .52], spec: [.7, .962, .010, 95], specN: .19, specA: [.4, 1, 1] }],
+  // ถุงมือผ้านวม: ตารางเย็บทแยง + ลายดอกเล็ก
+  [/^sauce_pool|^liquid_sauce|^sauce/, { base: '#8f4a2b', shadeK: [.62, .50, .50], alb: `void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ float w = n2( vO.xz*95.+3. )*.6+n2( vO.xz*210. )*.4, g = n2( vO.xz*vec2( 70.,150. )+11. ); tex = vec3( .235,.070,.026 ); tex = mix( vec3( .125,.036,.016 ), tex, smoothstep( .36,.40,w ) ); tex = mix( tex, vec3( .46,.17,.06 ), smoothstep( .58,.61,w ) ); tex = mix( tex, vec3( 1.,.82,.62 ), smoothstep( .74,.76,g ) ); }` }],
+  [/^quiltcuff/, { shadeK: [.78, .70, .74] }],
+  [/^quilt/, { base: '#c8453d', shadeK: [.60, .42, .52], line: .8, alb: `void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ vec2 q = vec2( vO.x+vO.z, vO.x-vO.z )*27.85, f = abs( fract( q )-.5 ); float ln = smoothstep( .5,.462, max( f.x, f.y ) ); tex *= mix( .52, 1., ln ); vec2 c = fract( q )-.5; float a = atan( c.y, c.x ), r = length( c ), pt = smoothstep( .012,-.012, r-.13-.055*cos( a*5. ) ); tex = mix( tex, vec3( .93,.86,.72 ), pt ); tex = mix( tex, vec3( .86,.52,.10 ), smoothstep( .055,.045, r ) ); }` }],
+  [/^woodpin/, { shadeK: [.62, .46, .42], spec: [.35, .965, .010, 40], specN: .15 }],
   [/^wood|^redwood|^boardwood/, { shadeK: [.62, .48, .46] }],
   [/^pastry_baked/, { base: '#ffffff', shadeK: [.66, .47, .38], spec: [.75, .945, .010, 85], specN: .22, specC: '#fff0cf' }],
   [/^pastry_raw/, { base: '#ffffff', shadeK: [.82, .69, .58], spec: [.25, .95, .02, 60], specN: .2 }],

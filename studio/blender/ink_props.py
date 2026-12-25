@@ -358,7 +358,66 @@ def shal_cut(n='shal_cut', r=.0225, th=.0034):
     return _name(white(o), n)
 
 
-LIST = dict(shal=shal, shal_cut=shal_cut, mush=mush, mush_cut=mush_cut, bowl_red=lambda: deep_bowl('bowl_red', .115, .086, '#d63a35'), bowl_pink=lambda: deep_bowl('bowl_pink', .112, .076, '#e87a92'), bowl_teal=lambda: deep_bowl('bowl_teal', .120, .080, '#3f9fa6'),
+def pinroll(n='pinroll'):
+    """ไม้นวดแป้งไม้ทั้งท่อน แกน x  ตัวท่อนยาว 27 ซม. ด้ามกลึงสองข้าง"""
+    R, L = .0265, .134
+    pr = [(0, -L)] + [(R * .70 + R * .30 * math.sin(a), -L + .009 * (1 - math.cos(a))) for a in np.linspace(.05, math.pi / 2, 7)] + [(R, x) for x in np.linspace(-L + .018, L - .018, 13)] + [(R * .70 + R * .30 * math.sin(a), L - .009 * (1 - math.cos(a))) for a in np.linspace(math.pi / 2, .05, 7)] + [(0, L)]
+    b = lathe('b', pr, 48, [mat('woodpin', '#ffffff', .5)], axis='X')
+    P = coords(b)
+    a = np.arctan2(P[:, 2], P[:, 1])
+    gr = fbm(np.c_[P[:, 0] * 7, np.cos(a) * 1.5, np.sin(a) * 1.5], 3, 5)
+    st = .5 + .5 * np.sin(np.cos(a + .4) * 16 + gr * 7 + P[:, 0] * 4)
+    vcol(b, mix(mix(hexc('#c98f5c'), hexc('#dfae7c'), sstep(.3, .7, gr)), hexc('#a9693c'), sstep(.80, .95, st) * .65))
+    auto_smooth(b, 50)
+    H = [b]
+    for s in (1, -1):
+        q = [(.0, L - .002), (.0100, L - .002), (.0092, L + .006), (.0092, L + .010), (.0112, L + .018), (.0126, L + .032), (.0124, L + .046), (.0106, L + .058), (.0070, L + .065), (.0030, L + .0675), (0, L + .068)]
+        h = lathe('h', [(r, s * x) for r, x in (q if s > 0 else q[::-1])], 28, [mat('woodpin', '#ffffff', .5)], axis='X')
+        vcol(h, np.tile(hexc('#a8653a'), (len(h.data.vertices), 1)))
+        auto_smooth(h, 50)
+        H.append(h)
+    return _name(join(H, n), n)
+
+
+def oven_mitt(n, s=1):
+    """ถุงมือกันร้อนผ้านวม สวมมือสัดส่วนคนจริง  แกนซ็อกเก็ตมือ (+x ปลายนิ้ว, +y หลังมือ, +z โป้งซ้าย) จุดกำเนิด = จุดกำของมือ"""
+    from sdf import loft, rcone, smin, mesh as sdf_mesh, grad
+    O = np.array([.082, -.030, .002])                    # จุดกำในพิกัดข้อมือ
+    # แถว: x, (กลาง y, กลาง z), (รัศมี y, รัศมี z)
+    T = [(-.075, .000, .000, .043, .049), (-.030, .000, .000, .040, .047), (.020, -.002, -.001, .035, .049), (.070, -.006, -.002, .034, .054), (.115, -.013, -.002, .031, .053), (.155, -.024, -.001, .026, .046), (.186, -.034, .000, .019, .033), (.202, -.040, .000, .008, .014)]
+
+    def f(P):
+        a = loft(P, T, 0)
+        b = rcone(P, (.018, -.012, .026), (.092, -.040, .074), .028, .0215)
+        d = smin(a, b, .030)
+        return d + .0016 * (np.sin((P[:, 0] + P[:, 2]) * 175) * np.sin((P[:, 0] - P[:, 2]) * 175)) * np.clip((P[:, 0] + .03) / .03, 0, 1)   # ผ้านวมป่อง ๆ
+    v, t = sdf_mesh(f, (-.074, -.10, -.075), (.225, .062, .120), .0034)
+    v = v - O
+    if s < 0:
+        v = v * [1, 1, -1]
+        t = t[:, ::-1]
+    o = meshobj('m', np.stack([v[:, 0], -v[:, 2], v[:, 1]], -1), t, [mat('quilt', '#ffffff', .9)])
+    c = tube('cf', gp([(-.085 - O[0], -O[1], -O[2] * s), (-.079 - O[0], -O[1], -O[2] * s), (-.062 - O[0], -O[1], -O[2] * s), (-.056 - O[0], -O[1], -O[2] * s)]), [.0475, .0520, .0520, .0475], 40, [mat('quiltcuff', '#f4e6d2', .9)], flat=.90, normal0=(0, 0, 1), cap_n=3)
+    return _name(join([white(o), white(c)], n), n)
+
+
+def meshobj(n, P, F, mats):
+    me = bpy.data.meshes.new(n)
+    me.from_pydata([tuple(p) for p in P], [], [tuple(int(i) for i in f) for f in F])
+    o = bpy.data.objects.new(n, me)
+    bpy.context.scene.collection.objects.link(o)
+    for m in mats:
+        me.materials.append(m)
+    for p in me.polygons:
+        p.use_smooth = True
+    me.update()
+    mod(o, 'DECIMATE', ratio=.34)
+    if not o.data.uv_layers:
+        o.data.uv_layers.new(name='UVMap')
+    return o
+
+
+LIST = dict(mitt_R2=lambda: oven_mitt('mitt_R2', -1), mitt_L2=lambda: oven_mitt('mitt_L2', 1), pinroll=pinroll, shal=shal, shal_cut=shal_cut, mush=mush, mush_cut=mush_cut, bowl_red=lambda: deep_bowl('bowl_red', .115, .086, '#d63a35'), bowl_pink=lambda: deep_bowl('bowl_pink', .112, .076, '#e87a92'), bowl_teal=lambda: deep_bowl('bowl_teal', .120, .080, '#3f9fa6'),
             bowl_yellow=lambda: deep_bowl('bowl_yellow', .090, .060, '#eab447'), steelbowl=steelbowl, slab=slab, stove=stove, coals=coals, dish=dish,
             saltdish=lambda: heap('saltdish'), pepperdish=lambda: heap('pepperdish', col='#5a4a40', name='pepperheap', top=.012), towel=towel, icedtea=icedtea,
             herbs=herbs, herbs2=lambda: herbs('herbs2', 24, .15, 7, ((.30, .46, .12), (.52, .68, .22))))

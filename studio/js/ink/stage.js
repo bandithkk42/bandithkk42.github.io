@@ -53,6 +53,8 @@ export class InkStage extends Stage {
   light(d) { this.mood = { ...this.mood, sunD: d }; return this; }
   /** ลายแดดบนฉาก: แรง ขนาด เลื่อน */
   sunSpots(k, scale, x, z) { inkU.uGobo.value.set(k, scale ?? inkU.uGobo.value.y, x ?? inkU.uGobo.value.z, z ?? inkU.uGobo.value.w); return this; }
+  /** สีแสงของช็อตนี้ (หน้าเตาอบ ไฟถ่าน พลบค่ำ): key = ด้านสว่าง dark = ด้านเงา */
+  tone(key, dark) { inkU.uKey.value.setRGB(...key); inkU.uDark.value.setRGB(...dark); return this; }
   dim(k) { inkU.uAmbC.value.multiplyScalar(k); return this; }
 
   /** มุมมองบุคคลที่หนึ่ง: กล้องอยู่ตรงตา มองไปที่ look */

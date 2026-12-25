@@ -1,0 +1,96 @@
+// รีดแป้ง ห่อ ตีไข่ ทาไข่ กรีดลาย โรยเกลือเกล็ด
+import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, cook, table, front, eyes, rest, pinch } from './common.js';
+
+const Y0 = TOP + .0005, flour = (S, k = .92) => S.food.decal('flour', [0, TOP + .0008, .52], { w: .74, d: .68, k, opacity: .93, hard: .09, nz: 1.15, scale: 5, color: [.90, .85, .77] });
+export const WASH = { coatC: [1, .70, .24], coatO: .6, coatR: .14, coatMul: 1 }, W = [0, TOP + .0045, .50];
+const base = (S, t, hide = []) => { table(S, t, { hide }); S.shadowBox([0, .95, .48], .66); S.light([-.45, 1, .62]); };
+/** ก้อนเวลลิงตันดิบบนถาด */
+const raw = (S, o = {}) => { S.prop('tray').at(0, TOP, .50); return S.food.cook('well', 'tex_baked', { ...WASH, ...o }, { mask: 'tex_mask' }).at(W); };
+const RT = [.35, 3.9];
+
+export const pastry = [
+  {
+    id: 'pin', name: 'รีดแป้งพัฟ', dur: 4.5, set: 'kitchen',
+    act(S, t) {
+      base(S, t); flour(S); const k = .06 + .94 * smooth(seg(t, RT[0], RT[1])), w = lerp(.160, .375, k), d = lerp(.150, .375, k), th = lerp(.034, .0048, k), a = TAU * .80 * t, zc = .515, sw = Math.sin(a - PI / 2), z = zc + d * .35 * sw; S.food.dough({ w, d, th, x: 0, z: zc - d / 2, wave: 1 }, { y0: Y0 });
+      const pin = S.prop('pinroll').at(0, TOP + th + .0275, z).rot(z / .0265, 0, 0), h = cook(S, { look: [0, TOP, .52], face: 'down', z: .06 + .035 * sw, lean: .18 + .10 * sw });
+      const hp = S.prop('pinroll'); hp.rot(0, 0, 0); S.grab(h, 'R', hp, 'pin', { pole: h.dir(-.8, -.4, -.3) }); S.grab(h, 'L', hp, 'pinL', { pole: h.dir(.8, -.4, -.3) }); pin.rot(z / .0265, 0, 0);
+      for (let i = 0; i < 6; i++) S.fx.dust(t, .15 + i * .63, [0, TOP + .02, zc + d * .36 * (i % 2 ? 1 : -1)], { n: 9, r: .13, size: .013, alpha: .55, life: .8, seed: i });
+    },
+    cams: [
+      [0, (S, t, l) => front(S, [0, TOP + .050, .48], { a: .22, d: .92, h: .42, fov: 36, push: .06, l: l / 2.25 })],
+      [2.25, (S, t) => eyes(S, [0, TOP, .50], 50)],
+    ],
+    cues: [0, 1, 2, 3].map(i => [.3 + i * 1.0, 'roll', { dur: .85, gain: .7, rate: 1 + .05 * (i % 2) }]),
+  },
+  {
+    id: 'dough', name: 'ห่อด้วยแป้งพัฟ', dur: 5, set: 'kitchen',
+    act(S, t) {
+      const F = S.food, R = .0585, T = .0048, s = kf(t, [[1.35, .052], [3.55, .400]]), roll = { x0: 0, y0: Y0, z0: .318, R, T, s: t >= .72 ? s : -1, pinch: E.io(seg(t, 2.85, 3.5)) }, C = Y0 + T + R; base(S, t); flour(S); const ln = seg(s, .07, .40), h = cook(S, { z: .05 + .05 * ln, lean: .12 + .20 * ln, look: [0, TOP + .03, .318 + s], face: 'down' });
+      if (t < 3.6) {
+        F.dough({ w: .375, d: .375, th: T }, roll); const dn = E.in(seg(t, .15, .70)), c = [0, C + .17 * (1 - dn), .318 + s - .05 * (1 - dn)]; A.rollAt(S.prop('hamlog'), c, (s - .052) / R, { r: .0525 });
+        const rl = E.io(seg(t, .85, 1.12)), g = E.io(seg(t, 1.1, 1.4)); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, al = .85; h.hand(q, t < 1.1 ? { p: [m * (.128 + .035 * rl), c[1] + .010 + .045 * rl, c[2] + .004], f: h.dir(-m * .20, -.30, 1), d: h.dir(-m, -.18, -.1), pose: ['cup', 'relax', rl], anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) } : { p: [m * lerp(.150, .080, g), lerp(C + .05, C + (R + .014) * Math.sin(al) + .008, g), c[2] - lerp(.05, (R + .014) * Math.cos(al), g)], f: h.dir(-m * .12, -.02, 1), d: h.dir(0, -.85, .45), pose: 'press', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); }
+      } else {
+        const p = F.cook('well', 'tex_baked', { cook: 0 }, { mask: 'tex_mask' }).at(0, TOP, .70), u = t - 3.6, pt = Math.abs(Math.sin(u * 6.4)) * smooth(seg(u, .1, .35)); p.size(1, 1 - .02 * (1 - pt), 1); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: [m * .085, C + .066 + .030 * pt, .690], f: h.dir(-m * .20, -.22, 1), d: h.dir(0, -1, -.25), pose: 'cup', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); }
+      }
+      S.fx.dust(t, 3.42, [0, TOP + .07, .74], { n: 26, r: .22, size: .055, alpha: .85, rise: .08, life: .75, seed: 4 });
+    },
+    cams: [
+      [0, (S, t, l) => front(S, [0, TOP + .075, .46], { a: -.22, d: .88, h: .44, fov: 36, push: .06, l: l / 1.5 })],
+      [1.5, (S, t) => eyes(S, [0, TOP + .02, lerp(.46, .60, smooth(seg(t, 1.6, 3.5)))], 50)],
+      [3.0, (S, t, l) => front(S, [0, TOP + .050, .66], { a: .30, d: .76, h: .36, fov: 36, push: .06, l: l / 2 })],
+    ],
+    cues: [[.70, 'thud', { gain: .45 }], [1.4, 'roll', { dur: 2.1, gain: .6 }], [3.5, 'pat', { gain: .7 }], [4.0, 'pat', { rate: 1.08 }], [4.5, 'pat', { rate: .95 }]],
+  },
+  {
+    id: 'egg', name: 'ตอกไข่ ตีไข่แดง', dur: 4, set: 'kitchen',
+    act(S, t) {
+      base(S, t); const B = [0, TOP, .47], Y = TOP + .0075; S.prop('steelbowl').at(B); const h = cook(S, { look: [0, TOP + .03, .47], face: 'down' });
+      if (t < 2.1) {
+        const op = E.io(seg(t, 1.05, 1.35)), up = E.io(seg(t, .80, 1.0)), tap = Math.abs(Math.sin(PI * seg(t, .15, .75) * 2)), e = [lerp(-.142, 0, up), TOP + lerp(.108 + .04 * tap, .175, up), lerp(.46, .48, up)];
+        if (t < 1.05) { S.prop('egg', 'eg').at(e[0], e[1] - .036, e[2]).rot(0, 0, .35 * (1 - up)).size(1.35); h.hand('R', { p: [e[0] - .026, e[1] - .006, e[2] + .006], f: h.dir(.42, -.52, .74), d: h.dir(.80, -.30, -.30), pose: 'hold', anchor: 'pinch3', pole: h.dir(-.8, -.4, -.3) }); rest(h, 'L', [.158, TOP + .085, .42], { pose: 'cup', d: [-.5, -1, 0] }); const k = E.io(seg(t, .80, 1.05)); if (k > 0) { const was = h.snap('L'); h.hand('L', { p: [e[0] + .026, e[1] - .006, e[2] + .006], f: h.dir(-.42, -.52, .74), d: h.dir(-.80, -.30, -.30), pose: 'hold', anchor: 'pinch3', pole: h.dir(.8, -.4, -.3) }).ease('L', was, k); } }
+        else { const g = .048 * op + .006, r = 1.1 * op; S.prop('shell_a').at(e[0] - g, e[1], e[2]).rot(0, 0, PI / 2 + r * .62).size(1.42); S.prop('shell_b').at(e[0] + g, e[1], e[2]).rot(0, 0, -PI / 2 - r * .62).size(1.42); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: [e[0] + m * (g + .024), e[1] - .004, e[2] + .006], f: h.dir(-m * .42, -.52, .74), d: h.dir(-m * .80, -.30, -.30), pose: 'hold', anchor: 'pinch3', pole: h.dir(m * .8, -.4, -.3) }); }
+          const f = E.in(seg(t, 1.18, 1.45)), ln = 1 - Math.abs(f * 2 - 1), q = seg(t, 1.42, 1.55); S.prop('yolk').at(0, lerp(e[1] - .030, Y, f), .475).size(1.3 * lerp(.62, 1, q), 1.3 * (1 + .8 * ln + .25 * A.thump(t, 1.45, 1, 8) * Math.sin((t - 1.45) * 40)), 1.3 * lerp(.62, 1, q)); }
+      } else {
+        const a = t * 13, R = .042, tip = [R * Math.cos(a), TOP + .010, .47 + R * Math.sin(a)], q = A.aimTool(S.prop('whisk'), tip, [-.60 - .08 * Math.cos(a), .78, -.42 - .08 * Math.sin(a)], .122, 1.22); S.prop('eggwash').at(0, TOP + .0135, .47).size(1.02 + .012 * Math.sin(a), 1, 1.02 + .012 * Math.cos(a)); S.grab(h, 'R', q, 'whisk', { pole: h.dir(-.8, -.4, -.3) }); h.hand('L', { p: [.146, TOP + .088, .455], f: h.dir(-.42, -.30, .86), d: h.dir(-.70, -.70, .0), pose: 'hold', anchor: 'grip', pole: h.dir(.8, -.5, -.2) }); S.fx.sizzle(t, [0, TOP + .02, .47], .05, .35, { color: [1, .85, .35], h: .03 });
+      }
+    },
+    cams: [
+      [0, (S, t, l) => front(S, [-.012, TOP + .115, .45], { a: -.10, d: .98, h: .50, fov: 36, push: .10, l: l / 2.1 })],
+      [2.1, (S, t) => eyes(S, [0, TOP + .02, .475], 42)],
+    ],
+    cues: [[.30, 'eggtap', { gain: .8 }], [.60, 'eggtap'], [1.05, 'crack'], [1.45, 'plop', { gain: .6 }], [2.1, 'whisk', { dur: 1.9 }]],
+  },
+  {
+    id: 'wash', name: 'ทาไข่', dur: 4, set: 'kitchen',
+    act(S, t) {
+      base(S, t); const k = seg(t, .3, 3.8), h = cook(S, { x: -.04, look: [0, TOP + .08, .50], face: 'down' }); raw(S, { coat: k }); const a = t * 9.6, th = .95 * Math.sin(a * .5), x = lerp(-.125, .125, k), tip = [x + .012 * Math.sin(a), W[1] + .050 + .060 * Math.cos(th), .50 + .068 * Math.sin(th)], br = A.aimTool(S.prop('brush'), tip, [-.50, .72, -.48], .104, .3 * Math.sin(a * .5)); S.grab(h, 'R', br, 'brush', { pole: h.dir(-.8, -.5, -.3) });
+      S.prop('bowl_yellow', 'by').at(.30, TOP, .44); S.prop('eggwash').at(.30, TOP + .022, .44).size(.80, 1, .80); rest(h, 'L', [.236, TOP + .045, .39]);
+    },
+    cams: [
+      [0, (S, t) => eyes(S, [.01, TOP + .05, .52], 48)],
+      [2, (S, t, l) => front(S, [0, TOP + .085, .47], { a: -.24, d: .74, h: .34, fov: 36, push: .08, l: l / 2 })],
+    ],
+    cues: [.4, 1.05, 1.7, 2.35, 3.0, 3.6].map((x, i) => [x, 'brush', { rate: 1 + .06 * (i % 2) }]),
+  },
+  {
+    id: 'score', name: 'กรีดลาย', dur: 4, set: 'kitchen',
+    act(S, t) {
+      base(S, t); const k = seg(t, .15, 3.85), h = cook(S, { x: -.06, look: [0, TOP + .08, .50], face: 'focus' }); raw(S, { coat: 1, score: k }); const q = S.food.scorePath()(k), kn = A.aimTool(S.prop('knife'), [q[0], q[1] + W[1] + .001, q[2] + W[2]], [-.30, .70, -.65], .219, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.8, -.5, -.3) }); rest(h, 'L', [.232, TOP + .020, .42]);
+    },
+    cams: [
+      [0, (S, t, l) => front(S, [-.015, TOP + .095, .47], { a: .16, d: .78, h: .42, fov: 36, push: .06, l: l / 2 })],
+      [2, (S, t) => eyes(S, [0, TOP + .05, .52], 42)],
+    ],
+    cues: Array.from({ length: 12 }, (_, i) => [.2 + i * .31, 'scratch', { rate: 1 + .1 * (i % 3), gain: .7 }]),
+  },
+  {
+    id: 'flake', name: 'โรยเกลือเกล็ด', dur: 2.5, set: 'kitchen',
+    act(S, t) {
+      base(S, t); const h = cook(S, { x: -.05, look: [0, TOP + .08, .50], face: 'smile' }); raw(S, { coat: 1, score: 1 }); const x = .085 * Math.sin(t * 3.6), top = (x, z) => { const dz = (z - .5) / .064, dx = Math.abs(x) / .132; return dx < 1 && Math.abs(dz) < 1 ? W[1] + .100 * Math.sqrt(Math.max(.02, 1 - dz ** 4 * .75)) : W[1] + .001; };
+      S.fx.sprinkle(t, .1, 2.3, s => [.085 * Math.sin(s * 3.6), TOP + .30, .495], { n: 260, spreadX: .032, spreadZ: .045, ground: top, kind: 'grain', color: [1, 1, 1], size: .0034, len: 1.2, fall: .36 }); pinch(h, 'R', [x, TOP + .312 + .010 * Math.sin(t * 26), .495]); rest(h, 'L', [.232, TOP + .020, .42]);
+    },
+    cams: [[0, (S, t, l) => front(S, [0, TOP + .165, .46], { a: -.14, d: .84, h: .36, fov: 36, push: .10, l: l / 2.5 })]],
+    cues: [[.1, 'salt', { dur: 2.2 }]],
+  },
+];

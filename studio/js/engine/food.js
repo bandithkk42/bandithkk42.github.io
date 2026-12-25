@@ -202,7 +202,7 @@ export class Food {
   /** เส้นทางปลายมีดตามลายกรีดในภาพ mask (ช่อง G = ลำดับ) -> ฟังก์ชัน k(0-1) => [x,y,z] บนผิวโมเดล */
   scorePath(model = 'well', mask = 'tex_mask', n = 72) {
     return this.once('score_' + model, () => {
-      const im = this.mat(mask).map.image, W = 384, H = 384, c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data, B = Array.from({ length: n }, () => [0, 0, 0]);
+      const mm = this.mat(mask), im = (mm.userData.toon?.map ?? mm.map).image, W = 384, H = 384, c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data, B = Array.from({ length: n }, () => [0, 0, 0]);
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const q = (j * W + i) * 4; if (d[q] < 150) continue; const b = B[Math.min(n - 1, Math.floor(d[q + 1] / 256 * n))]; b[0] += (i + .5) / W; b[1] += (j + .5) / H; b[2]++; }
       let g; this.S.assets.lib[model].traverse(o => { if (o.isMesh && !g) g = o.geometry; }); const P = g.attributes.position, UV = g.attributes.uv, pts = [];
       for (const b of B) { if (!b[2]) { pts.push(null); continue; } const u = b[0] / b[2], v = b[1] / b[2]; let best = 1e9, at = 0; for (let i = 0; i < P.count; i++) { const e = (UV.getX(i) - u) ** 2 * 4 + (UV.getY(i) - v) ** 2; if (e < best) { best = e; at = i; } } pts.push([P.getX(at), P.getY(at), P.getZ(at)]); }
