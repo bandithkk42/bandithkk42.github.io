@@ -23,7 +23,7 @@ export function sliceMushroom(S, t, { period = .8, pre = 3, t0 = .15 } = {}) {
   }
   [[.150, .575, .4, 1.02], [.105, .625, 1.6, .94], [.190, .640, 2.9, 1.05], [.200, .500, .2, .96]].forEach(([x, z, r, s], i) => S.prop('mush', 'mw' + i).at(x, BT, z).rot(.08 * (i % 3), r, .10 * (i % 2)).size(s));
   // มีด: ใบขนานระนาบตัด ปลายชี้มาทางกล้อง
-  const pit = lerp(.07, .36, up), tip = on(sk + .0012, .004 + .050 * up, .092 + .012 * (1 - up)), kn = A.aimTool(S.prop('knife'), tip, [-MK.x, Math.tan(pit), -MK.z], .215, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.7, -.6, -.3) });
+  const pit = lerp(.07, .36, up), tip = on(sk + .0012, .0185 + .040 * up, .092 + .012 * (1 - up)), kn = A.aimTool(S.prop('knife'), tip, [-MK.x, Math.tan(pit), -MK.z], .215, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.7, -.6, -.3) });
   // มือซ้าย: ปลายนิ้วกดหลังดอก ถอยตามมีด
   guide(h, on(sk - GAP, top(CAP, sk - GAP) - .001));
   return h;
@@ -38,14 +38,14 @@ function sliceShallot(S, t, { period = .5, pre = 4, t0 = .1, step = .0050, s0 = 
   for (let j = -pre; j < cuts; j++) { const T = t0 + (j + .80) * period, a = j < 0 ? 1 : E.out(seg(t, T, T + .22)), sj = s0 - Math.max(j, 0) * step, w = SK * shR(sj), rest = s0 + .060 - j * .0098, q = lerp(sj + .002, rest, a), tilt = 1.16 * a; S.prop('shal_cut', 'sr' + (j + pre)).at(os(q, lerp(0, -.0265 + .0225 * w * Math.cos(tilt) + .003, a), .003 * Math.sin(j * 2.1))).rot(tilt, RY + .10 * Math.sin(j * 1.7), 0).size(w, w, 1); }
   [[.150, .560, 1.9], [.118, .612, 2.7], [.178, .628, .4]].forEach(([x, z, r], i) => S.prop('shallot', 'sw' + i).at(x, BT + .019, z).rot(1.35, r, 0).size(1.02));
   [[.196, .500], [.214, .528], [.186, .530]].forEach(([x, z], i) => S.prop('garlic', 'gc' + i).at(x, BT, z).rot(.3 * i, i * 1.7, 0).size(.62));
-  const pit = lerp(.05, .30, up), tip = os(sk + .0012, -.0265 + .004 + .042 * up, .092), kn = A.aimTool(S.prop('knife'), tip, [-MK.x, Math.tan(pit), -MK.z], .215, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.7, -.6, -.3) });
+  const pit = lerp(.05, .30, up), tip = os(sk + .0012, -.0265 + .0203 + .032 * up, .092), kn = A.aimTool(S.prop('knife'), tip, [-MK.x, Math.tan(pit), -MK.z], .215, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.7, -.6, -.3) });
   guide(h, os(sk - GAP, top(BULB, sk - GAP) - .0275));
 }
 // ------------------------------------------------------------ สับให้ละเอียด
 function mince(S, t) {
   const h = cook(S, { x: -.05, look: [0, BT, .48], face: 'down' }); slab(S); const P = .22, [up, hit] = A.chop(t, P), kx = .055 * Math.sin(t * 2.3), sz = lerp(.0135, .0085, seg(t, 0, 2.6));
   S.food.pile([.005, BT, .475], { n: Math.floor(lerp(460, 820, seg(t, 0, 2.6))), r: .078, h: .034, size: sz, colors: MUSH, hit, sx: 1.35 });
-  const kn = A.aimTool(S.prop('knife'), [kx + .050, BT + .004 + .006 * up, .580], [-.50, .05 + .30 * up, -.86], .215, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.8, -.4, -.3) });
+  const kn = A.aimTool(S.prop('knife'), [kx + .050, BT + .0200 - .0050 * up, .580], [-.50, .05 + .30 * up, -.86], .215, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.8, -.4, -.3) });
   h.hand('L', { p: kn.world(0, .013, .150), f: h.dir(-.42, -.30, .86), d: h.dir(-.10, -.94, -.32), pose: 'press', anchor: 'touch', pole: h.dir(.8, -.5, -.2) }); S.shake = .05 * hit; S.shadowBox([0, .92, .44], .60); S.light([-.55, 1, .62]);
 }
 // ------------------------------------------------------------ ผัดเห็ดให้แห้ง

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Stage } from '../engine/stage.js';
 import { InkPass } from './ink.js';
-import { inkU } from './toon.js';
+import { inkU, tag, newRegion } from './toon.js';
 import { InkChar } from './char.js';
 import { CAST, dressFor } from './cast.js';
 import { INKSETS } from './sets.js';
@@ -25,7 +25,10 @@ export class InkStage extends Stage {
     const s = this.L.sun; s.shadow.mapSize.set(4096, 4096); s.shadow.bias = 0; s.shadow.normalBias = 0; s.shadow.radius = 1; s.shadow.camera.layers.enable(1);
     R.look = defaults();
   }
-  prop(name, key = name) { if (this.items[key]?.name !== name) { const n = this.assets.lib[name]; if (n) smoothNode(n); } return super.prop(name, key); }
+  prop(name, key = name) {
+    if (this.items[key]?.name !== name) { const n = this.assets.lib[name]; if (n) smoothNode(n); } const p = super.prop(name, key);
+    if (!p.rid) { p.rid = newRegion(); p.o.traverse(o => { if (o.isMesh) tag(o, p.rid); }); } return p;      // รหัสชิ้นหายไปตอนก๊อปปี้โมเดล: ผูกใหม่ชิ้นละรหัส ของที่แตะกันจะได้มีเส้นขอบครบ
+  }
   makeFX() { return new InkFX(this); }
   makeFood() { return new InkFood(this); }
 

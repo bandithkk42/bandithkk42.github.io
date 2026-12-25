@@ -37,8 +37,8 @@ export const beef = [
     id: 'season', name: 'โรยเกลือ พริกไทย', dur: 6.5, set: 'kitchen',
     act(S, t) {
       table(S, t, { hide: ['stove'] }); slab(S); seasoned(S, t); const h = cook(S, { x: t < 4.5 ? -.03 : 0, look: BC, face: t < 4.5 ? 'down' : 'calm' });
-      if (t < 2.45) { const w = E.io(seg(t, 0, .35)), x = .075 * Math.sin(t * 4.2); pinch(h, 'R', [lerp(-.16, x, w), BT + .215 + .012 * Math.sin(t * 26) * w, .470]); rest(h, 'L', [.205, BT + .018, .400]); }
-      else if (t < 4.5) { const x = .070 * Math.sin(t * 3.4); pinch(h, 'R', [x, BT + .150 + .010 * Math.sin(t * 26), .490]); rest(h, 'L', [.205, BT + .018, .400]); }
+      if (t < 2.45) { const w = E.io(seg(t, 0, .35)), x = .075 * Math.sin(t * 4.2); pinch(h, 'R', [lerp(-.16, x, w), BT + .215 + .012 * Math.sin(t * 26) * w, .470]); rest(h, 'L', [.205, BT + .038, .400]); }
+      else if (t < 4.5) { const x = .070 * Math.sin(t * 3.4); pinch(h, 'R', [x, BT + .150 + .010 * Math.sin(t * 26), .490]); rest(h, 'L', [.205, BT + .038, .400]); }
       else { const u = t - 4.5, k = Math.abs(Math.sin(u * 5.2)), n = Math.sin(u * 2.6), q = S.items.beef_raw; for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1; h.hand(s, { p: [m * (.062 + .012 * n), BC[1] + .049 + .030 * (1 - k) ** 1.5, .455 + .012 * m * n], f: h.dir(-m * .22, -.18, 1), d: h.dir(0, -1, -.22), pose: 'press', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); } q.size(1, 1 - .035 * k ** 6, 1); }
       S.shadowBox([0, .95, .42], .62); S.light([-.45, 1, .62]);
     },
@@ -91,7 +91,7 @@ export const beef = [
       const r = S.prop('ramekin').at(.165, BT, .555); S.food.decal('must', r.world(0, .025, 0), { w: .068, d: .068, color: [.66, .36, .04], opacity: 1, hard: .05, k: 1.42, nz: .2 });
       const a = t * 10.5, x = lerp(.100, -.100, k), th = .80 * Math.sin(a * .5), R = .050; let tip = [x + .010 * Math.sin(a), BC[1] + R * Math.cos(th), .47 + R * Math.sin(th)]; const dip = 1 - seg(t, .22, .5); if (dip > 0) tip = arc(tip, [.165, BT + .030, .555], .05, E.io(dip));
       const br = A.aimTool(S.prop('brush'), tip, [-.52, .70, -.48], .104, .3 * Math.sin(a * .5)); S.grab(h, 'R', br, 'brush', { pole: h.dir(-.7, -.5, -.4) });
-      rest(h, 'L', [.190, BT + .018, .395]); S.fx.steam(t, [0, BT + .09, .46], { n: 6, r: .07, rise: .22, size: .026, alpha: .16 }); S.shadowBox([0, .95, .42], .62); S.light([-.45, 1, .62]);
+      rest(h, 'L', [.190, BT + .038, .395]); S.fx.steam(t, [0, BT + .09, .46], { n: 6, r: .07, rise: .22, size: .026, alpha: .16 }); S.shadowBox([0, .95, .42], .62); S.light([-.45, 1, .62]);
     },
     cams: [
       [0, (S, t, l) => front(S, [.0, BT + .070, .46], { a: .16, d: .78, h: .34, fov: 35, push: .10, l: l / 2.4 })],

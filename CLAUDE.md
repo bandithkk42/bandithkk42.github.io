@@ -56,6 +56,8 @@ Paths below are relative to `studio/`. First time on a machine: `bash tools/setu
 ## Things that bite
 
 - `checkContinuity` lists slices, shells and other things that are meant to appear; only `กระโดด` (jump) entries are mistakes.
+- After editing code reload the preview page (`curl localhost:8123/__reload`), otherwise it still shows the old code.
+- A prop made of one single piece with a `loc` loses that offset on export (it ends up half inside the table): move the mesh itself, see `slab()` in `blender/ink_props.py`.
 - Rebuilding `blender/kitchen.py` changes the light-map UVs, so bake again: `cd blender && for m in day night; do $PY bake.py kitchen $m --lm lmF 1024 32; done` (use the absolute path of the Python).
 - After changing `blender/goods.py` run `blender/lod.py` (light far-away versions in `goods_lo.glb`).
 - Build scripts export through `lib.export`, which also shrinks the `.glb` (lossless meshopt, `tools/pack_models.mjs`). The game reads packed and unpacked files alike.

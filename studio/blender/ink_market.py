@@ -201,12 +201,18 @@ def scale():
 
 def log(r=.19, h=.15):
     """เขียงท่อนไม้กลม"""
-    a = np.linspace(0, 2 * np.pi, 33)
-    k = 1 + .02 * np.sin(5 * a) + .015 * np.sin(9 * a + 1)
-    o = [grid(np.stack([np.stack([np.sin(a) * r * k * f, np.full(33, y), np.cos(a) * r * k * f], -1) for y, f in ((0, 1.02), (h * .5, 1.0), (h * .97, .99), (h, .965))]), uv=np.stack([np.stack([a * .5, np.full(33, v)], -1) for v in (0, .1, .19, .2)]), m='plank', col='#b08460')]
-    R = [0, .20, .24, .44, .48, .68, .72, .90, .965]
-    C = ['#dcb283', '#dcb283', '#b98a5c', '#e3bd90', '#bd8f61', '#e0b888', '#b98a5c', '#e6c298', '#d3a878']
-    o.append(grid(np.stack([np.stack([np.sin(a) * r * k * f, np.full(33, h + .0004), np.cos(a) * r * k * f], -1) for f in R]), col=np.repeat([H_(c) for c in C], 33, 0), line=.5))
+    n = 97
+    a = np.linspace(0, 2 * np.pi, n)
+    k = 1 + .014 * np.sin(3 * a + .6) + .010 * np.sin(5 * a) + .005 * np.sin(9 * a + 1)
+    o = [grid(np.stack([np.stack([np.sin(a) * r * k * f, np.full(n, y), np.cos(a) * r * k * f], -1) for y, f in ((0, 1.02), (h * .5, 1.0), (h * .97, .99), (h, .965))]), uv=np.stack([np.stack([a * .5, np.full(n, v)], -1) for v in (0, .1, .19, .2)]), m='plank', col='#b08460')]
+    R, C = [0], ['#d2a271']                                                  # วงปี: เส้นน้ำตาลบางไม่เท่ากัน บนพื้นไม้อ่อน
+    for f, w, c in ((.13, .012, '#d9ae7e'), (.27, .010, '#dcb283'), (.40, .016, '#d8ab79'), (.55, .010, '#dfb688'), (.67, .014, '#d9ae7e'), (.80, .010, '#dcb283'), (.90, .012, '#cf9f6c')):
+        R += [f, f + .004, f + .004 + w, f + .008 + w]
+        C += [C[-1], '#a8764a', '#a8764a', c]
+    R.append(.965)
+    C.append('#c08d5c')
+    wob = lambda i, f: 1 + (1 - f / .965) * (.050 * np.sin(2 * a + 1.1) + .035 * np.sin(3 * a - .4)) + .006 * np.sin(7 * a + i // 4) * (f < .95)
+    o.append(grid(np.stack([np.stack([np.sin(a) * r * k * f * wob(i, f), np.full(n, h + .0004), np.cos(a) * r * k * f * wob(i, f)], -1) for i, f in enumerate(R)]), col=np.repeat([H_(c) for c in C], n, 0), line=.5))
     o[1].F = o[1].F[:, ::-1]
     return o
 

@@ -61,6 +61,8 @@ def slab(n='slab', L=.46, W=.32, H=.042):
     auto_smooth(o, 38)
     o.name = n
     side = np.abs(N[:, 2]) < .6
+    o.data.transform(Matrix.Translation(o.location))      # ฝังระยะยกไว้ในตัวโมเดล ก้นเขียงจะอยู่ที่ 0 (ตำแหน่งของชิ้นถูกล้างก่อนส่งออก)
+    o.location = (0, 0, 0)
     return vcol(o, np.where(side[:, None], [.80, .74, .72], [1, 1, 1.]))
 
 

@@ -13,17 +13,18 @@ const fireGlow = (S, t, k = 1) => { const f = .5 + .5 * Math.sin(t * 9.1) * Math
 const ovenFire = (S, t) => { S.prop('coals', 'oc').at(-2.19, .752, .875).size(.9, 1, .75); S.prop('coals', 'oc2').at(-2.21, .748, 1.17).size(.7, 1, .62); S.fx.flames(t, [-2.20, .830, .875], .055, 1, { n: 8, size: .036, depth: .03 }); S.fx.flames(t, [-2.22, .826, 1.17], .04, .8, { n: 6, size: .028, depth: .03, seed: 5 }); };
 
 // ------------------------------------------------------------ หั่น: ก้อนหันหน้าตัดไปทางมือขวา (-x)
-const Z = .46, KL = 1.32, C = [[-.0875, .30, 1.15], [-.058, 1.55, 2.30], [-.030, 2.65, 3.35]];      // KL = มีดยาวพอให้มือที่จับด้ามอยู่หลังก้อน ไม่จมเข้าเนื้อ
+const Z = .46, KL = 1.32, C = [[-.0875, .30, 1.10], [-.058, 1.85, 2.50], [-.030, 2.80, 3.42]], CUT = 3.7;      // KL = มีดยาวพอให้มือที่จับด้ามอยู่หลังก้อน ไม่จมเข้าเนื้อ  CUT = เวลาตัดไปกล้องสอง
 function slicing(S, t) {
-  const h = cook(S, { x: .02, look: [-.05, BT + .04, .46], face: t > 3.9 ? 'happy' : 'down' }), f = i => E.bounce(seg(t, C[i][2] + .05, C[i][2] + .50)); slab(S, .02, .46);
-  S.prop('cut_main').at(.051, BT, Z).rot(0, PI, 0); const e = E.out(seg(t, C[0][2], C[0][2] + .35)), gp = C.map(c => smooth(seg(t, c[1] + .12, c[2]))); S.prop('cut_end').at(-.109 - .013 * gp[0] - .050 * e, BT + .002 * gp[0] * (1 - e), Z - .012 * e).rot(0, PI - .30 * e, .10 * gp[0] * (1 - e));
+  const h = cook(S, { x: .02, look: [-.05, BT + .04, .46], face: t > 4 ? 'happy' : 'down' }), f = i => E.bounce(seg(t, C[i][2] + .05, C[i][2] + .50)); slab(S, -.04, .46);
+  const push = .085 * seg(t, 1.12, 1.50) ** 2, go = Math.max(0, push - .0095) + .040 * (1 - (1 - seg(t, 1.50, 1.68)) ** 2);      // มีดดันชิ้นปลายออกไปทางซ้าย ให้มีที่ว่างรับแผ่นที่ล้ม
+  S.prop('cut_main').at(.051, BT, Z).rot(0, PI, 0); const e = E.out(seg(t, 1.12, 1.6)), gp = C.map(c => smooth(seg(t, c[1] + .12, c[2]))); S.prop('cut_end').at(-.109 - .013 * gp[0] - go, BT + .002 * gp[0] * (1 - e), Z - .012 * e).rot(0, PI - .08 * e, .10 * gp[0] * (1 - e));
   const lay = (n, x, k, dx, dz, g) => { const a = PI / 2 * .985 * k + .10 * g * (1 - k), hh = .014; return S.prop(n).at(x - .013 * g * (1 - k) - dx * k - hh * Math.sin(a), BT + hh * Math.sin(a) + .001 * k, Z + dz * k).rot(0, PI - .12 * k, -a, 'YXZ'); }; lay('slice_a', -.072, f(1), .016, .016, gp[1]); lay('slice_b', -.044, f(2), .008, -.004, gp[2]); if (f(2) > .05) S.items.slice_b.o.position.y += .030 * f(2);
   const ci = C.findIndex(c => t < c[2] + .02), i = ci < 0 ? 2 : ci, c = C[i], pv = C[i - 1];
-  if (t < 3.6) {
-    const k = seg(t, c[1], c[2]), app = E.io(seg(t, c[1] - .28, c[1])), li = pv ? E.io(seg(t, pv[2] + .02, pv[2] + .27)) : 1, off = E.io(seg(t, 3.37, 3.6)), y = lerp(BT + .016, lerp(BT + .135, BT + .016, E.io(k)) + .05 * (1 - app), li) + .10 * off, sw = Math.sin(t * 25) * .015 * pulse(t, c[1], c[2], .08);
-    const kn = A.aimTool(S.prop('knife').size(1, 1.08, KL), [(pv ? lerp(pv[0], c[0], li) : c[0]) - .06 * off, y, Z + .100 + sw], [-.10, .12 + .14 * (1 - k) * li, -1], .215 * KL); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.8, -.4, -.3) });
+  if (t < CUT) {
+    const k = seg(t, c[1], c[2]), app = E.io(seg(t, c[1] - .28, c[1])), l0 = i === 1 ? 1.50 : pv?.[2] + .02, li = pv ? E.io(seg(t, l0, l0 + (i === 1 ? .28 : .25))) : 1, lx = i === 1 ? E.io(seg(t, 1.56, 1.82)) : li, off = E.io(seg(t, 3.45, CUT)), y = lerp(BT + .016, lerp(BT + .135, BT + .016, E.io(k)) + .05 * (1 - app), li) + .10 * off, sw = Math.sin(t * 25) * .015 * pulse(t, c[1], c[2], .08);
+    const kn = A.aimTool(S.prop('knife').size(1, 1.08, KL), [(pv ? lerp(pv[0] - (i === 1 ? push : 0), c[0], lx) : c[0]) - .06 * off, y, Z + .100 + sw], [-.10, .12 + .14 * (1 - k) * li, -1], .215 * KL); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.8, -.4, -.3) });
     h.hand('L', { p: [.078, BT + .0976, Z + .0544], f: [-.30, -.174, .985], d: [0, -.985, -.174], pose: 'cup', anchor: 'touch', pole: h.dir(.8, -.4, -.3) });      // ปลายนิ้วแตะผิวก้อนพอดี ไม่จม
-  } else { rest(h, 'L', [.245, TOP + .018, .36]); rest(h, 'R', [-.245, TOP + .018, .34]); }
+  } else { rest(h, 'L', [.245, TOP + .018, .36]); rest(h, 'R', [-.33, TOP + .018, .34]); }
   S.fx.steam(t, [-.06, BT + .06, Z], { n: 9, r: .06, rise: .26, size: .026, alpha: .20 * seg(t, 1.1, 1.8) });
 }
 // ------------------------------------------------------------ จาน
@@ -35,9 +36,9 @@ const travel = (i, k) => { const e = E.io(k), a = [-.27 + .03 * i, .04, .10]; re
 /** อาหารในจาน แต่ละอย่าง 0-1 (1 = วางเรียบร้อย) เป็นลูกของจาน ย้ายไปไหนก็ไปด้วยกัน */
 export function plated(S, at, { ry = 0, mash = 1, slices = [1, 1], from = false, veg = 1, vofs = null, sauce = 1, herb = 1, bitten = -1, bite = false, key = '' } = {}) {
   const pl = S.prop('plate', 'plate' + key).at(at).rot(0, ry, 0), add = p => { pl.o.add(p.o); return p; };
-  if (mash > 0) add(S.prop('mash')).at(MA[0], .0066, MA[1]).rot(0, .6, 0).size(1.12 * lerp(.3, 1, E.back(mash)), 1.12 * lerp(.1, 1, E.back(mash)), 1.12 * lerp(.3, 1, E.back(mash)));
+  if (mash > 0) add(S.prop('mash')).at(MA[0], .0115, MA[1]).rot(0, .14, -.234).size(1.12 * lerp(.3, 1, E.back(mash)), 1.12 * lerp(.1, 1, E.back(mash)), 1.12 * lerp(.3, 1, E.back(mash)));
   SL.forEach((q, i) => { const k = slices[i]; if (k <= 0) return; const p = add(S.prop(bitten === i ? 'slice_bitten' : q.n, 'pl_' + i + (bitten === i ? 'b' : ''))); slicePose(p, q, from ? travel(i, k) : [0, 0, 0]); if (bitten === i && bite) p.o.add(S.prop('bite').at(0, .076, -.042).o); });
-  if (veg > 0) [[.092, -.058, .42, .001], [.108, -.042, .50, .003], [.100, -.050, .36, .012], [.086, -.070, .55, .005]].forEach(([x, z, r, y], i) => add(S.prop('asparagus', 'asp' + i)).at(x + (vofs?.[0] ?? 0), .0085 + y + (vofs?.[1] ?? 0), z + (vofs?.[2] ?? 0)).rot(0, r + PI / 2, 0).size(.92));
+  if (veg > 0) [[.092, -.058, .42, .0005], [.108, -.042, .50, .0015], [.100, -.050, .36, .0115], [.086, -.070, .55, .0010]].forEach(([x, z, r, y], i) => add(S.prop('asparagus', 'asp' + i)).at(x + (vofs?.[0] ?? 0), .0230 + y + (vofs?.[1] ?? 0), z + (vofs?.[2] ?? 0)).rot(0, r + PI / 2, 0).size(.92));
   if (sauce > 0) { const y = .0088; S.food.sauce('pl', [.004, y, .060], .062 * E.out(sauce), S.t * .0, { parent: pl.o, flat: [1.12, .66], ry: .12, boil: 0, spin: 0 }); for (let i = 0; i < 4; i++) { const k = E.back(seg(sauce, .5 + i * .12, .64 + i * .12)); if (k > 0) add(S.prop('sauce_pool', 'sd' + i)).at(.078 + .008 * i, y - .001, .040 - i * .019).size(.17 * k * (1 - .16 * i), 1, .17 * k * (1 - .16 * i)); } }
   if (herb > 0) { const k = E.in(herb); add(S.prop('thyme', 'gar')).at(-.052 + .01 * (1 - k), .083 + .05 * (1 - k), -.034).rot(.10, .30, .04).size(.55); }
   return pl;
@@ -120,10 +121,10 @@ export const finale = [
     id: 'slice', name: 'หั่น', dur: 6, set: 'kitchen',
     act(S, t) { table(S, t, { hide: ['stove'] }); slicing(S, t); S.shadowBox([0, .95, .42], .62); S.light([-.62, 1, .62]); },
     cams: [
-      [0, (S, t, l) => front(S, [-.045, BT + .075, .45], { a: -.46, d: .80, h: .34, fov: 36, push: .08, l: l / 3.6 })],
-      [3.6, (S, t, l) => front(S, [lerp(-.05, -.035, l / 2.4), BT + .040, .46], { a: -.52 + .10 * l / 2.4, d: .56, h: .30, fov: 34, push: .10, l: l / 2.4 })],
+      [0, (S, t, l) => front(S, [-.045, BT + .075, .45], { a: -.46, d: .80, h: .34, fov: 36, push: .08, l: l / CUT })],
+      [CUT, (S, t, l) => front(S, [lerp(-.078, -.068, l / 2.3), BT + .040, .46], { a: -.52 + .10 * l / 2.3, d: .56, h: .30, fov: 37, push: .10, l: l / 2.3 })],
     ],
-    cues: [[.30, 'n_saw', { dur: .80 }], [1.12, 'n_chop1', { gain: .5 }], [1.55, 'n_saw', { dur: .70, rate: 1.03 }], [2.26, 'n_chop2', { gain: .5 }], [2.51, 'n_fall'], [2.65, 'n_saw', { dur: .65, rate: .97 }], [2.68, 'n_fall', { gain: .3, rate: 1.1 }], [3.31, 'n_chop3', { gain: .5 }], [3.56, 'n_fall', { rate: .95 }], [3.73, 'n_fall', { gain: .3, rate: 1.05 }], [3.8, 'n_crackle', { dur: 2.2, gain: .7 }]],
+    cues: [[.30, 'n_saw', { dur: .76 }], [1.07, 'n_chop1', { gain: .5 }], [1.16, 'n_scrape', { gain: .45, rate: .9 }], [1.85, 'n_saw', { dur: .62, rate: 1.03 }], [2.46, 'n_chop2', { gain: .5 }], [2.71, 'n_fall'], [2.80, 'n_saw', { dur: .60, rate: .97 }], [2.88, 'n_fall', { gain: .3, rate: 1.1 }], [3.38, 'n_chop3', { gain: .5 }], [3.63, 'n_fall', { rate: .95 }], [3.80, 'n_fall', { gain: .3, rate: 1.05 }], [3.9, 'n_crackle', { dur: 2.1, gain: .7 }]],
   },
   {
     id: 'plate', name: 'จัดจาน', dur: 8.5, set: 'kitchen',
@@ -132,7 +133,7 @@ export const finale = [
       plated(S, P, { mash: seg(t, .50, .75), slices: [t > 1.2 ? Math.max(.001, s1) : 0, t > 2.3 ? Math.max(.001, s2) : 0], from: true, veg: vg, vofs: vo, sauce: seg(t, 5.1, 6.6), herb: seg(t, 7.6, 7.85) }); rest(h, 'L', [.205, TOP + .018, .39]);
       if (t < 1.0) { const a = E.io(seg(t, .05, .48)), up = E.in(seg(t, .62, .98)), tip = arc([-.24, TOP + .13, .50], [P[0] + MA[0], TOP + .052, P[2] + MA[1]], .05, a); tip[1] += .14 * up; tip[0] -= .22 * up; const sp = A.aimTool(S.prop('spoon'), tip, [-.68, .62, -.40], .104, 0); S.grab(h, 'R', sp, 'spoon', { pole: h.dir(-.8, -.5, -.3) }); if (t < .56) S.prop('mash', 'mb').at(tip[0], tip[1] + .004, tip[2]).size(.62); }
       else if (t < 4.75) {
-        const hold = i => { const o = travel(i, i ? s2 : s1), q = SL[i]; return [P[0] + q.p[0] + o[0] - .052, P[1] + q.p[1] + o[1] + .020, P[2] + q.p[2] + o[2] - .016]; }, va = [P[0] + .098 + vo[0] - .02, TOP + .026 + vo[1], P[2] - .046 + vo[2]]; let tip, op;
+        const hold = i => { const o = travel(i, i ? s2 : s1), q = SL[i]; return [P[0] + q.p[0] + o[0] - .052, P[1] + q.p[1] + o[1] + .020, P[2] + q.p[2] + o[2] - .016]; }, va = [P[0] + .098 + vo[0] - .02, TOP + .039 + vo[1], P[2] - .046 + vo[2]]; let tip, op;
         if (t < 2.18) { const g = E.io(seg(t, 1.0, 1.3)), b = E.io(seg(t, 2.02, 2.18)), a = hold(0); tip = U.mix3(U.mix3(U.add(a, [-.10, .14, -.04]), a, g), U.add(a, [-.08, .10, -.02]), b); op = lerp(.040, .022, E.io(seg(t, 1.2, 1.32))) + .016 * b; }
         else if (t < 3.28) { const g = E.io(seg(t, 2.18, 2.42)), b = E.io(seg(t, 3.12, 3.28)), a = hold(1); tip = U.mix3(U.mix3(U.add(hold(0), [-.08, .10, -.02]), a, g), U.add(a, [-.08, .10, -.02]), b); op = .036 - .014 * E.io(seg(t, 2.34, 2.44)) + .014 * b; }
         else { const g = E.io(seg(t, 3.28, 3.66)), b = E.io(seg(t, 4.36, 4.72)); tip = U.mix3(U.mix3(U.add(hold(1), [-.08, .10, -.02]), va, g), U.add(va, [-.16, .14, -.02]), b); op = .034 - .018 * E.io(seg(t, 3.58, 3.68)) + .018 * E.io(seg(t, 4.30, 4.40)); }
