@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>render</title>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/addons/"}}</script>
+<body style="margin:0;background:#222"><canvas id="c" style="width:270px"></canvas>
+<script type="module">
+// หน้าถ่ายคลิปแบบไร้จอ ใช้คู่กับ tools/render_clip.mjs
+try {
+  const q = new URLSearchParams(location.search), W = +q.get('w'), H = +q.get('h'), fps = +q.get('fps');
+  const { Renderer } = await import('./js/engine/core.js'), { Assets } = await import('./js/engine/assets.js'), { Stage } = await import('./js/engine/stage.js'), { Director } = await import('./js/engine/director.js');
+  const ep = (await import(`./episodes/${q.get('ep')}/index.js`)).default;
+  const R = new Renderer(document.getElementById('c')); R.setSize(W, H);
+  const S = new Stage(R, new Assets('assets/', R.gl)); await S.load(ep.load);
+  const D = new Director(S, ep), gl = R.gl.getContext(), buf = new Uint8Array(W * H * 4);
+  window.INFO = { duration: D.duration, title: ep.title, cues: D.cues() };
+  /** ถ่ายเฟรม a..b-1 แล้วส่งพิกเซลดิบกลับไปให้ ffmpeg */
+  window.shoot = async (seg, a, b) => {
+    const t0 = performance.now();
+    for (let i = a; i < b; i++) {
+      D.frame(i / fps); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+      const r = await fetch(`/__frame?seg=${seg}`, { method: 'POST', body: buf }); if (!r.ok) throw new Error('ส่งเฟรมไม่สำเร็จ ' + i);
+    }
+    return (performance.now() - t0) / (b - a);
+  };
+  window.READY = true;
+} catch (e) { console.error(e.stack); window.FAILED = e.stack; }
+</script>
