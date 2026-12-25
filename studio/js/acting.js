@@ -21,7 +21,7 @@ export function wave(ch, side, t, k = 1, { h = 1.12, out = .30, rate = 9, fwd = 
 /** กำปั้นชู */
 export function pump(ch, side, k = 1) { const s = side === 'L' ? 1 : -1; ch.hand(side, { p: ch.local(s * lerp(.24, .27, k), lerp(.80, 1.16, k), .16), f: ch.dir(-s * .15, 1, .1), d: ch.dir(-s * .4, 0, -1), pose: 'fist' }); return ch; }
 /** สองมือประกบแก้ม (ปลื้ม) */
-export function cheeks(ch) { for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1; ch.hand(s, { p: ch.local(k * .20, .99, .20), f: ch.dir(k * .30, 1, .05), d: ch.dir(-k * 1, .1, -.45), pose: 'relax', anchor: 'palm' }); } return ch; }
+export function cheeks(ch) { for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1; ch.hand(s, { p: ch.local(k * .192, .985, .235), f: ch.dir(k * .22, 1, -.05), d: ch.dir(-k * 1, .1, -.60), pose: 'relax', anchor: 'palm' }); } return ch; }
 /** กระโดดดีใจตามจังหวะ: คืนค่า y */
 export function bounce(t, period = .5, h = .05) { const u = (t / period) % 1; return h * 4 * u * (1 - u); }
 /** ตัวเด้งรับจังหวะเพลงเบา ๆ */

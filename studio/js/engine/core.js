@@ -151,24 +151,26 @@ export class Renderer {
     this.mAO = pass(common + `
       uniform vec2 uPx; uniform float uRad;
       void main(){
-        float z = vz( vUv ); if( z < -30.0 ){ o = vec4( 1.0 ); return; }
-        vec3 p = vp( vUv, z );
-        vec3 r = vp( vUv+vec2( uPx.x,0. ), vz( vUv+vec2( uPx.x,0. ) ) ), l = vp( vUv-vec2( uPx.x,0. ), vz( vUv-vec2( uPx.x,0. ) ) );
-        vec3 t = vp( vUv+vec2( 0.,uPx.y ), vz( vUv+vec2( 0.,uPx.y ) ) ), b = vp( vUv-vec2( 0.,uPx.y ), vz( vUv-vec2( 0.,uPx.y ) ) );
+        vec2 U0 = ( floor( gl_FragCoord.xy )*2.0+0.5 )*uPx;   // อ่านตรงกลางพิกเซลเสมอ ไม่งั้นเกิดลายทางตั้ง
+        float z = vz( U0 ); if( z < -30.0 ){ o = vec4( 1.0 ); return; }
+        vec3 p = vp( U0, z );
+        vec3 r = vp( U0+vec2( uPx.x,0. ), vz( U0+vec2( uPx.x,0. ) ) ), l = vp( U0-vec2( uPx.x,0. ), vz( U0-vec2( uPx.x,0. ) ) );
+        vec3 t = vp( U0+vec2( 0.,uPx.y ), vz( U0+vec2( 0.,uPx.y ) ) ), b = vp( U0-vec2( 0.,uPx.y ), vz( U0-vec2( 0.,uPx.y ) ) );
         vec3 dx = abs( r.z-p.z ) < abs( p.z-l.z ) ? r-p : p-l, dy = abs( t.z-p.z ) < abs( p.z-b.z ) ? t-p : p-b;
         vec3 n = normalize( cross( dx, dy ) );
-        float R = uRad, a = 0.0, phi = ign( gl_FragCoord.xy )*6.2831853;
+        const int BY[16] = int[16]( 0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5 ); ivec2 g = ivec2( gl_FragCoord.xy )&3; float by = float( BY[g.x+g.y*4] )/16.;   // หมุนสุ่ม 4x4 แล้วเบลอ 4x4 พอดี = ไม่มีลายทาง
+        float R = uRad, a = 0.0, phi = by*6.2831853;
         vec2 scr = R / ( -z*uProj.xy ) * 0.5; scr = min( scr, vec2( 0.09, 0.09*uPx.y/uPx.x ) );
         for( int i=0;i<AO_TAPS;i++ ){
-          float f = ( float( i )+0.5 )/float( AO_TAPS ); float an = float( i )*2.3999632+phi;
-          vec2 uv = vUv + vec2( cos( an ), sin( an ) )*sqrt( f )*scr;
+          float f = ( float( i )+0.2+0.6*fract( by*5.0 ) )/float( AO_TAPS ); float an = float( i )*2.3999632+phi;
+          vec2 uv = U0 + vec2( cos( an ), sin( an ) )*sqrt( f )*scr; uv = ( floor( uv/uPx )+0.5 )*uPx;
           vec3 q = vp( uv, vz( uv ) ) - p; float d2 = dot( q, q ); float nd = dot( q, n ) - 0.0025*-z;
           a += max( nd, 0.0 )/( d2+0.0004 )*max( 0.0, 1.0-d2/( R*R ) )*sqrt( d2+1e-6 );
         }
         o = vec4( clamp( 1.0 - 1.9*a/float( AO_TAPS ), 0.0, 1.0 ), clamp( -z/40.0, 0., 1. ), 0., 1. );
       }`, { tDepth: u(null), uNF: u(new THREE.Vector2()), uProj: u(new THREE.Vector4()), uPx: u(new THREE.Vector2()), uRad: u(.12) }, n);
     this.mAOBlur = pass(`uniform sampler2D tA; uniform vec2 uPx;
-      void main(){ vec2 c = texture( tA, vUv ).rg; float s=0., w=0.; for( int y=-2;y<=2;y++ ) for( int x=-2;x<=2;x++ ){ vec2 q = texture( tA, vUv+vec2( x,y )*uPx ).rg; float k = exp( -abs( q.y-c.y )*900.0 ); s+=q.x*k; w+=k; } o = vec4( s/w, c.y, 0., 1. ); }`,
+      void main(){ vec2 c = texture( tA, vUv ).rg; float s=0., w=0.; for( int y=-2;y<=1;y++ ) for( int x=-2;x<=1;x++ ){ vec2 q = texture( tA, vUv+vec2( x,y )*uPx ).rg; float k = exp( -abs( q.y-c.y )*900.0 ); s+=q.x*k; w+=k; } o = vec4( s/w, c.y, 0., 1. ); }`,
       { tA: u(null), uPx: u(new THREE.Vector2()) });
     this.mBright = pass(`uniform sampler2D tC; uniform float uT; uniform vec2 uPx;
       void main(){ vec3 c = vec3( 0. ); for( int i=0;i<4;i++ ) c += min( texture( tC, vUv+vec2( i&1, i>>1 )*uPx*1.0-uPx*.5 ).rgb, vec3( 12. ) ); c*=.25; float l = max( c.r, max( c.g, c.b ) ); o = vec4( c*smoothstep( uT*.8, uT*1.6, l ), 1. ); }`,
@@ -210,11 +212,19 @@ export class Renderer {
       { tC: u(null), tD: u(null), tB: u(null), tO: u(null), uDof: u(0), uBloom: u(.3), uExp: u(1), uCon: u(1), uSat: u(1), uWarm: u(0), uVig: u(.3), uFade: u(0), uGrain: u(0), uAspect: u(1), uIris: u(1), uTime: u(0), uHasO: u(0), uFlash: u(0), uWipe: u(0), uFadeC: u(new THREE.Vector3()), uTint: u(new THREE.Vector3(1, 1, 1)), uIrisC: u(new THREE.Vector3()), uIrisP: u(new THREE.Vector2(.5, .5)), uRes: u(new THREE.Vector2()) });
   }
 
+  /** เกลี่ยขอบหยัก (FXAA แบบสั้น) เฉพาะจุดที่ตัดกันแรง */
+  static FXAA = `uniform sampler2D tC; uniform vec2 uPx;
+      float L( vec3 c ){ return dot( c, vec3( .299,.587,.114 ) ); }
+      void main(){ vec3 m = texture( tC, vUv ).rgb; float M = L( m ), a = L( texture( tC, vUv+vec2( -.5,-.5 )*uPx ).rgb ), b = L( texture( tC, vUv+vec2( .5,-.5 )*uPx ).rgb ), c = L( texture( tC, vUv+vec2( -.5,.5 )*uPx ).rgb ), d = L( texture( tC, vUv+vec2( .5,.5 )*uPx ).rgb );
+        float lo = min( M, min( min( a,b ), min( c,d ) ) ), hi = max( M, max( max( a,b ), max( c,d ) ) ); if( hi-lo < max( .045, hi*.10 ) ){ o = vec4( m, 1. ); return; }
+        vec2 g = vec2( -( ( a+b )-( c+d ) ), ( a+c )-( b+d ) ); float r = max( ( a+b+c+d )*.03125, .0078125 ); g = clamp( g/( min( abs( g.x ), abs( g.y ) )+r ), -8., 8. )*uPx;
+        vec3 A = .5*( texture( tC, vUv+g*( 1./3.-.5 ) ).rgb+texture( tC, vUv+g*( 2./3.-.5 ) ).rgb ), B = A*.5+.25*( texture( tC, vUv-g*.5 ).rgb+texture( tC, vUv+g*.5 ).rgb ); float lb = L( B ); o = vec4( lb<lo || lb>hi ? A : B, 1. ); }`;
+
   setSize(w, h) {
     if (this.w === w && this.h === h) return;
     this.w = w; this.h = h;
     this.gl.setSize(w, h, false);
-    for (const k of ['rtScene', 'rtAO', 'rtAO2', 'rtC', 'rtD']) this[k]?.dispose();
+    for (const k of ['rtScene', 'rtAO', 'rtAO2', 'rtC', 'rtD', 'rtF']) this[k]?.dispose();
     this.bl?.forEach(b => { b.a.dispose(); b.b.dispose(); });
     const H = THREE.HalfFloatType, mk = (a, b, opt = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type: H, depthBuffer: false, generateMipmaps: false, ...opt });
     const depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
@@ -223,6 +233,8 @@ export class Renderer {
     this.rtAO2 = mk(w / 2, h / 2, { type: THREE.UnsignedByteType });
     this.rtC = mk(w, h);
     this.rtD = mk(w / 2, h / 2);
+    this.rtF = mk(w, h, { type: THREE.UnsignedByteType });
+    this.mFxaa ??= pass(Renderer.FXAA, { tC: { value: null }, uPx: { value: new THREE.Vector2() } });
     this.bl = [];
     let a = w / 2, b = h / 2;
     for (let i = 0; i < 5; i++) { this.bl.push({ a: mk(a, b), b: mk(a, b) }); a /= 2; b /= 2; }
@@ -281,6 +293,7 @@ export class Renderer {
     f.uExp.value = L.exposure; f.uCon.value = L.contrast; f.uSat.value = L.saturation; f.uWarm.value = L.warmth; f.uVig.value = L.vignette; f.uFade.value = L.fade; f.uGrain.value = L.grain;
     f.uAspect.value = w / h; f.uIris.value = L.iris; f.uTime.value = time % 10; f.uFlash.value = L.flash; f.uFadeC.value.fromArray(L.fadeColor); f.uTint.value.fromArray(L.tint); f.uIrisC.value.fromArray(L.irisColor); f.uIrisP.value.set(L.irisX, L.irisY); f.uRes.value.set(w, h);
     f.tO.value = this.overlay; f.uHasO.value = this.overlay ? 1 : 0;
-    this.#blit(this.mFinal, null);
+    this.#blit(this.mFinal, this.rtF);
+    this.mFxaa.uniforms.tC.value = this.rtF.texture; this.mFxaa.uniforms.uPx.value.set(1 / w, 1 / h); this.#blit(this.mFxaa, null);
   }
 }

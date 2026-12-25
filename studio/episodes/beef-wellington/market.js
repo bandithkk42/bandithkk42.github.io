@@ -35,7 +35,7 @@ const title = S => S.text((x, { t, w, h }) => {
 export const market = [
   // 1) เปิดเรื่อง: เครนลงมาเห็นทั้งตลาด + ชื่อเรื่อง
   {
-    id: 'open', dur: 4, set: 'market', in: { type: 'fade', dur: .6, color: [1, .97, .9] },
+    id: 'open', dur: 4, set: 'market',
     act(S, t) { crowd(S, t, '', { z1: -.6, x1: 1.15 }); const d = .82 * t, h = A.stroll(chef(S), .05, -5.2 + d, 0, d, .8).face('happy'); fill(S, A.basketSide(S, h, t), 0); S.shadowBox([0, 1, -2.5], 8.5); title(S); },
     cams: [[0, (S, t) => { const k = E.io(t / 4.2); S.camera(path(t, [[-.6, [2.7, 5.9, 9.9]], [.6, [2.2, 5.0, 8.4]], [1.5, [1.65, 3.7, 6.7]], [2.5, [1.1, 2.2, 5.3]], [4.3, [.65, 1.62, 3.3]]]), [lerp(-.5, -.05, k), lerp(1.3, 1.2, k), -4.5], lerp(54, 44, k), { hand: .1 }); }]],
     cues: [[0, 'amb_market', { dur: 40, gain: .5 }], [.2, 'birds', { gain: .5 }], [.95, 'pop'], [1.1, 'sparkle', { gain: .6 }], [1.45, 'pop', { rate: 1.3 }]],
@@ -61,12 +61,12 @@ export const market = [
       crowd(S, t + 9, 'b'); const d = .6 * Math.min(t, 3.2), h = A.stroll(chef(S), -.1, 2.6 - d, PI, d, .62), k = E.back(seg(t, .15, .65)), dn = E.in(seg(t, 3.45, 3.9));
       const L = S.prop('list_paper'), y = lerp(.80, 1.18, k) - dn * .4, p = h.local(.035, y, .44); L.at(p).rot(PI / 2 - .42 + Math.sin(t * 2.4) * .015, PI, .03 + Math.sin(t * 1.9) * .02, 'YXZ');
       h.hand('L', { p: L.world(.050, .002, .052), f: h.dir(-.55, .75, .35), d: h.dir(0, .35, 1), pose: 'pinch', anchor: 'tip' });
-      const ti = [[.9, -.030, -.045], [1.4, .028, -.045], [1.9, -.030, .0], [2.4, .028, .0], [2.9, -.002, .045]], tt = kf(t, ti.map(([a, x, z]) => [a, [x, z]]), 'io'), tap = Math.abs(Math.sin((t - .9) * 2 * PI)) * (t > .8 && t < 3.1 ? 1 : 0);
-      if (t > .55 && t < 3.4) h.hand('R', { p: L.world(tt[0], .012 + tap * .022, tt[1] + .010), f: h.dir(.42, .50, .55), d: h.dir(.15, -.45, .9), pose: 'point', anchor: 'tip' });
+      const tz = kf(t, [[1, -.058], [1.5, -.036], [2, -.014], [2.5, .030], [3, .072]], 'io'), tap = Math.abs(Math.sin((t - 1) * 2 * PI)) * (t > .9 && t < 3.1 ? 1 : 0), sl = E.io(seg(t, 3.1, 3.4)) + 1 - E.out(seg(t, .55, .95));
+      if (t > .55 && t < 3.4) h.hand('R', { p: L.world(-.052 - .010 * tap - .12 * sl, .010 + tap * .020, tz + .06 * sl), f: h.dir(.86, .34, .30), d: h.dir(.10, -.50, .86), pose: 'point', anchor: 'tip', pole: [-.8, -.6, -.1] });
       S.butcher = S.char('butcher').at(-3.02, 0, .02, PI / 2).face('smile'); S.shadowBox([0, 1, 1.2], 3);
     },
     cams: [[0, (S, t) => { const h = S.chars.chef, e = h.local(.02, 1.12, .6), k = E.io(seg(t, 3.3, 3.95)); S.fpv(h, [e.x - 1.4 * k, e.y + .02 * k, e.z], 56, { aperture: .03, focus: lerp(.32, 2.4, k), back: -.04, up: .30, bob: 1.6 }); }]],
-    cues: [[.1, 'paper'], ...[.9, 1.4, 1.9, 2.4, 2.9].map((x, i) => [x + .5 * .5, 'tick', { rate: 1 + i * .12 }]), [3.4, 'whoosh', { gain: .4 }]],
+    cues: [[.1, 'paper'], ...[1, 1.5, 2, 2.5, 3].map((x, i) => [x, 'tick', { rate: 1 + i * .12 }]), [3.4, 'whoosh', { gain: .4 }]],
   },
   // 4) ร้านเนื้อ
   {
