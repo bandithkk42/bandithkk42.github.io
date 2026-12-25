@@ -23,3 +23,13 @@ export function checkContinuity(D, { fps = 30, from = 0, to = D.duration, jump =
   }
   S.render = render; D.ov.draw = draw; D.smooth = false; return out;
 }
+
+/** ภาพต้องขึ้นกับเวลาอย่างเดียว: วาดไล่ไปข้างหน้า แล้ววาดซ้ำแบบสลับลำดับ ต้องได้ภาพเดิม
+ *  คืนรายการที่ภาพเปลี่ยน [[วินาที, ต่างเฉลี่ย 0-255, จำนวนจุดที่ต่างชัด]]  รายการว่าง = ผ่าน (44 ภาพ ราว 1 นาทีบน CPU) */
+export function checkPure(D, { step = 3.7, w = 216, h = 384, mean = .15, dots = w * h * .003 } = {}) {
+  const R = D.stage.R, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }), T = [], bad = []; R.setSize(w, h);
+  const shot = t => { D.frame(t); x.drawImage(R.canvas, 0, 0, w, h); return x.getImageData(0, 0, w, h).data; }; for (let t = 1.3; t < D.duration; t += step) T.push(+t.toFixed(2));
+  const A = T.map(shot), order = T.map((_, i) => i).sort((a, b) => (a * 7919) % 101 - (b * 7919) % 101);
+  for (const i of order) { const a = A[i], b = shot(T[i]); let s = 0, n = 0; for (let k = 0; k < a.length; k += 4) { const d = Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]); s += d; if (d > 60) n++; } s /= w * h * 3; if (s > mean || n > dots) bad.push([T[i], +s.toFixed(2), n]); }
+  return bad.sort((a, b) => b[1] - a[1]);
+}

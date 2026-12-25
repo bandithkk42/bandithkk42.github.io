@@ -89,14 +89,16 @@ export class InkChar {
     if (p.sit) for (const s of ['L', 'R']) leg[s] = [1.45 * p.sit, 1.42 * p.sit, .05 * p.sit];
     this.#off('hips', new Vector3(hx, hy, hz)); this.#set('hips', eul(...hips)); this.#set('spine', eul(...p.spine)); this.#set('chest', eul(chest[0] - br * .007, chest[1], chest[2]));
     for (const s of ['L', 'R']) { const [h, k, f] = leg[s]; this.#set('leg_' + s, qa(X, -h)); this.#set('shin_' + s, qa(X, k)); this.#set('foot_' + s, qa(X, -f + (p.walk || p.sit ? 0 : h - k))); this.#set('clav_' + s, qa(Z, (s === 'L' ? 1 : -1) * br * .006)); }
-    this.root.updateMatrixWorld(true);
-    const hr = [...p.head], nr = [...p.neck]; let gx = 0, gy = 0;
+    let hr = p.head, nr = p.neck, gx = 0, gy = 0; const turn = () => { this.#set('neck', eul(...nr)); this.#set('head', eul(...hr)); }; turn(); this.root.updateMatrixWorld(true);
     if (p.look) {
-      const o = B.head.getWorldPosition(new Vector3()).add(new Vector3(0, .09 * p.scale, 0)), q = B.chest.getWorldQuaternion(Q()).multiply(this.rq.chest.clone().invert()).invert(), d = p.look.clone().sub(o).applyQuaternion(q);
-      const yaw = clamp(Math.atan2(d.x, d.z), -1.2, 1.2), pit = clamp(-Math.atan2(d.y, Math.hypot(d.x, d.z)), -.7, .85);
-      hr[1] += yaw * .60 * p.lookW; nr[1] += yaw * .28 * p.lookW; hr[0] += pit * .50 * p.lookW; nr[0] += pit * .28 * p.lookW; gx = clamp(yaw * .45, -.6, .6) * p.lookW; gy = clamp(-pit * .75, -.8, .6) * p.lookW;
+      const q = B.chest.getWorldQuaternion(Q()).multiply(this.rq.chest.clone().invert()).invert();
+      for (let i = 0; i < 3; i++) {      // เริ่มจากคอตรงทุกครั้งแล้วค่อยเล็งซ้ำ ผลไม่ขึ้นกับเฟรมก่อน กล้องมุมบุคคลที่หนึ่งจึงไม่กระตุกตอนตัดช็อต
+        const d = p.look.clone().sub(B.head.getWorldPosition(new Vector3()).add(new Vector3(0, .09 * p.scale, 0))).applyQuaternion(q), w = p.lookW, yaw = clamp(Math.atan2(d.x, d.z), -1.2, 1.2), pit = clamp(-Math.atan2(d.y, Math.hypot(d.x, d.z)), -.7, .85);
+        hr = [p.head[0] + pit * .50 * w, p.head[1] + yaw * .60 * w, p.head[2]]; nr = [p.neck[0] + pit * .28 * w, p.neck[1] + yaw * .28 * w, p.neck[2]]; gx = clamp(yaw * .45, -.6, .6) * w; gy = clamp(-pit * .75, -.8, .6) * w;
+        turn(); B.neck.updateMatrixWorld(true);
+      }
     }
-    this.gaze = [gx, gy]; this.#set('neck', eul(...nr)); this.#set('head', eul(...hr)); this.root.updateMatrixWorld(true);
+    this.gaze = [gx, gy];
     for (const s of ['L', 'R']) this.#arm(s, side[s]);
     this.#hair(); this.root.updateMatrixWorld(true); return this;
   }

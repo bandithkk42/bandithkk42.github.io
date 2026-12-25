@@ -23,7 +23,7 @@ void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){
   vec3 raw = tex, md = mix( raw, vec3( dot( raw, vec3( .45,.45,.10 ) ) )*uMid.rgb*1.6, uMid.a ), bk = texture( tB, vU ).rgb*CV;
   float on = step( .0005, s ), k1 = smoothstep( 0., .42, s+( nn-.5 )*.22*on ), k2 = smoothstep( .47, .77, s+( nn-.5 )*.50*on )*on;
   #ifdef COOK_SIDES
-  k1 = smoothstep( .14, .22, s+( nn-.5 )*.22*on )*on; k2 = smoothstep( .54, .64, s+( nn-.5 )*.40*on )*on; gSheen = mix( 1., .30, k2 ); gGloss = uGloss*k2;      // จี่แล้ว: ขอบคมแบบวาด ไม่มีแผ่นเงาจาง ๆ คลุม
+  k1 = smoothstep( .14, .22, s+( nn-.5 )*.22*on )*on; k2 = smoothstep( .54, .64, s+( nn-.5 )*.40*on )*on; gSheen = mix( 1., .30, k2 ); gGloss = uGloss*k2; gWarm = k2;      // จี่แล้ว: ขอบคมแบบวาด ไม่มีแผ่นเงาจาง ๆ คลุม แสงวาวเป็นสีน้ำมันอุ่น
   #endif
   tex = mix( mix( raw, md, k1*on ), bk, k2 );
   #ifdef COOK_MASK
@@ -32,7 +32,7 @@ void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){
   float st = n2( vec2( q.x*7., q.y*52. ) )*.6+n2( vec2( q.x*17., q.y*118. ) )*.4, cx = q.x+( n2( q*vec2( 5.,22. ) )-.5 )*.17; gCoat = smoothstep( .008, -.008, cx-( uCoat*1.24-.12 ) )*step( .001, uCoat );
   tex = mix( tex, mix( uCoatC, tex*uCoatC*1.25, uCoatP.z )*mix( .84, 1.12, smoothstep( .42,.58, st ) ), gCoat*uCoatP.x );
   tex = mix( tex, vec3( .93,.90,.84 ), uDust*smoothstep( .48,.60,n2( q*vec2( 19.,13. ) )*.6+nn*.4 ) );
-  gA.x = mix( mix( SPA, SPB, k2 ), 1., gCoat ); gSheen = mix( gSheen, 1., gCoat );
+  gA.x = mix( mix( SPA, SPB, k2 ), 1., gCoat ); gSheen = mix( gSheen, 1., gCoat ); gWarm *= 1.-gCoat;
 }`;
 
 function cookMaterial(src, to, { sides = false, mask = null } = {}) {
@@ -61,8 +61,8 @@ export class InkFood extends Food {
   mesh(node) { let q; smoothNode(this.S.assets.lib[node]).traverse(o => { if (o.isMesh && !q) q = o; }); return q; }
   cook(name, to, o = {}, { key = name, mask = null, sides = false } = {}) {
     const p = this.S.prop(name, key);
-    if (!p.cookM) { p.cookM = []; p.o.traverse(q => { if (q.isMesh && !Array.isArray(q.material) && q.material.userData.toon?.map) { q.material = cookMaterial(q.material, this.mat(to), { sides, mask: mask ? this.mat(mask).userData.toon.map : null }); p.cookM.push(q); } }); const r0 = p.onReset; p.onReset = pp => { r0?.(pp); for (const q of p.cookM) q.material.userData.set({}); }; }
-    for (const q of p.cookM) { q.material.userData.set(o); if (q.morphTargetInfluences) q.morphTargetInfluences[0] = o.morph ?? 0; } return p;
+    if (!p.cookM) { p.cookM = []; p.o.traverse(q => { if (q.isMesh && !Array.isArray(q.material) && q.material.userData.toon?.map) { q.userData.rawM = q.material; q.userData.cookM = cookMaterial(q.material, this.mat(to), { sides, mask: mask ? this.mat(mask).userData.toon.map : null }); p.cookM.push(q); } }); const r0 = p.onReset; p.onReset = pp => { r0?.(pp); for (const q of p.cookM) q.material = q.userData.rawM; }; }      // เฟรมที่ไม่ได้สั่งปรุง กลับไปใช้ผิวเดิม
+    for (const q of p.cookM) { q.material = q.userData.cookM; q.material.userData.set(o); if (q.morphTargetInfluences) q.morphTargetInfluences[0] = o.morph ?? 0; } return p;
   }
   /** ตัดชิ้นงานด้วยระนาบโลก: ส่วนที่อยู่ฝั่ง n ของจุด p หายไป (เรียกหลังวางตำแหน่งแล้ว) */
   cut(prop, p, n) {
@@ -106,7 +106,7 @@ export class InkFood extends Food {
     s.set((x, y, z) => [x * w * lerp(.2, 1, E.out(k)), (z + .5) * d * lerp(.05, 1, E.out(k)) + (roll.pad ?? 0) - (roll.pre ?? .06), .0003 + .0009 * noise(x * 14 + 5, 3) ** 2 + .02 * (1 - k) * Math.abs(Math.sin(z * 20))], roll);
   }
   dough({ w = .36, d = .36, th = .0045, x = 0, z = 0, wave = 1 }, roll = {}) {
-    const s = this.once('dough', () => { const m = this.mat('dough').userData.toon; return this.sheet(slabGeo(46, 96), toon({ ...m, name: 'dough_sheet', vcol: false, base: '#fff6e2', shadeK: [.80, .66, .56] })); }), m = Math.min(w, d);
+    const s = this.once('dough', () => { const m = this.mat('dough').userData.toon; return this.sheet(slabGeo(46, 96), toon({ ...m, name: 'dough_sheet', rim: [.025, .06], vcol: false, base: '#fff6e2', shadeK: [.80, .66, .56] })); }), m = Math.min(w, d);
     s.set((u, t, v) => { const e = Math.min(.5 - Math.abs(u), .5 - Math.abs(v)) * m, rd = Math.min(th * .5, .016), k = Math.sqrt(1 - (1 - clamp(e / rd)) ** 2), ed = 1 + .035 * noise(Math.atan2(v, u) * 2.6 + 4, 2) * smooth(1 - e / (m * .5)); return [x + u * w * ed, (v + .5) * d + (v * d * (ed - 1)) + z, th * (.5 + (t - .5) * k) + .0009 * wave * noise(u * 9 + v * 7 + 3, 4) * k * (t ? 1 : 0)]; }, { R: .05, T: th, ...roll }); return s;
   }
   /** คราบแบบวาด ขอบคม: แป้ง น้ำมัน ซอส น้ำ */

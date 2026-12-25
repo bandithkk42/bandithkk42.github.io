@@ -8,9 +8,20 @@ const HEAD = 'precision highp float; precision highp int; in vec2 vUv; out vec4 
 const U = v => ({ value: v }), V2 = () => U(new THREE.Vector2());
 const pass = (fs, uniforms) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: HEAD + fs, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
 
+/** ช่องข้อมูลที่โมเดลไม่มี (_paint, _region, uv …) ใช้ค่าคงที่ซึ่งเป็นสถานะกลางของ WebGL: ของชิ้นอื่นทับได้ แล้วแป้ง/ซอส/คราบจะมืดผิด
+ *  จึงตั้งใหม่ก่อนวาดทุกชิ้น ภาพจะไม่ขึ้นกับว่าก่อนหน้านี้เคยวาดอะไร */
+function steadyInputs(gl) {
+  if (gl.userSteady) return; gl.userSteady = true; const draw = gl.renderBufferDirect, ctx = gl.getContext();
+  gl.renderBufferDirect = function (cam, scene, geo, mat, obj, grp) {
+    const D = mat.isShaderMaterial && mat.defaultAttributeValues, P = D && gl.properties.get(mat).currentProgram;
+    if (P) { const A = P.getAttributes(); for (const n in A) { const v = D[n]; if (v && !geo.attributes[n] && A[n].location >= 0) ctx[v.length === 4 ? 'vertexAttrib4fv' : v.length === 3 ? 'vertexAttrib3fv' : 'vertexAttrib2fv'](A[n].location, v); } }
+    return draw.call(this, cam, scene, geo, mat, obj, grp);
+  };
+}
+
 export class InkPass {
   constructor(R, { ss = 1.5 } = {}) {
-    this.R = R; this.gl = R.gl; this.ss = ss; this.w = 0; this.h = 0;
+    steadyInputs(R.gl); this.R = R; this.gl = R.gl; this.ss = ss; this.w = 0; this.h = 0;
     this.scene = new THREE.Scene(); this.cam = new THREE.Camera();
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); this.tri = new THREE.Mesh(g, null); this.tri.frustumCulled = false; this.scene.add(this.tri);
     this.fxScene = null;
@@ -19,20 +30,36 @@ export class InkPass {
       float lz( float d ){ return ( uNF.x*uNF.y )/( uNF.y-( uNF.y-uNF.x )*d ); }
       float Z( ivec2 p ){ return lz( texelFetch( tD, clamp( p, ivec2( 0 ), S ), 0 ).r ); }
       vec4 T( sampler2D t, ivec2 p ){ return texelFetch( t, clamp( p, ivec2( 0 ), S ), 0 ); }
-      float E( ivec2 p, ivec2 d, vec4 r0, vec4 n0, float z0 ){
+      vec3 E( ivec2 p, ivec2 d, vec4 r0, vec4 n0, float z0 ){      // x = เส้น, y = เส้นแน่นอน (ขอบชิ้น ลายที่วาดไว้), z = จุดที่น่าจะเป็นเส้น (ใช้ต่อเส้นที่ขาด)
         ivec2 q = p+d; vec4 r1 = T( tR, q ), n1 = T( tN, q ); float z1 = Z( q ); float w = z0 < z1 ? r0.a : r1.a;
-        vec3 dr = abs( r0.rgb-r1.rgb ); vec2 ds = abs( n0.zw-n1.zw ); float e = step( .04, max( dr.x, max( dr.y, dr.z ) ) ); e = max( e, smoothstep( .10, .22, max( ds.x, ds.y ) ) );
+        vec3 dr = abs( r0.rgb-r1.rgb ); vec2 ds = abs( n0.zw-n1.zw ); float e = step( .04, max( dr.x, max( dr.y, dr.z ) ) ); e = max( e, smoothstep( .10, .22, max( ds.x, ds.y ) ) ); float s = e;
         float dz = abs( z1-z0 ), sl = min( abs( z0-Z( p-d ) ), abs( Z( q+d )-z1 ) ); float fl = step( length( n0.xy-.5 )+length( n1.xy-.5 ), .02 );      // เขตที่วัสดุสั่งไม่ให้มีเส้นยับ (ข้อมือ ข้อศอก): ต้องลึกต่างกันมากจริง ๆ ถึงจะขีด
-        e = max( e, smoothstep( 1., 2.2, ( dz-1.6*sl )/( uK.x*min( z0, z1 )*( 1.+4.*fl ) ) ) );
-        e = max( e, uK.z*smoothstep( uK.y, uK.y*1.9, length( n0.xy-n1.xy ) ) );
-        return e*w; }
-      // ร่องลึก (ผิวสองข้างหันเข้าหากัน) เช่น ซอกนิ้ว รอยพับ
+        float gap = ( dz-1.6*sl )/( uK.x*min( z0, z1 )*( 1.+4.*fl ) ), fold = length( n0.xy-n1.xy );
+        e = max( e, max( smoothstep( 1., 2.2, gap ), uK.z*smoothstep( uK.y, uK.y*1.9, fold ) ) );
+        return vec3( e, s, max( s, max( smoothstep( .25, 1., gap ), smoothstep( uK.y*.55, uK.y, fold ) ) ) )*w; }
+      // ร่องลึก (ผิวสองข้างหันเข้าหากัน) เช่น ซอกนิ้ว รอยพับ  นับเฉพาะในชิ้นเดียวกัน (ต่างชิ้นมีเส้นขอบอยู่แล้ว)
+      bool same( ivec2 p, vec3 r ){ vec3 k = abs( T( tR, p ).rgb-r ); return max( k.x, max( k.y, k.z ) ) < .04; }
       float val( ivec2 p, ivec2 d ){ return dot( T( tN, p-d*2 ).xy-T( tN, p+d*2 ).xy, vec2( d ) )*2.; }
       void main(){ S = textureSize( tD, 0 )-1; ivec2 p = ivec2( gl_FragCoord.xy ); vec4 r0 = T( tR, p ), n0 = T( tN, p ); float z0 = Z( p );
-        float e = max( E( p, ivec2( 1,0 ), r0, n0, z0 ), E( p, ivec2( 0,1 ), r0, n0, z0 ) );
-        if( uK.w > 0. && e < .5 ){ for( int i=0;i<2;i++ ){ ivec2 d = i==0 ? ivec2( 1,0 ) : ivec2( 0,1 ); float a = val( p, d ); if( a > .35 && a >= val( p-d, d ) && a > val( p+d, d ) ) e = max( e, uK.w*smoothstep( .45, 1.0, a )*r0.a ); } }
-        o = vec4( e, 0., 0., 1. ); }`,
+        vec3 e = max( E( p, ivec2( 1,0 ), r0, n0, z0 ), E( p, ivec2( 0,1 ), r0, n0, z0 ) );
+        if( uK.w > 0. && e.x < .5 ){ for( int i=0;i<2;i++ ){ ivec2 d = i==0 ? ivec2( 1,0 ) : ivec2( 0,1 ); float a = val( p, d ); if( a > .25 && a >= val( p-d, d ) && a > val( p+d, d ) && same( p-d*2, r0.rgb ) && same( p+d*2, r0.rgb ) ) e = max( e, vec3( uK.w*smoothstep( .45, 1.0, a ), 0., smoothstep( .25, .45, a ) )*r0.a ); } }
+        o = vec4( e, 1. ); }`,
       { tD: U(null), tR: U(null), tN: U(null), tC: U(null), uNF: V2(), uK: U(new THREE.Vector4(.004, .30, .75, .6)) });
+    // 1.5) เก็บเส้นให้เหมือนวาดมือ: เดินตามเส้นไปทั้งสองทาง ช่องขาดเล็ก ๆ ถูกต่อให้ติดกัน เศษเส้นสั้น ๆ หายไป ปลายเส้นค่อย ๆ เรียว (เส้นขอบชิ้นไม่ถูกแตะ)
+    this.mClean = pass(`uniform sampler2D tE; uniform float uN; ivec2 S;
+      vec3 at( ivec2 p ){ return texelFetch( tE, clamp( p, ivec2( 0 ), S ), 0 ).rgb; }
+      float walk( ivec2 p, ivec2 d, ivec2 s, inout vec2 m ){ float n = 0.;
+        for( int i=0;i<32;i++ ){ if( n >= uN ) break; bool ok = false;
+          for( int j=1;j<=4;j++ ){ ivec2 q = p+d*j, b = q; vec3 v = at( q ); for( int k=1;k<=j;k++ ){ vec3 t = at( q+s*k ), u = at( q-s*k ); if( t.z > v.z ){ v = t; b = q+s*k; } if( u.z > v.z ){ v = u; b = q-s*k; } }      // ข้ามช่องที่แคบกว่าความหนาเส้นได้
+            if( v.z > .06 ){ p = b; n += float( j ); if( v.x > .1 ) m += vec2( v.x, 1. ); ok = true; break; } }
+          if( !ok ) break; }
+        return n; }
+      void main(){ S = textureSize( tE, 0 )-1; ivec2 p = ivec2( gl_FragCoord.xy ), X = ivec2( 1,0 ), Y = ivec2( 0,1 ); vec3 e = at( p ); if( max( e.x, e.z )-e.y < .03 ){ o = vec4( e.y, 0., 0., 1. ); return; }
+        vec2 m = e.x > .1 ? vec2( e.x, 1. ) : vec2( 0. ), mh = m, v, h; v.x = walk( p, Y, X, m ); v.y = walk( p, -Y, X, m ); h.x = walk( p, X, Y, mh ); h.y = walk( p, -X, Y, mh ); ivec2 s = X; if( h.x+h.y > v.x+v.y ){ v = h; m = mh; s = Y; }
+        float n = v.x+v.y, a = m.x/( n+1. ), k = smoothstep( .45, 1.15, n/uN )*mix( .30, 1., smoothstep( 0., .75, min( v.x, v.y )/uN ) )*smoothstep( .08, .24, a );      // a = น้ำหนักเฉลี่ยตลอดเส้น ให้เส้นหนาเท่ากันไม่ขรุขระ
+        e.x = e.x <= .1 && max( at( p+s ).x, at( p-s ).x ) > .1 ? 0. : min( 1., a*1.1 );      // ช่องที่ต่อให้ หนาแถวเดียวพอ
+        float by = 0.; for( int j=1;j<=4;j++ ) by = max( by, max( at( p+s*j ).y, at( p-s*j ).y ) ); k *= 1.-step( .3, by );      // เส้นยับที่วิ่งชิดขอบชิ้น รวมเป็นเส้นเดียวกับขอบ ขอบจะเรียบไม่เป็นตุ่ม
+        o = vec4( max( e.y, e.x*k ), 0., 0., 1. ); }`, { tE: U(null), uN: U(16) });
     // 2) ระยะถึงเส้นใกล้สุด (แนวนอน แล้วแนวตั้ง) -> ความหนาเส้นเปลี่ยนตามน้ำหนัก
     const W = 'float hw( float e ){ return uHw*( .30+.70*e ); }';
     this.mDx = pass(`uniform sampler2D tE; uniform float uHw, uS; ${W}
@@ -82,11 +109,11 @@ export class InkPass {
 
   setSize(w, h) {
     if (this.w === w && this.h === h) return; this.w = w; this.h = h;
-    for (const k of ['rt', 'rE', 'rX', 'rL', 'rP', 'rB1', 'rB2', 'rC', 'rG1', 'rG2']) this[k]?.dispose();
+    for (const k of ['rt', 'rE', 'rK', 'rX', 'rL', 'rP', 'rB1', 'rB2', 'rC', 'rG1', 'rG2']) this[k]?.dispose();
     const N = THREE.NearestFilter, L = THREE.LinearFilter, mk = (a, b, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, Math.round(a)), Math.max(1, Math.round(b)), { depthBuffer: false, generateMipmaps: false, minFilter: L, magFilter: L, ...o });
     const W = Math.round(w * this.ss), H = Math.round(h * this.ss), depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
     this.rt = mk(W, H, { count: 3, depthBuffer: true, depthTexture }); for (const i of [1, 2]) this.rt.textures[i].minFilter = this.rt.textures[i].magFilter = N;
-    this.rE = mk(W, H, { minFilter: N, magFilter: N, format: THREE.RedFormat }); this.rX = mk(w, H, { minFilter: N, magFilter: N, type: THREE.HalfFloatType }); this.rL = mk(w, h, { format: THREE.RedFormat });
+    this.rE = mk(W, H, { minFilter: N, magFilter: N }); this.rK = mk(W, H, { minFilter: N, magFilter: N, format: THREE.RedFormat }); this.rX = mk(w, H, { minFilter: N, magFilter: N, type: THREE.HalfFloatType }); this.rL = mk(w, h, { format: THREE.RedFormat });
     this.rP = mk(w, h, { type: THREE.HalfFloatType }); this.rB1 = mk(w / 2, h / 2, { type: THREE.HalfFloatType }); this.rB2 = mk(w / 2, h / 2, { type: THREE.HalfFloatType });
     this.rC = mk(w, h, { depthBuffer: true }); this.rG1 = mk(w / 4, h / 4); this.rG2 = mk(w / 4, h / 4);
   }
@@ -104,7 +131,8 @@ export class InkPass {
     gl.autoClear = true; gl.setRenderTarget(this.rt); gl.render(scene, cam); this.tris = gl.info.render.triangles;
     const px = Math.min(w, h * .75) / 1080, hw = Math.max(.75, L.ink * px * .5) * ss;
     let u = this.mEdge.uniforms; u.tD.value = this.rt.depthTexture;[u.tC.value, u.tR.value, u.tN.value] = this.rt.textures; u.uNF.value.set(cam.near, cam.far); u.uK.value.set(L.depthAt, L.creaseAt, L.crease, L.valley); this.#blit(this.mEdge, this.rE);
-    u = this.mDx.uniforms; u.tE.value = this.rE.texture; u.uHw.value = hw; u.uS.value = ss; this.#blit(this.mDx, this.rX);
+    u = this.mClean.uniforms; u.tE.value = this.rE.texture; u.uN.value = Math.min(32, Math.max(4, (L.stroke ?? 19) * px * ss)); this.#blit(this.mClean, this.rK);
+    u = this.mDx.uniforms; u.tE.value = this.rK.texture; u.uHw.value = hw; u.uS.value = ss; this.#blit(this.mDx, this.rX);
     u = this.mDy.uniforms; u.tX.value = this.rX.texture; u.uHw.value = hw; u.uS.value = ss; this.#blit(this.mDy, this.rL);
     u = this.mPaint.uniforms; u.tC.value = this.rt.textures[0]; u.uPx.value.set(1 / w, 1 / h); u.uR.value = L.paint * Math.max(px, .5); this.#blit(this.mPaint, this.rP);
     if (L.soft > 0) { u = this.mBlur.uniforms; const s = L.soft * px / 3; u.tC.value = this.rP.texture; u.uD.value.set(s / w, 0); this.#blit(this.mBlur, this.rB1); u.tC.value = this.rB1.texture; u.uD.value.set(0, s / h); this.#blit(this.mBlur, this.rB2); }

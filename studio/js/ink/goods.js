@@ -30,7 +30,7 @@ export const LOOKS = [
   [/^bot_|^jar_|glass|^juice/, { shadeK: [.55, .45, .48], spec: [.9, .95, .012, 0] }],
   [/^vcGloss/, { shadeK: [.62, .44, .46], spec: [.75, .955, .012, 0] }],
   [/^vcMatte|^kraft|^paper|^label|^napkin|^carton/, { shadeK: [.64, .54, .54] }],
-  [/^beef_raw/, { base: '#ffffff', shadeK: [.62, .40, .46], spec: [.85, .955, .010, 110], specN: .19, specA: [.4, 1, 1], specC: '#fff4ee' }],
+  [/^beef_raw/, { base: '#ffffff', shadeK: [.62, .40, .46], spec: [.78, .962, .012, 60], specN: .16, specA: [.4, 1, 1], specC: '#fff4ee' }],
   [/^beef_seared/, { base: '#ffffff', shadeK: [.56, .42, .42], spec: [.80, .972, .010, 130], specN: .18, specA: [.45, 1, 1], specC: '#ffeccd' }],
   [/^cross/, { shadeK: [.74, .56, .56], spec: [.62, .978, .008, 78], specN: .20, specA: [.55, 1, 1], alb: 'void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ gA.x = smoothstep( .16,.30, tex.r-tex.g*1.25 ); }' }],      // วาวเฉพาะเนื้อ ไม่วาวที่แป้งกับเห็ด
   [/^ham/, { shadeK: [.70, .50, .52], spec: [.7, .962, .010, 95], specN: .19, specA: [.4, 1, 1] }],

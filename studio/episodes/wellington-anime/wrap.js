@@ -30,7 +30,7 @@ export const wrap = [
   {
     id: 'roll', name: 'วางเนื้อ แล้วม้วน', dur: 6, step: 0, set: 'kitchen',
     act(S, t) {
-      const F = S.food, s = kf(t, [[1.9, .045], [2.3, .070], [4.9, .385]]), roll = { ...R0, s: t >= .75 ? s : -1 }; base(S, t); const ln = seg(s, .07, .385), h = cook(S, { z: .05 + .05 * ln, lean: .12 + .20 * ln, look: [0, TOP + .03, R0.z0 + s], face: t > 3 ? 'calm' : 'down' });
+      const F = S.food, s = kf(t, [[1.9, .045], [2.3, .070], [4.9, .410]]), roll = { ...R0, s: t >= .75 ? s : -1 }; base(S, t); const ln = seg(s, .07, .410), h = cook(S, { z: .05 + .05 * ln, lean: .12 + .20 * ln, look: [0, TOP + .03, R0.z0 + s], face: t > 3 ? 'calm' : 'down' });
       F.film({ w: .46, d: .46, k: 1 }, roll); hams(S, null, roll); F.spread({ ...PASTE, k: 1 }, { ...roll, pad: .030 });
       const dn = E.in(seg(t, .15, .75)), c = [0, CY + .17 * (1 - dn), R0.z0 + s - .05 * (1 - dn)], b = F.cook('beef_raw', 'beef_seared', { sides: [.96, .96, .96, .96], ends: .9, coat: 1, coatC: [.60, .315, .032] }, { sides: true }); A.rollAt(b, c, (s - .045) / R0.R, {}); if (t > .75 && t < 1.3) b.size(1, 1 - .05 * A.thump(t, .75, 1, 9), 1);
       const st = Math.sin(t * 5.4) * .006 * seg(t, 2, 2.4);
