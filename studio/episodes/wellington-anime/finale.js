@@ -48,7 +48,7 @@ const leftover = (S, x = -.44, z = .52) => { const b = S.prop('slab').at(x, TOP,
 
 export const finale = [
   {
-    id: 'oven', name: 'เข้าเตาอบ', dur: 4.75, set: 'kitchen',
+    id: 'oven', name: 'เข้าเตาอบ', dur: 4.75, step: 0, set: 'kitchen',
     act(S, t) {
       const inn = E.io(seg(t, .45, 1.75)), lo = E.io(seg(t, .35, 1.3)), cr = E.io(seg(t, 1.95, 2.6)), h = S.char('girl').at(SX - .03 * inn, -.20 * lo - .22 * cr, OV[2], -PI / 2), tr = welly(S, [lerp(-1.60, OV[0], inn), lerp(.915, OV[1], E.io(seg(t, .30, .95))), OV[2]], 0);
       h.body({ spine: [.10 + .14 * inn - .06 * cr, 0, 0], chest: [.08 + .10 * inn - .06 * cr, 0, 0], neck: [-.10, 0, 0], hz: .05 * inn }).lookAt([-1.95, lerp(.90, .95, cr), OV[2]], .85).face(t < 2.6 ? 'calm' : 'smile');
@@ -98,7 +98,7 @@ export const finale = [
     cues: [[0, 'fire', { dur: 3.5, gain: .3 }], [0, 'sizzle_hit', { gain: .6 }], [0, 'sizzle', { dur: 3.5, gain: .7 }]],
   },
   {
-    id: 'out', name: 'หอมออกจากเตา', dur: 5, set: 'kitchen',
+    id: 'out', name: 'หอมออกจากเตา', dur: 5, step: 0, set: 'kitchen',
     act(S, t) {
       if (t < 2.25) {
         const out = E.io(seg(t, .55, 1.75)), h = S.char('girl').at(SX, -.20 * (1 - E.io(seg(t, .9, 1.9))), OV[2], -PI / 2), tr = welly(S, [lerp(OV[0], -1.60, out), lerp(OV[1], .925, E.io(seg(t, 1.2, 1.9))), OV[2]], 1); h.body({ spine: [.26 - .14 * out, 0, 0], chest: [.20 - .10 * out, 0, 0], neck: [-.10, 0, 0], hz: .05 * (1 - out) }).lookAt([-1.75, .9, OV[2]], .85).face('happy');

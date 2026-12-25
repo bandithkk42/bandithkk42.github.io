@@ -24,7 +24,7 @@ export const pastry = [
     cues: [0, 1, 2, 3].map(i => [.3 + i * 1.0, 'roll', { dur: .85, gain: .7, rate: 1 + .05 * (i % 2) }]),
   },
   {
-    id: 'dough', name: 'ห่อด้วยแป้งพัฟ', dur: 5, set: 'kitchen',
+    id: 'dough', name: 'ห่อด้วยแป้งพัฟ', dur: 5, step: 0, set: 'kitchen',
     act(S, t) {
       const F = S.food, R = .0585, T = .0048, s = kf(t, [[1.35, .052], [3.55, .400]]), roll = { x0: 0, y0: Y0, z0: .318, R, T, s: t >= .72 ? s : -1, pinch: E.io(seg(t, 2.85, 3.5)) }, C = Y0 + T + R; base(S, t); flour(S); const ln = seg(s, .07, .40), h = cook(S, { z: .05 + .05 * ln, lean: .12 + .20 * ln, look: [0, TOP + .03, .318 + s], face: 'down' });
       if (t < 3.6) {
@@ -33,14 +33,14 @@ export const pastry = [
       } else {
         const p = F.cook('well', 'tex_baked', { cook: 0 }, { mask: 'tex_mask' }).at(0, TOP, .70), u = t - 3.6, pt = Math.abs(Math.sin(u * 6.4)) * smooth(seg(u, .1, .35)); p.size(1, 1 - .02 * (1 - pt), 1); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: [m * .085, C + .066 + .030 * pt, .690], f: h.dir(-m * .20, -.22, 1), d: h.dir(0, -1, -.25), pose: 'cup', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); }
       }
-      S.fx.dust(t, 3.42, [0, TOP + .07, .74], { n: 26, r: .22, size: .055, alpha: .85, rise: .08, life: .75, seed: 4 });
+      S.fx.dust(t, 3.78, [0, TOP + .015, .74], { n: 9, r: .20, size: .030, alpha: .34, rise: .03, life: .55, seed: 4 });
     },
     cams: [
       [0, (S, t, l) => front(S, [0, TOP + .075, .46], { a: -.22, d: .88, h: .44, fov: 36, push: .06, l: l / 1.5 })],
       [1.5, (S, t) => eyes(S, [0, TOP + .02, lerp(.46, .60, smooth(seg(t, 1.6, 3.5)))], 50)],
-      [3.0, (S, t, l) => front(S, [0, TOP + .050, .66], { a: .30, d: .76, h: .36, fov: 36, push: .06, l: l / 2 })],
+      [3.6, (S, t, l) => front(S, [0, TOP + .050, .66], { a: .30, d: .74, h: .36, fov: 36, push: .06, l: l / 1.4 })],
     ],
-    cues: [[.70, 'thud', { gain: .45 }], [1.4, 'roll', { dur: 2.1, gain: .6 }], [3.5, 'pat', { gain: .7 }], [4.0, 'pat', { rate: 1.08 }], [4.5, 'pat', { rate: .95 }]],
+    cues: [[.70, 'thud', { gain: .45 }], [1.4, 'roll', { dur: 2.1, gain: .6 }], [3.80, 'pat', { gain: .7 }], [4.09, 'pat', { rate: 1.08 }], [4.58, 'pat', { rate: .95 }]],
   },
   {
     id: 'egg', name: 'ตอกไข่ ตีไข่แดง', dur: 4, set: 'kitchen',
@@ -74,15 +74,16 @@ export const pastry = [
     cues: [.4, 1.05, 1.7, 2.35, 3.0, 3.6].map((x, i) => [x, 'brush', { rate: 1 + .06 * (i % 2) }]),
   },
   {
-    id: 'score', name: 'กรีดลาย', dur: 4, set: 'kitchen',
+    id: 'score', name: 'กรีดลาย', dur: 4, step: 0, set: 'kitchen',
     act(S, t) {
-      base(S, t); const k = seg(t, .15, 3.85), h = cook(S, { x: -.06, look: [0, TOP + .08, .50], face: 'focus' }); raw(S, { coat: 1, score: k }); const q = S.food.scorePath()(k), kn = A.aimTool(S.prop('knife'), [q[0], q[1] + W[1] + .001, q[2] + W[2]], [-.30, .70, -.65], .219, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.8, -.5, -.3) }); rest(h, 'L', [.232, TOP + .020, .42]);
+      base(S, t); const b = t < 2 ? 0 : 1, q = S.food.scoreAt(b, clamp((t - b * 2 - .06) / .385, 0, 4.999)), h = cook(S, { x: -.06, look: [0, TOP + .08, .50], face: 'focus' }); raw(S, { coat: 1, score: q.score });
+      const kn = A.aimTool(S.prop('knife'), [q.p[0], q.p[1] + W[1] + .001 + q.lift, q.p[2] + W[2]], b ? [-.42, .62, -.62] : [-.30, .78, -.55], .219, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.8, -.5, -.3) }); rest(h, 'L', [.232, TOP + .020, .42]);
     },
     cams: [
-      [0, (S, t, l) => front(S, [-.015, TOP + .095, .47], { a: .16, d: .78, h: .42, fov: 36, push: .06, l: l / 2 })],
-      [2, (S, t) => eyes(S, [0, TOP + .05, .52], 42)],
+      [0, (S, t, l) => front(S, [-.005, TOP + .075, .50], { a: .16, d: .72, h: .42, fov: 34, push: .06, l: l / 2 })],
+      [2, (S, t) => eyes(S, [.005, TOP + .06, .505], 38)],
     ],
-    cues: Array.from({ length: 12 }, (_, i) => [.2 + i * .31, 'scratch', { rate: 1 + .1 * (i % 3), gain: .7 }]),
+    cues: Array.from({ length: 10 }, (_, i) => [.06 + (i % 5) * .385 + (i > 4 ? 2 : 0), 'scratch', { rate: 1 + .1 * (i % 3), gain: .7 }]),
   },
   {
     id: 'flake', name: 'โรยเกลือเกล็ด', dur: 2.5, set: 'kitchen',

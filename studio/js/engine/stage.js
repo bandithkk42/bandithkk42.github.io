@@ -169,7 +169,7 @@ export class Stage {
 
   /** ขอใช้พร็อพ (key ไว้แยกหลายชิ้นจากโมเดลเดียว) */
   prop(name, key = name) {
-    let p = this.items[key];
+    let p = this.items[key]; if (p && p.name !== name) p = this.items[key = name + '|' + key];   // ชื่อซ้ำกันคนละฉาก: แยกเป็นคนละชิ้น
     if (!p) { p = this.items[key] = new Prop(this.assets.clone(name), this.propsG, name); this.propsG.add(p.o); p.reset(); }
     p.o.visible = true; return p;
   }

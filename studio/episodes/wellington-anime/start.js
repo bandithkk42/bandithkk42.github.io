@@ -27,11 +27,14 @@ export const start = [
   {
     id: 'lay', name: 'เรียงวัตถุดิบ', dur: 3, set: 'kitchen',
     act(S, t) {
-      table(S, t, { hide: ['stove', 'salt', 'pepper', 'red', 'garlic'] }); S.prop('slab').at(0, TOP, .515).size(1.0, .55, 1.30); const Y = TOP + .0235, h = cook(S, { look: [0, TOP, .5], face: 'down' }), n = ITEMS.length;
-      ITEMS.forEach(([k, x, z, r, s, tilt, up], i) => { const t0 = .05 + i * .092, u = seg(t, t0, t0 + .22); if (t < t0 && i > 4) return; const lift = i > 4 ? .10 * (1 - E.in(u)) : 0, p = S.prop(k, 'it' + i).at(x, Y + lift, z).size(s); if (tilt) { p.rot(tilt, r, 0, 'YXZ'); p.o.position.y += up; } else p.rot(0, r, 0); });
-      const u = seg(t, 1.35, 1.75), rl = E.io(seg(t, 1.9, 2.4)); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; rest(h, q, [m * lerp(.10, .275, E.io(seg(t, .3, 1.5))), TOP + lerp(.10, .02, E.io(seg(t, .3, 1.5))), .36]); } S.shadowBox([0, .92, .46], .60); S.light([-.55, 1, .62]);
+      table(S, t, { hide: ['stove', 'salt', 'pepper', 'red', 'garlic'] }); S.prop('slab').at(0, TOP, .515).size(1.0, .55, 1.30); const Y = TOP + .0235, h = cook(S, { look: [0, TOP, .5], face: 'down' });
+      ITEMS.forEach(([k, x, z, r, s, tilt, up], i) => { const p = S.prop(k, 'it' + i).at(x, Y, z).size(s); if (tilt) { p.rot(tilt, r, 0, 'YXZ'); p.o.position.y += up; } else p.rot(0, r, 0); });
+      // สองมือวางเนื้อลงเขียง แล้วถอยออกให้เห็นของครบ
+      const dn = E.io(seg(t, .05, .85)), b = S.items.it0; b.at(.005, Y + .15 * (1 - dn), lerp(.30, .385, dn)).rot(-.25 * (1 - dn), .05, 0);
+      for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, w = b.world(m * .094, .046, -.004); h.hand(q, { p: w, f: h.dir(-m * .42, -.40, 1), d: h.dir(-m * .80, -.62, .05), pose: 'cup', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); if (t > .95) { const was = h.snap(q); rest(h, q, [m * .285, TOP + .02, .345]); h.ease(q, was, E.io(seg(t, .95, 1.65))); } }
+      S.shadowBox([0, .92, .46], .60); S.light([-.55, 1, .62]);
     },
     cams: [[0, (S, t) => eyes(S, [0, TOP, .515], 50)]],
-    cues: [.3, .5, .72, .95, 1.2, 1.35].map((x, i) => [x, 'tap', { gain: .4, rate: .9 + .1 * (i % 3) }]),
+    cues: [[.80, 'pat', { gain: .5 }], [1.0, 'cloth', { gain: .25 }]],
   },
 ];

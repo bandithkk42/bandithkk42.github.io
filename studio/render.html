@@ -5,17 +5,17 @@
 // หน้าถ่ายคลิปแบบไร้จอ ใช้คู่กับ tools/render_clip.mjs
 try {
   const q = new URLSearchParams(location.search), W = +q.get('w'), H = +q.get('h'), fps = +q.get('fps');
-  const { Renderer } = await import('./js/engine/core.js'), { Assets } = await import('./js/engine/assets.js'), { Stage } = await import('./js/engine/stage.js'), { Director } = await import('./js/engine/director.js');
+  const { Renderer } = await import('./js/engine/core.js'), { openStage } = await import('./js/engine/open.js'), { Director } = await import('./js/engine/director.js');
   const ep = (await import(`./episodes/${q.get('ep')}/index.js`)).default;
   const R = new Renderer(document.getElementById('c')); R.setSize(W, H);
-  const S = new Stage(R, new Assets('assets/', R.gl)); await S.load(ep.load);
+  const S = await openStage(R, ep); await S.load(ep.load);
   const D = new Director(S, ep), gl = R.gl.getContext(), buf = new Uint8Array(W * H * 4);
   window.INFO = { duration: D.duration, title: ep.title, cues: D.cues() };
   /** ถ่ายเฟรม a..b-1 แล้วส่งพิกเซลดิบกลับไปให้ ffmpeg */
   window.shoot = async (seg, a, b) => {
-    const t0 = performance.now();
+    const t0 = performance.now(); let last = '';
     for (let i = a; i < b; i++) {
-      D.frame(i / fps); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+      const k = D.key(i / fps); if (k !== last) { D.frame(i / fps); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf); last = k; }   // ภาพเดิมไม่ต้องวาดซ้ำ
       const r = await fetch(`/__frame?seg=${seg}`, { method: 'POST', body: buf }); if (!r.ok) throw new Error('ส่งเฟรมไม่สำเร็จ ' + i);
     }
     return (performance.now() - t0) / (b - a);

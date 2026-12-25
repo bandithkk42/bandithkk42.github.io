@@ -24,7 +24,7 @@ void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){
   float on = step( .0005, s ), k1 = smoothstep( 0., .42, s+( nn-.5 )*.22*on ), k2 = smoothstep( .40, .86, s+( nn-.5 )*.50*on )*on;
   tex = mix( mix( raw, md, k1*on ), bk, k2 );
   #ifdef COOK_MASK
-  vec4 mk = texture( tMask, vU ); float sk = mk.r*smoothstep( mk.g-.012, mk.g+.012, uScore*1.04 )*step( .001, uScore ); tex *= mix( vec3( 1. ), mix( vec3( .66,.46,.28 ), vec3( 1. ), k2 ), smoothstep( .35,.55, sk ) );
+  vec4 mk = texture( tMask, vU ); float sk = mk.r*smoothstep( mk.g-.007, mk.g+.007, uScore*1.02 )*step( .001, uScore ); tex *= mix( vec3( 1. ), mix( vec3( .66,.46,.28 ), vec3( 1. ), k2 ), smoothstep( .35,.55, sk ) );
   #endif
   float st = n2( vec2( q.x*7., q.y*52. ) )*.6+n2( vec2( q.x*17., q.y*118. ) )*.4, cx = q.x+( n2( q*vec2( 5.,22. ) )-.5 )*.17; gCoat = smoothstep( .008, -.008, cx-( uCoat*1.24-.12 ) )*step( .001, uCoat );
   tex = mix( tex, mix( uCoatC, tex*uCoatC*1.25, uCoatP.z )*mix( .84, 1.12, smoothstep( .42,.58, st ) ), gCoat*uCoatP.x );
@@ -42,6 +42,19 @@ function cookMaterial(src, to, { sides = false, mask = null } = {}) {
 }
 
 export class InkFood extends Food {
+  /** จุดบนผิวโมเดลจากพิกัดลาย (u, v) เฉลี่ยจากจุดใกล้สุดสี่จุด */
+  surface(model, u, v) {
+    const T = this.once('surf_' + model, () => { let g; this.S.assets.lib[model].traverse(o => { if (o.isMesh && !g) g = o.geometry; }); const P = g.attributes.position, V = g.attributes.uv; return Array.from({ length: P.count }, (_, i) => [V.getX(i), V.getY(i), P.getX(i), P.getY(i), P.getZ(i)]); });
+    const B = [[9], [9], [9], [9]]; for (const q of T) { const d = (q[0] - u) ** 2 + (q[1] - v) ** 2 * 1.8; if (d < B[3][0]) { B[3] = [d, q]; B.sort((a, b) => a[0] - b[0]); } }
+    let w = 0; const o = [0, 0, 0]; for (const [d, q] of B) { const k = 1 / (d + 1e-6); w += k; for (let a = 0; a < 3; a++) o[a] += q[a + 2] * k; } return o.map(x => x / w);
+  }
+  /** กรีดลายก้างปลาทีละเส้น  side 0 = ฝั่งกล้อง 1 = ฝั่งคนทำ, u = เวลา 0-5 (เส้นละ 1) -> { p: ปลายมีด, lift, score }   ค่าคงที่ตรงกับ mask() ใน blender/ink_food.py */
+  scoreAt(side, u) {
+    const L = .264, TOT = .35795, SS = TOT * .345, ID = [3, 2, 1, 0, -1], n = Math.min(4, Math.max(0, Math.floor(u))), f = clamp(u - n), cut = E.io(clamp(f / .60)), mv = E.io(clamp((f - .60) / .40));
+    const P = (i, q) => { const a = q * SS; return this.surface('well', (ID[i] * .0225 - .034 * q ** .85) / L + .5, .5 + (side ? -a : a) / TOT); };
+    let p = P(n, .02 + .70 * cut); if (mv > 0) { const b = n < 4 ? P(n + 1, .02) : [p[0] - .05, p[1] + .05, p[2] - .02]; p = p.map((v, i) => lerp(v, b[i], mv)); }
+    return { p, lift: .026 * Math.sin(Math.PI * mv), score: ((side ? .54 : .06) + .42 * (n + .85 * Math.min(1, .02 + .70 * cut + .4 * mv)) / 5) / 1.02 };
+  }
   mesh(node) { let q; smoothNode(this.S.assets.lib[node]).traverse(o => { if (o.isMesh && !q) q = o; }); return q; }
   cook(name, to, o = {}, { key = name, mask = null, sides = false } = {}) {
     const p = this.S.prop(name, key);

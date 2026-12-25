@@ -28,7 +28,7 @@ export function searing(S, t, h) {
     A.hop(S.prop('garlic', 'g1'), [PC[0] - .02, PC[1] + .25, PC[2] + .02], [PC[0] - .012, PC[1], PC[2] + .083], seg(t, 5.85, 6.15), { rot: [.4, 1, .3], spin: [3, 0, 2], s: .55, h: .02 });
     for (let i = 0; i < 2; i++) A.hop(S.prop(i ? 'rosemary' : 'thyme', 'h' + i), [PC[0], PC[1] + .25, PC[2] + .02], [PC[0] - .055 + i * .015, PC[1] + .003 + i * .004, PC[2] + .066 + i * .012], seg(t, 6.2 + i * .1, 6.5 + i * .1), { rot: [0, .25 + i * .3, 0], spin: [2, 1, 0], s: .62, h: .02 });
   }
-  const g = Math.max(q.hop, hv > .02 ? 1 : 0), idle = 1 - g, up = t > 5.2 ? smooth(seg(t, 5.2, 5.6)) : 0, tip = [c[0] - .02 - .05 * idle, c[1] + .012 + .075 * idle + .06 * up, c[2] - .012 - .02 * idle];
+  const g = Math.max(q.hop, 1 - E.io(seg(t, HIT, HIT + .45))), idle = 1 - g, up = t > 5.2 ? smooth(seg(t, 5.2, 5.6)) : 0, tip = [c[0] - .02 - .05 * idle, c[1] + .012 + .075 * idle + .06 * up, c[2] - .012 - .02 * idle];
   if (t < 5.7) A.tongs(S, h, tip, [-.80, .56, -.36], lerp(.047, .030, idle), { pole: h.dir(-.7, -.5, -.4) });
   return { c, q };
 }

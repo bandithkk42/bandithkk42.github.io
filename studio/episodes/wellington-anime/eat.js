@@ -28,7 +28,7 @@ export const eat = [
     cues: [[1.2, 'clack', { gain: .5 }], [2.0, 'creak', { gain: .4 }]],
   },
   {
-    id: 'bite', name: 'ตัดคำแรก', dur: 4.25, set: 'kitchen',
+    id: 'bite', name: 'ตัดคำแรก', dur: 4.25, step: 0, set: 'kitchen',
     act(S, t) {
       const h = sit(S).lookAt([X, TOP, .43], .8).face('down'); setting(S, t); const pl = plated(S, PL, { ...FOOD, bitten: 1 }), sl = S.items.pl_1b, w = sl.world(0, .076, -.042), b = S.prop('bite'), fork = S.prop('fork'), knife = S.prop('tableknife'), q0 = sl.o.getWorldQuaternion(new Qn());
       const ey = h.eye(0, 0), e = [ey.x, ey.y, ey.z], H = [e[0] - .005, e[1] - .115, e[2] + .235], M = [e[0], e[1] - .085, e[2] + .06], stab = E.in(seg(t, .10, .36)), u1 = E.io(seg(t, 2.15, 2.85)), u2 = E.in(seg(t, 3.65, 4.25)); let c = [w.x, w.y, w.z]; c = U.mix3(c, H, u1); c = U.mix3(c, M, u2); c[1] += .005 * Math.sin(t * 4) * u1 * (1 - u2);

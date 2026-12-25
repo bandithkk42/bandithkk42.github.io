@@ -123,8 +123,24 @@ def pastry_baked(w=2048, h=1024):
     return mix(c, '#b8732f', bot * .6)
 
 
+SCORE = [3, 2, 1, 0, -1]                               # เส้นที่เห็นมีดกรีดจริงในช็อต (ตรงกับ scoreAt ใน js/ink/food.js)
+
+
 def mask(w=1536, h=1024):
-    U, V, dd, order = _score(h, w)
+    """R = เส้นกรีด  G = ลำดับที่เส้นโผล่ (สัน + เส้นนอกช็อต = มีอยู่แล้ว, ฝั่งกล้อง .06-.48, ฝั่งคนทำ .54-.96)"""
+    import wellington as W
+    U, V, dd, _ = _score(h, w)
+    tot = W.profile(256)[2]
+    S = tot * .345
+    s, x = (V - .5) * tot, (U - .5) * W.L
+    a = np.abs(s)
+    q = (x + .034 * (a / S) ** .85) / .0225
+    i = np.floor(q + .5)
+    order = np.where(s < 0, .985, .50)
+    for n, k in enumerate(SCORE):
+        o = .06 + .42 * (n + .85 * np.clip(a / S, 0, 1)) / len(SCORE)
+        order = np.where(i == k, np.where(s < 0, o + .48, o), order)
+    order = np.where((i > SCORE[0]) | (a < np.abs(q - i) * .0225 * .80), .01, order)
     return np.stack([sst(.0021, .0009, dd), order, noise(h, w, 9, 8, 51, 4)], -1)
 
 

@@ -19,10 +19,10 @@ function uncle(S, t, chop = true) {
   }
   return u;
 }
-/** ตะกร้าคล้องท่อนแขน: ปากหิ้วพาดบนแขนล่าง */
+/** ตะกร้าคล้องท่อนแขน: หูหิ้วพาดขวางบนแขนล่าง ปากตะกร้าหันตามแนวแขน */
 function onArm(S, h, has, { side = 'L', key = 'bk', s = .80, k = .42, ry = 0, sw = 0 } = {}) {
-  h.apply(); const a = h.b['fore_' + side].getWorldPosition(new V3()), b = h.b['hand_' + side].getWorldPosition(new V3()), p = a.lerp(b, k);
-  return basket(S, key, has).at(p.x, p.y - .302 * s, p.z).rot(sw, h.p.ry + ry, 0).size(s);
+  h.apply(); const a = h.b['fore_' + side].getWorldPosition(new V3()), b = h.b['hand_' + side].getWorldPosition(new V3()), p = a.clone().lerp(b, k), d = b.sub(a);
+  return basket(S, key, has).at(p.x, p.y + .034 - .302 * s, p.z).rot(sw, Math.atan2(d.x, d.z) + ry, 0, 'YXZ').size(s);
 }
 const walk = (S, t, z, v = .80) => { const h = A.stroll(girl(S), 0, z, 0, v * t, .72); return h.hand('L', { p: h.local(.205, 1.02 + .010 * Math.cos(t * 8), .235), f: h.dir(-.45, .25, 1), d: h.dir(-.75, .1, -.3), pose: 'relax', anchor: 'palm', pole: h.dir(.7, -1, -.4) }); };
 const others = (S, t, z1 = -4.6, z2 = -6.4) => { A.stroll(S.char('walker1'), .62, z1 + .50 * t, 0, .50 * t + .4, .6).face('smile').body({ seed: 4 }); A.stroll(S.char('walker2'), -.55, z2 + 5 - .55 * t, PI, .55 * t, .65).face('smile').body({ seed: 5 }); };
@@ -31,11 +31,11 @@ const others = (S, t, z1 = -4.6, z2 = -6.4) => { A.stroll(S.char('walker1'), .62
 const TR = [-CX - .235, CY + .016, 0], MU = [];
 [[0, 0], ...Array.from({ length: 6 }, (_, i) => [.075, i * 1.047 + .2]), ...Array.from({ length: 11 }, (_, i) => [.148, i * .571])].forEach(([r, a], i) => MU.push([TR[0] + Math.sin(a) * r, TR[1] + .002, TR[2] + Math.cos(a) * r, a * 2 + i, i % 3 === 1 ? 1.25 : .12 * (i % 4), 1.0 + .16 * hash(i + 3)]));
 [...Array.from({ length: 5 }, (_, i) => [.058, i * 1.257 + .8])].forEach(([r, a], i) => MU.push([TR[0] + Math.sin(a) * r, TR[1] + .040, TR[2] + Math.cos(a) * r, a * 3, .35 * (i % 2 ? 1 : -1), 1.08]));
-const tray = (S, skip = []) => MU.forEach(([x, y, z, r, tilt, s], i) => { if (!skip.includes(i)) S.prop('mushroom', 'tm' + i).at(x, y + (tilt > 1 ? .018 : 0), z).rot(tilt, r, 0, 'YXZ').size(s); });
+const tray = (S, skip = []) => MU.forEach(([x, y, z, r, tilt, s], i) => { if (!skip.includes(i)) S.prop('mushroom', 'tray' + i).at(x, y + (tilt > 1 ? .018 : 0), z).rot(tilt, r, 0, 'YXZ').size(s); });
 
 export const market = [
   {
-    id: 'walk', name: 'เดินตลาดเช้า', dur: 4, set: 'market',
+    id: 'walk', name: 'เดินตลาดเช้า', dur: 4, step: 0, set: 'market',
     act(S, t) {
       const z = -2.0 + .8 * t, h = walk(S, t, z).face(t < 2 ? 'smile' : 'happy'), g = kf(t, [[0, .2], [1.1, -1], [2.3, -1], [3.1, .9], [4, .9]], 'io'); h.lookAt([g * 2.4, 1.25, z + 2.2], .7); others(S, t); auntie(S, t); uncle(S, t);
       onArm(S, h, '', { sw: Math.sin(h.p.walk.phase) * .07 }); S.shadowBox([0, 1, z], 1.25); S.light([.55, 1, .62]);
@@ -44,7 +44,7 @@ export const market = [
     cues: [[0, 'market', { dur: 23, gain: .5 }], ...[.1, .72, 1.34, 1.96, 2.58, 3.2, 3.8].map((x, i) => [x, 'step', { gain: .35, rate: 1 + .06 * (i % 2) }])],
   },
   {
-    id: 'pick', name: 'เลือกเห็ด', dur: 4, set: 'market',
+    id: 'pick', name: 'เลือกเห็ด', dur: 4, step: 0, set: 'market',
     act(S, t) {
       const h = girl(S).at(-1.02, 0, .04, -PI / 2).body({ spine: [.10, 0, 0], chest: [.10, 0, 0] }).lookAt([TR[0], .9, 0], .8).face('down'), a = auntie(S, t, false).lookAt([-1.05, 1.4, 0], .8); a.face('happy');
       for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; a.hand(q, { p: a.local(m * .20, CY + .15, .28), f: a.dir(-m * .35, -.1, 1), d: [0, -1, 0], pose: 'relax', anchor: 'palm' }); }
@@ -72,7 +72,7 @@ export const market = [
     cues: [[.1, 'rustle', { gain: .4 }], [1.0, 'sniff', { gain: .3 }]],
   },
   {
-    id: 'meat', name: 'รับเนื้อสันใน', dur: 4, set: 'market',
+    id: 'meat', name: 'รับเนื้อสันใน', dur: 4, step: 0, set: 'market',
     act(S, t) {
       const k1 = E.io(seg(t, .25, 1.25)), k2 = E.io(seg(t, 2.35, 3.2)), h = girl(S).at(1.00, 0, .0, PI / 2).body({ spine: [.10 - .06 * k2, 0, 0], chest: [.10 - .06 * k2, 0, 0] }).lookAt([1.6, 1.05, 0], .6), u = uncle(S, t, false); u.face(t < 1.5 ? 'smile' : 'happy').body({ spine: [.12 + .06 * k1, 0, 0], chest: [.10 + .08 * k1, 0, 0] }).lookAt(t < 1.0 ? [1.5, 1, 0] : [.9, 1.42, 0], .8);
       const c = U.mix3(U.mix3([1.76, CY + .135, 0], [1.60, 1.055, 0], k1), [1.36, 1.01, 0], k2); c[1] += .004 * Math.sin(t * 5); const L = S.prop('bleaf').at(c).rot(0, PI / 2, 0), b = S.prop('beef_raw').at(c[0], c[1] + .003, c[2]).rot(0, PI / 2 + .04, 0).size(.98);
@@ -80,21 +80,21 @@ export const market = [
       const r = E.io(seg(t, 1.05, 1.85)); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, w = L.world(m * .070, -.006, .010), p = U.mix3([1.18, .80, -m * .17], [w.x, w.y - .020, w.z], r); h.hand(q, { p, f: h.dir(-m * .18, -.02, 1), d: h.dir(-m * .06, 1, .04), pose: ['relax', 'flat', r], anchor: 'palm', pole: h.dir(m * .8, -.8, -.2) }); }
       S.shadowBox([1.7, 1.05, 0], .85); S.light([-.55, 1, .35]);
     },
-    cams: [[0, (S, t) => { const k = E.io(seg(t, 1.5, 2.7)); return eyes(S, [lerp(2.12, 1.55, k), lerp(1.23, 1.02, k), 0], 54); }]],
+    cams: [[0, (S, t) => { const k = E.io(seg(t, 1.5, 2.7)); return eyes(S, [lerp(2.12, 1.55, k), lerp(1.27, 1.02, k), 0], lerp(62, 54, k)); }]],
     cues: [[.3, 'rustle', { gain: .4 }], [1.8, 'rustle', { gain: .4, rate: .9 }]],
   },
   {
     id: 'thanks', name: 'ขอบคุณค่ะ', dur: 3, set: 'market',
     act(S, t) {
       const k = E.io(seg(t, .15, .60)) * (1 - E.io(seg(t, 1.95, 2.45))), bow = E.io(seg(t, .5, .95)) * (1 - E.io(seg(t, 1.5, 1.95))), h = girl(S).at(.80, 0, 0, PI / 2).body({ spine: [.03 + .08 * bow, 0, 0], chest: [.02 + .08 * bow, 0, 0], neck: [.20 * bow, 0, 0], head: [.20 * bow, 0, .04 * Math.sin(t * 2) * (1 - bow)] }).face(bow > .5 ? 'joy' : 'happy').lookAt([2.3, 1.45, .1], .6 * (1 - bow));
-      for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, lo = q === 'L' ? h.local(.205, 1.02, .235) : h.local(-.20, .96, .20); h.hand(q, { p: lo, f: q === 'L' ? h.dir(-.45, .25, 1) : h.dir(.3, .1, 1), d: h.dir(-m * .75, .1, -.3), pose: 'relax', anchor: 'palm', pole: h.dir(m * .7, -1, -.4) }); const was = h.snap(q); h.hand(q, { p: h.local(m * .004, 1.215 - .02 * bow, .175), f: h.dir(-m * .02, 1, .12), d: h.dir(-m, 0, 0), pose: 'flat', anchor: [.075, -.0135, 0], pole: h.dir(m, -.75, .1) }).ease(q, was, k); }
+      for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, lo = q === 'L' ? h.local(.205, 1.02, .235) : h.local(-.275, .80, .05); h.hand(q, { p: lo, f: q === 'L' ? h.dir(-.45, .25, 1) : h.dir(.02, -1, .16), d: q === 'L' ? h.dir(-.75, .1, -.3) : h.dir(1, 0, .15), pose: 'relax', anchor: 'palm', pole: q === 'L' ? h.dir(.7, -1, -.4) : h.dir(-.5, 0, -1) }); const was = h.snap(q); h.hand(q, { p: h.local(m * .004, 1.215 - .02 * bow, .175), f: h.dir(-m * .02, 1, .12), d: h.dir(-m, 0, 0), pose: 'flat', anchor: [.075, -.0135, 0], pole: h.dir(m, -.75, .1) }).ease(q, was, k); }
       onArm(S, h, 'ablmthp', { k: .30, sw: .05 * Math.sin(t * 3) }); auntie(S, t); others(S, t + 1, -5, -8); S.shadowBox([.8, 1.1, 0], .75); S.light([.62, 1, .30]);
     },
-    cams: [[0, (S, t, l) => { S.R.look.soft = 2.4; return S.camera([1.98 - .05 * l, 1.38, .34], [.80, 1.165, -.005], 37, { hand: .35 }); }]],
+    cams: [[0, (S, t, l) => { S.R.look.soft = 2.4; return S.camera([2.02 - .05 * l, 1.38, .36], [.80, 1.215, -.005], 38, { hand: .35 }); }]],
     cues: [[.5, 'cloth', { gain: .3 }]],
   },
   {
-    id: 'gohome', name: 'หิ้วตะกร้ากลับบ้าน', dur: 3.5, set: 'market',
+    id: 'gohome', name: 'หิ้วตะกร้ากลับบ้าน', dur: 3.5, step: 0, set: 'market',
     act(S, t) { const z = -.9 + .85 * t, h = walk(S, t, z, .85).face('happy').lookAt([.3, 1.3, z + 3], .5); onArm(S, h, 'ablmthp', { sw: Math.sin(h.p.walk.phase) * .08 }); auntie(S, t); uncle(S, t); others(S, t + 2, -4.2, -7); S.shadowBox([.1, .95, z], 1.2); S.light([.60, 1, .50]); },
     cams: [
       [0, (S, t) => { S.R.look.soft = 2.2; const z = -.9 + .85 * t; return S.camera([.80, 1.20, z + 1.62], [.10, 1.04, z + .05], 38, { hand: .5 }); }],

@@ -28,7 +28,7 @@ export const wrap = [
     cues: [.3, .95, 1.6, 2.2, 2.75].map((x, i) => [x, 'scrape', { gain: .6, rate: 1 + .06 * (i % 3) }]),
   },
   {
-    id: 'roll', name: 'วางเนื้อ แล้วม้วน', dur: 6, set: 'kitchen',
+    id: 'roll', name: 'วางเนื้อ แล้วม้วน', dur: 6, step: 0, set: 'kitchen',
     act(S, t) {
       const F = S.food, s = kf(t, [[1.9, .045], [2.3, .070], [4.9, .385]]), roll = { ...R0, s: t >= .75 ? s : -1 }; base(S, t); const ln = seg(s, .07, .385), h = cook(S, { z: .05 + .05 * ln, lean: .12 + .20 * ln, look: [0, TOP + .03, R0.z0 + s], face: t > 3 ? 'calm' : 'down' });
       F.film({ w: .46, d: .46, k: 1 }, roll); hams(S, null, roll); F.spread({ ...PASTE, k: 1 }, { ...roll, pad: .030 });

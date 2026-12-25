@@ -25,7 +25,7 @@ export class InkStage extends Stage {
     const s = this.L.sun; s.shadow.mapSize.set(4096, 4096); s.shadow.bias = 0; s.shadow.normalBias = 0; s.shadow.radius = 1; s.shadow.camera.layers.enable(1);
     R.look = defaults();
   }
-  prop(name, key = name) { if (!this.items[key]) { const n = this.assets.lib[name]; if (n) smoothNode(n); } return super.prop(name, key); }
+  prop(name, key = name) { if (this.items[key]?.name !== name) { const n = this.assets.lib[name]; if (n) smoothNode(n); } return super.prop(name, key); }
   makeFX() { return new InkFX(this); }
   makeFood() { return new InkFood(this); }
 
