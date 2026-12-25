@@ -57,7 +57,13 @@ def bm_fix(o):
 
 def board(n='board'):
     c, h, m = None, None, None
-    col, ht = T.butcher(1024, 8)
+    # ไม้วอลนัตคาดแถบเมเปิล ให้ตัดกับท็อปโต๊ะไม้สีอ่อน
+    col, ht = T.planks('walnut', 1024, 7, 1, ('#8f5f3c', '#6b4127'), '#3d2415', .16, 1.1, 21)
+    U, V = grid_uv(1024, 1024)
+    d = np.abs(V - .5)
+    lt = sstep(.004, .0, np.abs(np.abs(d - .357) - .0) - .030)
+    gr = fbm(np.stack([U * 5, V * 120, 0 * U], -1), 3, 4)
+    col = mix(col, mix(hexc('#e9c48f'), hexc('#c99658'), gr), lt)
     a, b, r = .20, .135, .030
     pts = []
     for cx, cz, a0 in ((a - r, b - r, 0), (-a + r, b - r, 90), (-a + r, -b + r, 180), (a - r, -b + r, 270)):
@@ -68,6 +74,10 @@ def board(n='board'):
     m = T.pbr('boardwood', col, ht, .5, 1.2)
     o = shape(n, pts, .024, .005, [m], (0, 0, .012), holes=[hole], uvs=2.2)
     apply_tf(o)
+    lay = o.data.uv_layers['UVMap']
+    for l in o.data.loops:
+        c = o.data.vertices[l.vertex_index].co
+        lay.data[l.index].uv = (c.x / .42 + .5, c.y / .285 + .5 + (c.z - .012) * .8)
     return white(o)
 
 
@@ -254,10 +264,13 @@ def basket(n='basket'):
     rim = tube('r', [g((rx(.15) + .002) * math.cos(t), .156 + .0015 * math.sin(t * 44), (rz(.15) + .002) * math.sin(t)) for t in np.append(a, a[0])], .0105, 10, [m], caps=False)
     bt = cyl('b', 1, .008, (0, 0, .001), 40, 0, [m])
     warp(bt, lambda P: P * [.150, .105, 1])
+    # หูหวาย 3 เส้นถักแน่น
     H = []
-    for off in (-.010, .010):
-        q = np.linspace(0, math.pi, 40)
-        H.append(tube('h', [g(.190 * math.cos(t), .150 + .165 * math.sin(t) ** .85, off * (1 + .6 * math.sin(t * 14 + (0 if off > 0 else math.pi)))) for t in q], .0085, 9, [m]))
+    q = np.linspace(-.02, math.pi + .02, 150)
+    for k in range(3):
+        ph = q * 13 + k * math.tau / 3
+        C = [(.188 * math.cos(t), .148 + .165 * max(0., math.sin(t)) ** .85 + min(0., math.sin(t)) * .2) for t in q]
+        H.append(tube('h', [g(cx + .0052 * math.cos(a_) * math.cos(t), cy + .0052 * math.cos(a_) * math.sin(t), .0062 * math.sin(a_)) for (cx, cy), t, a_ in zip(C, q, ph)], .0064, 8, [m]))
     o = join([*B, rim, bt, *H], n)
     P = coords(o)
     vcol(o, np.clip((.74 + .38 * fbm(P * 70, 2, 3))[:, None] * [1, 1, 1], 0, 1))
@@ -363,8 +376,8 @@ def pack(n='beef_pack'):
 
 
 def coin(n='coin'):
-    o = cyl('c', .0145, .0030, (0, 0, 0), 32, .0008, [mat('gold', '#f2b632', .26, 1.)])
-    s = shape('s', [(math.cos(a) * (.0078 if i % 2 == 0 else .0034), math.sin(a) * (.0078 if i % 2 == 0 else .0034)) for i, a in enumerate(np.linspace(math.pi / 2, math.pi * 2.5, 10, endpoint=False))], .0012, .0003, [mat('gold2', '#ffd766', .3, 1.)], (0, 0, .0031))
+    o = cyl('c', .0145, .0030, (0, 0, 0), 32, .0008, [mat('gold', '#ffae2b', .34, .45)])
+    s = shape('s', [(math.cos(a) * (.0078 if i % 2 == 0 else .0034), math.sin(a) * (.0078 if i % 2 == 0 else .0034)) for i, a in enumerate(np.linspace(math.pi / 2, math.pi * 2.5, 10, endpoint=False))], .0012, .0003, [mat('gold2', '#ffd45a', .34, .45)], (0, 0, .0031))
     return white(join([o, s], n))
 
 

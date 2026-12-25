@@ -11,7 +11,72 @@ export const K = {
   TABLE: [0, .6035, 2.95], SEAT: [0, 0, 3.60],
 };
 
+/** จุดสำคัญในตลาด: ร้านซ้าย (x-) หันหา +x, ร้านขวา (x+) หันหา -x ; (lx ขวาของคนซื้อ, ly สูง, lz เข้าหาคนซื้อ) */
+export const M = {
+  CY: .74, X: 2.05,
+  L: (z0, lx, ly, lz) => [-2.05 + lz, ly, z0 - lx],
+  R: (z0, lx, ly, lz) => [2.05 - lz, ly, z0 + lx],
+};
+const hsh = (n, s = 0) => { const x = Math.sin(n * 127.1 + s * 311.7 + 74.7) * 43758.5453; return x - Math.floor(x); };
+/** เติมของลงแผงตลาด */
+function marketDress() {
+  const D = [], T = Math.PI / 180 * 26, C0 = [-.784, -.0175, .749];
+  const put = (side, z0, n, lx, ly, lz, { own = 0, s = 1, rx = 0, rz = 0 } = {}) => { const p = M[side](z0, lx, ly, lz); D.push([n, ...p, side === 'L' ? Math.PI / 2 : -Math.PI / 2, s, rx, rz, own]); };
+  /** ลังเอียง: ช่อง i (0-2) เรียงของ nx*nz ชิ้น */
+  const crate = (side, z0, i, names, nx, nz, { s = 1, h = .012, own = 0, jit = .25, layers = 1, x0 = -.33, x1 = .33, dz = 0, tip = 0 } = {}) => {
+    names = [].concat(names);
+    for (let l = 0; l < layers; l++) for (let a = 0; a < nx - (l % 2); a++) for (let b = 0; b < nz - (l % 2); b++) {
+      const k = a * 7 + b * 13 + l * 31 + i * 57 + z0 * 3, u = (a + .5 + (l % 2) * .5) / nx, v = (b + .5 + (l % 2) * .5) / nz;
+      const cx = x0 + (x1 - x0) * u + (hsh(k, 1) - .5) * .02, cz = -.165 + .33 * v + (hsh(k, 2) - .5) * .015 + dz, cy = h + l * .036 * s;
+      const n = names[Math.floor(hsh(k, 3) * names.length)];
+      put(side, z0, n, C0[i] + cx, .42 + cy * Math.cos(T) - cz * Math.sin(T), .235 + cy * Math.sin(T) + cz * Math.cos(T), { own: own + (hsh(k, 4) - .5) * 6.28 * jit, s: s * (.92 + .16 * hsh(k, 5)), rx: T + (hsh(k, 6) - .35) * tip * 2.2, rz: (hsh(k, 7) - .5) * tip * 2.4 });
+    }
+  };
+  // ---- ร้านผัก (ขวา z=0) : ตัวเอกของขั้นเก็บเห็ด
+  crate('R', 0, 0, 'mushroom', 10, 6, { layers: 2, jit: 1, s: 1.18, tip: 1, h: .020 });
+  crate('R', 0, 1, ['garlic', 'garlic', 'garlic'], 4, 4, { jit: 1, s: 1.05, x0: -.33, x1: -.02 }); crate('R', 0, 1, 'shallot', 5, 5, { jit: 1, s: 1.15, x0: .03, x1: .33 });
+  crate('R', 0, 2, ['tomato', 'tomato', 'pepper_r', 'pepper'], 6, 4, { jit: 1, s: 1.1 });
+  [['lettuce', -1.04, -.18, .1, 1.05], ['lettuce', -.88, -.36, .9, 1.0], ['lettuce', -.86, -.10, 2, 1.0], ['broccoli', -.68, -.34, 1.2, 1.15], ['broccoli', -.56, -.36, .2, 1.1], ['lemon', .40, -.20, .4, 1.1], ['lemon', .49, -.14, 1.3, 1.1], ['lemon', .50, -.26, 2.2, 1.1], ['lemon', .45, -.21, 3, 1.1], ['pumpkin', .74, -.30, .6, 1.25], ['pumpkin', 1.0, -.34, 1.6, 1.05], ['corn', .72, -.08, 1.45, 1], ['corn', .80, -.08, 1.6, 1], ['corn', .88, -.08, 1.5, 1], ['eggplant', 1.04, -.10, 1.4, 1]].forEach(([n, x, z, o, s], i) => put('R', 0, n, x, M.CY + (i === 13 - 4 - 1 + 6 ? 0 : 0), z, { own: o, s }));
+  for (let i = 0; i < 5; i++) put('R', 0, 'asparagus', .14 + i * .022, M.CY, -.16, { own: 1.57, s: 1.1 });
+  for (let i = 0; i < 4; i++) put('R', 0, 'asparagus', .15 + i * .022, M.CY + .016, -.16, { own: 1.57, s: 1.1 });
+  [['thyme', -.40, -.13], ['thyme', -.33, -.10], ['thyme', -.37, -.17], ['rosemary', -.18, -.13], ['rosemary', -.11, -.10], ['rosemary', -.15, -.17]].forEach(([n, x, z], i) => put('R', 0, n, x, M.CY + .004 + (i % 3) * .006, z, { own: 1.57 + (hsh(i) - .5) * .5, s: 1.35 }));
+  // ---- ร้านผักอื่น
+  for (const [sd, z] of [['R', 3.3], ['L', -6.6]]) {
+    crate(sd, z, 0, 'carrot', 3, 5, { jit: .04, s: .95, own: .1, layers: 2 }); crate(sd, z, 1, 'potato', 6, 4, { jit: 1, layers: 2 }); crate(sd, z, 2, ['apple'], 6, 4, { jit: 1, layers: 2 });
+    [['pumpkin', -.95, -.30, 0, 1.4], ['pumpkin', -.66, -.34, 1, 1.1], ['broccoli', -.36, -.2, 0, 1.2], ['broccoli', -.22, -.3, 1, 1.2], ['lettuce', .1, -.25, 0, 1.1], ['lettuce', .32, -.3, 2, 1.1], ['eggplant', .62, -.2, 1.2, 1], ['eggplant', .72, -.2, 1.4, 1], ['corn', .92, -.2, 1.3, 1], ['corn', 1.02, -.2, 1.6, 1]].forEach(([n, x, lz, o, s]) => put(sd, z, n, x, M.CY, lz, { own: o, s }));
+  }
+  // ---- ร้านเนื้อ (ซ้าย z=0)
+  for (const [lx, n] of [[-.95, 'ham'], [-.7125, 'ham'], [.7125, 'ham'], [.95, 'ham']]) put('L', 0, n, lx, 1.40, -.98, { own: lx * 3, s: .92 });
+  for (const lx of [-.36, .36]) put('L', 0, 'sausages', lx, 1.505, -.98, { own: 0, s: 1.05 });
+  [['beef_whole', -.02, -.40, .1, 1.05, 0], ['beef_whole', -.05, -.24, -.06, 1.05, 0], ['beef_whole', -.02, -.32, .02, 1.0, .082], ['bacon', .36, -.16, .1, 1.25, .022], ['bacon', .38, -.30, .0, 1.25, .022], ['bacon', .37, -.23, .15, 1.25, .066], ['sausages', .72, -.16, .08, 1.0, .055], ['sausages', .74, -.26, -.05, 1.0, .055], ['sausages', .73, -.36, .06, 1.0, .055]].forEach(([n, x, z, o, s, y]) => put('L', 0, n, x, M.CY + .018 + y * s, z, { own: o, s }));
+  // ---- ร้านชีส/ของแห้ง (ซ้าย z=-3.3)
+  [['cheese_wheel', -.78, -.20, 0, 1.15, 0], ['cheese_wheel', -.78, -.20, 1, 1.05, .060], ['cheese_wheel', -.52, -.36, 2, 1.0, 0], ['cheese_wedge', -.50, -.12, .5, 1.25, 0], ['cheese_wedge', -.36, -.20, -.4, 1.2, 0], ['egg_tray', -.02, -.38, 0, 1.15, 0], ['egg_tray', .20, -.38, 0, 1.15, 0], ['jar_y', .42, -.42, 0, 1.15, 0], ['jar_y', .51, -.44, 0, 1.15, 0], ['jar_g', .60, -.42, 0, 1.15, 0], ['jar', .69, -.44, 0, 1.15, 0], ['oil', .84, -.44, 0, 1.1, 0], ['oil', .93, -.42, 0, 1.1, 0], ['bottle', 1.03, -.44, 0, 1.1, 0], ['milk', 1.12, -.42, 0, 1.1, 0], ['flour_bag', -1.10, -.42, .2, 1.2, 0], ['flour_bag', -.97, -.46, -.1, 1.2, 0]].forEach(([n, x, z, o, s, y]) => put('L', -3.3, n, x, M.CY + .02 + y, z, { own: o, s }));
+  for (const lx of [-.8, -.4, .4, .8]) put('L', -3.3, lx < 0 ? 'ham' : 'sausages', lx, lx < 0 ? 1.52 : 1.58, -1.30, { own: lx * 2, s: .85 });
+  // ---- ร้านขนมปัง
+  for (const [sd, z] of [['L', 3.3], ['R', -3.3], ['R', -6.6]]) {
+    for (let i = 0; i < 5; i++) put(sd, z, 'baguette', -.98 + i * .075, M.CY + .002, -.28, { own: 1.57 + (hsh(i) - .5) * .12 }); for (let i = 0; i < 4; i++) put(sd, z, 'baguette', -.95 + i * .075, M.CY + .044, -.28, { own: 1.57 + (hsh(i, 2) - .5) * .12 });
+    [[-.38, -.18], [-.38, -.36], [-.12, -.18], [-.12, -.36], [-.25, -.27]].forEach(([x, lz], i) => put(sd, z, 'loaf', x, M.CY + (i === 4 ? .070 : 0), lz, { own: (hsh(i, 4) - .5) * .4, s: 1.05 }));
+    for (let i = 0; i < 12; i++) put(sd, z, 'croissant', .18 + (i % 4) * .155 + ((i >> 2) % 2) * .02, M.CY + .002, -.12 - (i >> 2) * .13, { own: (hsh(i, 5) - .5) * .5, s: 1.0 });
+    put(sd, z, 'jar_y', .92, M.CY, -.30, { s: 1.1 }); put(sd, z, 'jar', 1.02, M.CY, -.34, { s: 1.1 }); put(sd, z, 'flowers', 1.10, M.CY, -.16, { s: 1 });
+  }
+  // กระถางดอกไม้ริมร้าน
+  [['flowers', -1.98, -1.62, 1.5], ['flowers2', 1.98, 1.72, 1.5], ['flowers2', -1.98, 4.9, 1.4], ['flowers', 1.98, -5.0, 1.4]].forEach(([n, x, z, s], i) => D.push([n, x, .505, z, i, s]));
+  [['flowers', -3.95, 1.0], ['plant', -3.98, 1.9], ['flowers2', 3.95, -1.1], ['plant2', 3.95, -2.0], ['plant', 3.95, 2.6], ['flowers', 3.95, 4.3], ['flowers2', -3.95, -4.2], ['plant2', -3.95, -5.6]].forEach(([n, x, z], i) => D.push([n, x, .035, z, i, 1.9]));
+  return D;
+}
+
 export const SETS = {
+  market: {
+    model: 'market', needs: ['goods', 'props', 'wellington'],
+    moods: {
+      day: {
+        env: 'market_day', lightmap: 'market_day', lmI: 1.25, envI: .95, amb: [1, 1, 1], rim: [.42, .38, .30], bg: [.55, .80, 1], skyC: [1.02, 1.02, 1.02], bulb: 1.4, skin: [.98, .95, .92, .42],
+        sunD: [-1.2, 4.4, 3.2], sunC: [1, .91, .75], sunI: 2.9, fillD: [.6, .3, 1], fillC: [1, .97, .94], fillI: .45, backD: [.3, .9, -1], backC: [.88, .95, 1], backI: .7, soft: .02,
+        fog: [14, 90], fogColor: [.72, .86, .98], shadow: { c: [0, 1, 0], r: 3.4 }, look: { bloom: .28, vignette: .16, exposure: .95, saturation: 1.20, contrast: 1.10 },
+      },
+    },
+    dress: marketDress(),
+  },
   kitchen: {
     model: 'kitchen', needs: ['goods', 'props'],
     moods: {
@@ -22,7 +87,7 @@ export const SETS = {
       },
       night: {
         env: 'kitchen_night', lightmap: 'kitchen_night', lmI: .56, envI: .60, amb: [1, .97, .93], rim: [.34, .25, .17], bg: [.10, .10, .25], night: 1, skyC: [.5, .5, .7], bulb: 7,
-        sunD: [-.45, 1.2, .8], sunC: [1, .77, .50], sunI: 1.35, fillD: [.8, .35, 1], fillC: [1, .84, .70], fillI: .42, skin: [.80, .72, .66, .45], backD: [.3, .7, -1], backC: [.62, .66, 1], backI: .55, soft: .05,
+        sunD: [-.45, 1.2, .8], sunC: [1, .77, .50], sunI: 1.35, fillD: [.8, .35, 1], fillC: [1, .84, .70], fillI: .42, skin: [.80, .72, .66, .45], backD: [.3, .7, -1], backC: [.82, .78, 1], backI: .46, soft: .05,
         shadow: { c: [0, .75, .35], r: 1.9 }, look: { bloom: .55, vignette: .34, warmth: .25, exposure: 1.0 },
       },
     },

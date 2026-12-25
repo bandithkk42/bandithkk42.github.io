@@ -51,30 +51,35 @@ def carrot(n='carrot'):
     return join([o, l], n)
 
 
-def lettuce(n='lettuce', r=.075, c0='#3f8f3a', c1='#c9e58a'):
+def lettuce(n='lettuce', r=.075, c0='#86c653', c1='#e6f5b8'):
+    """ผักกาดหอม: ใบหยักคลื่นซ้อนกันเป็นหัว"""
     P = []
     rng = random.Random(5)
-    for ring, (k, up, m) in enumerate([(1.0, .12, 7), (.86, .50, 7), (.68, .88, 6), (.46, 1.2, 5)]):
+    for ring, (k, el0, el1, m) in enumerate([(1.0, -.55, .90, 5), (.93, -.30, 1.08, 5), (.80, -.05, 1.22, 4), (.60, .1, 1.35, 3)]):
         for i in range(m):
-            a = (i + ring * .5) / m * math.tau
-            g = np.zeros((9, 9, 3))
-            for jj in range(9):
-                for ii in range(9):
-                    u, v = ii / 8 * 2 - 1, jj / 8
-                    w = .75 * math.sin(min(v * 1.15 + .12, 1) * math.pi * .62)
-                    el = up + (v - .4) * 1.25
-                    rr = r * k * (1 + .10 * math.sin(u * 9 + i) * v)
+            a = (i + ring * .5) / m * math.tau + rng.uniform(-.1, .1)
+            G = np.zeros((15, 19, 3))
+            ph = rng.uniform(0, 6)
+            for jj in range(15):
+                for ii in range(19):
+                    u, v = ii / 18 * 2 - 1, jj / 14
+                    w = 1.12 * math.sin(min(v * .95 + .20, 1) * math.pi * .56)
+                    el = el0 + (el1 - el0) * v - .30 * u * u * v
+                    edge = max(abs(u) ** 2.5, v ** 3)
+                    ruf = (math.sin(u * 11 + ph) * .55 + math.sin(u * 23 + ph * 2 + v * 3) * .45) * edge
+                    rr = r * k * (1.02 + .16 * v ** 3 + .17 * ruf + .07 * abs(u) * v)
                     az = a + u * w
-                    g[jj, ii] = (rr * math.cos(az) * math.cos(el), rr * math.sin(az) * math.cos(el), r * .78 + rr * math.sin(el) * .95)
-            P.append(grid_mesh('l', g, [W()]))
-    core = ball('c', r * .66, (0, 0, r * .8), (1, 1, 1), 18, [W()])
-    o = join(P)
-    mod(o, 'SOLIDIFY', thickness=.0025)
-    o = join([o, core], n)
-    Pv = coords(o)
-    d = np.linalg.norm(Pv - [0, 0, r * .8], axis=1) / r
-    nn = fbm(Pv * 60, 3, 2)
-    vcol(o, mix(hexc(c1), hexc(c0), sstep(.55, 1.12, d + (nn - .5) * .5)))
+                    G[jj, ii] = (rr * math.cos(az) * math.cos(el), rr * math.sin(az) * math.cos(el), r * .72 + rr * math.sin(el) * .92 + .011 * ruf)
+            l = grid_mesh('l', G, [W()])
+            U, V = np.meshgrid(np.linspace(-1, 1, 19), np.linspace(0, 1, 15))
+            rib = np.exp(-(np.abs(U) / .10) ** 2) * (1 - V * .8) + .5 * np.exp(-(np.abs(np.abs(U) - V * .7) / .07) ** 2) * (V > .15)
+            t = np.clip(.15 + .75 * V + .35 * np.abs(U) ** 2 - .55 * rib - ring * .13, 0, 1)
+            vcol(l, mix(hexc(c1), hexc(c0), t.reshape(-1)))
+            P.append(l)
+    core = ball('c', r * .60, (0, 0, r * .74), (1, 1, 1), 18, [W()])
+    vcol(core, np.tile(hexc('#dcefa4'), (len(core.data.vertices), 1)))
+    o = join([*P, core], n)
+    mod(o, 'SOLIDIFY', thickness=.0016)
     return o
 
 
@@ -200,8 +205,9 @@ def mushroom(n='mushroom', r=.026):
     rad = np.hypot(Pv[:, 0], Pv[:, 1])
     under = (Pv[:, 2] < .0205) & (rad < .0245)
     n1 = fbm(Pv * 120, 3, 7)
-    col = mix(hexc('#e9d2b2'), hexc('#c79a6a'), sstep(.35, .8, n1) * .8)
-    col = mix(col, hexc('#f4e6cf'), sstep(.034, .043, Pv[:, 2]) * .5)
+    col = mix(hexc('#cf9a68'), hexc('#a9713f'), sstep(.35, .8, n1) * .8)
+    col = mix(col, hexc('#e2b98c'), sstep(.036, .043, Pv[:, 2]) * .45)
+    col = mix(col, hexc('#ecd3b0'), sstep(.0245, .0200, Pv[:, 2]) * .8)      # ขอบหมวกสีอ่อน
     col[under] = mix(hexc('#8a5a3c'), hexc('#c49872'), (.5 + .5 * np.sin(a * 40)))[under]
     vcol(c, col)
     s = lathe('stem', [(0, 0), (.0085, .0), (.0110, .004), (.0095, .012), (.0100, .022), (0, .023)], 18, [W()], smooth_n=16)
@@ -216,7 +222,7 @@ def mushroom_slice(n='mushroom_slice'):
     apply_tf(o)
     Pv = coords(o)
     d = np.hypot(Pv[:, 0], (Pv[:, 2] - .026) * 1.2)
-    vcol(o, mix(hexc('#fbf2e2'), hexc('#d8b48a'), sstep(.0205, .0265, d)))
+    vcol(o, mix(hexc('#fbf0dc'), hexc('#bd8450'), sstep(.0210, .0262, d) * sstep(.016, .020, Pv[:, 2])))
     return o
 
 
@@ -230,7 +236,7 @@ def herb(n='thyme', kind='thyme'):
         path = np.array([(0, 0, .004 + .001 * i), (L * .45 * math.cos(a), L * .45 * math.sin(a), .008 + .004 * rng.random()), (L * math.cos(a * 1.3), L * math.sin(a * 1.3), .006 + .012 * rng.random())])
         q = catmull(path, 14)
         s = tube('s', q, np.linspace(.0013, .0007, 14), 6, [W()], cap_n=2)
-        vcol(s, np.tile(hexc('#7b6a44' if kind == 'thyme' else '#6a5a3a'), (len(s.data.vertices), 1)))
+        vcol(s, np.tile(hexc('#94804f' if kind == 'thyme' else '#8a7a4a'), (len(s.data.vertices), 1)))
         P.append(s)
         LV = []
         for j in range(3, 14):
@@ -240,12 +246,12 @@ def herb(n='thyme', kind='thyme'):
                 side = np.cross(d, [0, 0, 1]) * sd
                 if kind == 'thyme':
                     t = q[j] + side * .0065 + d * .003 + [0, 0, rng.uniform(-.002, .004)]
-                    LV.append(tube('l', [q[j], (q[j] + t) / 2, t], [.0008, .0024, .0008], 6, [W()], flat=.4, cap_n=2))
+                    LV.append(tube('l', [q[j], (q[j] + t) / 2, t], [.0009, .0032, .0009], 6, [W()], flat=.4, cap_n=2))
                 else:
                     t = q[j] + side * .010 + d * .012 + [0, 0, rng.uniform(-.003, .005)]
-                    LV.append(tube('l', [q[j], (q[j] + t) / 2, t], [.0010, .0014, .0007], 5, [W()], cap_n=1))
+                    LV.append(tube('l', [q[j], (q[j] + t) / 2, t], [.0012, .0018, .0009], 5, [W()], cap_n=1))
         l = join(LV)
-        grad(l, '#4d7a3c', '#8bb068', axis=0, var=.15)
+        grad(l, *(('#5f9f3f', '#b5dc78') if kind == 'thyme' else ('#4a8f55', '#9cc894')), axis=0, var=.15)
         P.append(l)
     tie = tube('t', [(.022 + .0 * k, .0095 * math.cos(k / 14 * math.tau), .010 + .0085 * math.sin(k / 14 * math.tau)) for k in range(15)], .0016, 6, [W()], caps=False)
     vcol(tie, np.tile(hexc('#e9d9b8'), (len(tie.data.vertices), 1)))
@@ -257,7 +263,7 @@ def asparagus(n='asparagus'):
     R = np.interp(t, [0, .1, .7, .82, .93, 1], [.0052, .0056, .0050, .0062, .0046, .0012])
     o = tube(n, np.stack([.17 * t - .085, 0 * t, 0 * t + .006], 1), R, 12, [W()])
     P = [o]
-    grad(o, '#a8c878', '#4f8a3c', axis=0, var=.08)
+    grad(o, '#cfe796', '#6fb548', axis=0, var=.06)
     L = []
     for i in range(12):
         x = .02 + i * .0052 if i > 3 else -.055 + i * .022
@@ -265,7 +271,7 @@ def asparagus(n='asparagus'):
         rr = np.interp((x + .085) / .17, t, R)
         L.append(tube('l', [(x, rr * .9 * math.cos(a), .006 + rr * .9 * math.sin(a)), (x + .006, rr * 1.12 * math.cos(a), .006 + rr * 1.12 * math.sin(a)), (x + .012, rr * .95 * math.cos(a), .006 + rr * .95 * math.sin(a))], [.0024, .0027, .0006], 6, [W()], flat=.4, cap_n=2))
     l = join(L)
-    grad(l, '#5f8f47', '#6d5a86', axis=0)
+    grad(l, '#86bd58', '#8a72a6', axis=0)
     return join([o, l], n)
 
 
@@ -410,13 +416,13 @@ def jar(n='jar', fill='#c9583a', lid='#d8453e', h=.085, r=.032):
     return white(join([b, l, s], n))
 
 
-def bottle(n='bottle', c='#4c7a3a', cork='#d9a566', label='#fbf3df', h=.24, liquid=None):
+def bottle(n='bottle', c='#4c7a3a', cork='#d9a566', label='#fbf3df', h=.24, uncorked=False):
     b = lathe('b', [(0, 0), (.029, 0), (.033, .004), (.033, h * .58), (.028, h * .68), (.0125, h * .80), (.0115, h * .94), (.0140, h * .945), (.0140, h * .975), (0, h * .975)], 30, [mat('bot_' + c[1:], c, .12, coat=.8)])
     auto_smooth(b, 45)
     k = cyl('k', .0105, h * .06, (0, 0, h * .965), 18, .002, [mat('cork_' + cork[1:], cork, .8)])
     l = cyl('l', .0336, h * .28, (0, 0, h * .17), 30, .001, [mat('label', '#fbf3df', .8)])
     q = cyl('q', .0340, h * .05, (0, 0, h * .35), 30, .001, [mat('labelred', '#c9423c', .7)])
-    return white(join([b, k, l, q], n))
+    return white(join([b, l, q] if uncorked else [b, k, l, q], n))
 
 
 def flour_bag(n='flour_bag'):
@@ -493,7 +499,7 @@ LIST = dict(tomato=tomato, carrot=carrot, lettuce=lettuce, onion=onion, garlic=g
             pepper_r=lambda: pepper('pepper_r', '#d8382c'), potato=potato, corn=corn, broccoli=broccoli, pumpkin=pumpkin, apple=apple, mushroom=mushroom, mushroom_slice=mushroom_slice,
             thyme=herb, rosemary=lambda: herb('rosemary', 'rosemary'), asparagus=asparagus, loaf=loaf, baguette=baguette, croissant=croissant, cheese_wheel=cheese_wheel, cheese_wedge=cheese_wedge,
             sausages=sausage_string, ham=ham, bacon=bacon_slab, egg=egg, egg_tray=egg_tray, butter=butter, milk=milk, jar=jar, jar_y=lambda: jar('jar_y', '#e8b02c', '#6b8f3a'),
-            jar_g=lambda: jar('jar_g', '#7fa048', '#e9e2cf'), jar_w=lambda: jar('jar_w', '#f1e4c8', '#7a5a44', .105, .036), bottle=bottle, oil=lambda: bottle('oil', '#d9a92c', '#5b7a3a', h=.225),
+            jar_g=lambda: jar('jar_g', '#7fa048', '#e9e2cf'), jar_w=lambda: jar('jar_w', '#f1e4c8', '#7a5a44', .105, .036), bottle=bottle, oil=lambda: bottle('oil', '#d9a92c', '#5b7a3a', h=.225), oil_open=lambda: bottle('oil_open', '#d9a92c', '#5b7a3a', h=.225, uncorked=True),
             flour_bag=flour_bag, pastry_roll=pastry_roll, plant=plant, plant2=lambda: plant('plant2', '#f1e6d0', ('#4c7d3a', '#b5d472'), 22, .11, 5), flowers=flowers,
             flowers2=lambda: flowers('flowers2', '#e6c069', ('#a98be0', '#ff9fb8', '#ffffff'), 6))
 
@@ -506,7 +512,9 @@ if __name__ == '__main__':
         o.location = ((i % 8) * .30, (i // 8) * .30, 0)
         objs.append(o)
     lo = {'sausages': 0, 'ham': 0}
-    ao(objs, rays=20, dist=.05, strength=.55)
+    herbs = [o for o in objs if o.name in ('thyme', 'rosemary')]
+    ao([o for o in objs if o not in herbs], rays=20, dist=.05, strength=.55)
+    ao(herbs, rays=16, dist=.012, strength=.35)
     print('TRIS', sorted(((tris([o]), o.name) for o in objs), reverse=True)[:10])
     if '--preview' in sys.argv:
         for o in objs:

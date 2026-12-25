@@ -190,7 +190,7 @@ def hand_weights(P):
         W[f + '3'] = a0 * a1 * a2
         W['hand'] = W['hand'] - a0
     W['hand'] = np.clip(W['hand'], 0, 1)
-    f = sstep(.004, -.022, P[:, 0])
+    f = sstep(.026, -.036, P[:, 0])      # ข้อมืองอเป็นช่วงยาว ไม่หักพับ
     W['fore'] = W['hand'] * f
     W['hand'] = W['hand'] * (1 - f)
     return W

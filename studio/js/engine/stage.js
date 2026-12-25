@@ -4,6 +4,9 @@ import { shared, styleMaterial } from './core.js';
 import { FX } from './fx.js';
 import { Character, GRIP } from './character.js';
 import { arr, clamp, lerp, wob, E } from './util.js';
+import { Food } from './food.js';
+import { GRIPS } from '../grips.js';
+import { loadFonts } from './fonts.js';
 import { SETS } from '../sets.js';
 
 const { Vector3, Quaternion, Euler, Matrix4 } = THREE;
@@ -43,10 +46,11 @@ export class Stage {
     this.items = {}; this.chars = {}; this.sets = {};
     this.fx = new FX(this.scene);
     this.extra = [];     // วัตถุพิเศษ (แผ่นแป้งม้วน ฯลฯ) ที่มี reset()
+    this.food = new Food(this);
   }
 
   async load({ sets = [], chars = {}, models = [] }, onStep = () => {}) {
-    const jobs = [];
+    const jobs = [loadFonts()];
     const step = p => p.then(v => { onStep(); return v; });
     for (const m of models) jobs.push(step(this.assets.model(m)));
     for (const k in chars) jobs.push(step(this.assets.character(chars[k]).then(c => { this.chars[k] = c; this.scene.add(c.root); })));
@@ -90,17 +94,17 @@ export class Stage {
     const extra = sh => { Object.assign(sh.uniforms, u); }; extra.key = 'lm2'; styleMaterial(c, extra);
     set.lm.push({ m: c, key, u }); set.cache.set(id, c); return c;
   }
-  /** วางของตกแต่งจำนวนมากแบบ instance: [ชื่อ, x, y, z, หมุนY, ขนาด, หมุนX, หมุนZ] */
+  /** วางของตกแต่งจำนวนมากแบบ instance: [ชื่อ, x, y, z, หมุนY, ขนาด, หมุนX, หมุนZ, หมุนรอบตัวเอง] */
   #dress(set, list) {
     const by = {}; for (const d of list) (by[d[0]] ??= []).push(d);
-    const M = new Matrix4(), Q = new Quaternion(), Eu = new Euler();
+    const M = new Matrix4(), Q = new Quaternion(), Q2 = new Quaternion(), Eu = new Euler(), UP = new Vector3(0, 1, 0);
     for (const n in by) {
       const src = this.assets.lib[n]; if (!src) { console.warn('ไม่มีของตกแต่ง', n); continue; }
       src.updateMatrixWorld(true); const inv = new Matrix4().compose(src.position, src.quaternion, src.scale).premultiply(src.parent ? src.parent.matrixWorld : new Matrix4()).invert();
       src.traverse(o => {
         if (!o.isMesh) return;
         const q = new THREE.InstancedMesh(o.geometry, o.material, by[n].length), L = inv.clone().multiply(o.matrixWorld);
-        by[n].forEach((d, i) => { const [, x, y, z, ry = 0, s = 1, rx = 0, rz = 0] = d; q.setMatrixAt(i, M.compose(new Vector3(x, y, z), Q.setFromEuler(Eu.set(rx, ry, rz, 'YXZ')), new Vector3(s, s, s)).multiply(L)); });
+        by[n].forEach((d, i) => { const [, x, y, z, ry = 0, s = 1, rx = 0, rz = 0, own = 0] = d; q.setMatrixAt(i, M.compose(new Vector3(x, y, z), Q.setFromEuler(Eu.set(rx, ry, rz, 'YXZ')).multiply(Q2.setFromAxisAngle(UP, own)), new Vector3(s, s, s)).multiply(L)); });
         q.castShadow = !/glass/.test(o.name); q.receiveShadow = true; q.computeBoundingSphere(); q.name = 'dress_' + n; set.dress.add(q);
       });
     }
@@ -147,6 +151,9 @@ export class Stage {
   shadowBox(c, r) { this.sb = { c: arr(c), r }; return this; }
   sunDir(d) { this.mood.sunD = d; return this; }
 
+  /** ตั้งนาฬิกาในฉาก (ชั่วโมงทศนิยม เช่น 15.5 = 15:30) */
+  clock(h) { const n = this.set.nodes; if (!n.clock_m) return; n.clock_m.n.quaternion.copy(n.clock_m.q); n.clock_h.n.quaternion.copy(n.clock_h.q); n.clock_m.n.rotateZ(-(h % 1) * Math.PI * 2); n.clock_h.n.rotateZ(-(h % 12) / 12 * Math.PI * 2); }
+
   node(n) { const r = this.set.nodes[n]; if (!r) throw new Error('ฉากไม่มีชิ้นส่วน ' + n); return r.n; }
 
   /** ขอใช้พร็อพ (key ไว้แยกหลายชิ้นจากโมเดลเดียว) */
@@ -168,6 +175,23 @@ export class Stage {
     const m = prop.o.matrixWorld.clone().multiply(inv), P = new Vector3(), Q = new Quaternion(), S = new Vector3(); m.decompose(P, Q, S);
     return { p: P, f: new Vector3(1, 0, 0).applyQuaternion(Q), d: new Vector3(0, -1, 0).applyQuaternion(Q) };
   }
+
+  /** ท่าจับจากตาราง GRIPS -> ตำแหน่ง/มุมของพร็อพในซ็อกเก็ตมือ */
+  #grip(side, g) {
+    const k = side === 'L' ? 1 : -1, v = a => new Vector3(a[0], a[1], a[2] * k).normalize(), y = v(g.y); let z, x;
+    if (g.x) { x = v(g.x); z = new Vector3().crossVectors(x, y).normalize(); } else { z = v(g.z); x = new Vector3().crossVectors(y, z).normalize(); }
+    const y2 = new Vector3().crossVectors(z, x), q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y2, z)), p = new Vector3(g.p[0], g.p[1], g.p[2] * k);
+    if (g.at) p.addScaledVector(z, -g.at); return { p, q };
+  }
+  /** มือตามไปจับพร็อพที่ขยับเอง (สั่งตำแหน่งพร็อพก่อน):  S.grab(chef,'R',knife,'knife') ; ofs = เลื่อนจุดจับในพิกัดพร็อพ */
+  grab(ch, side, prop, grip, { pose, pole, ofs } = {}) {
+    const g = typeof grip === 'string' ? GRIPS[grip] : grip, { p, q } = this.#grip(side, g); prop.o.updateWorldMatrix(true, false);
+    const W = new Matrix4().compose(prop.o.getWorldPosition(new Vector3()), prop.o.getWorldQuaternion(new Quaternion()), new Vector3(1, 1, 1)); if (ofs) W.multiply(new Matrix4().makeTranslation(...ofs));
+    const m = W.multiply(new Matrix4().compose(p, q, new Vector3(1, 1, 1)).invert()), P = new Vector3(), Q = new Quaternion(), S = new Vector3(); m.decompose(P, Q, S);
+    ch.hand(side, { p: P, f: new Vector3(1, 0, 0).applyQuaternion(Q), d: new Vector3(0, -1, 0).applyQuaternion(Q), pose: pose ?? g.pose, ...(pole ? { pole } : {}) }); return prop;
+  }
+  /** พร็อพติดมือ (สั่งมือแล้วพร็อพตาม) */
+  carry(ch, side, prop, grip) { const g = typeof grip === 'string' ? GRIPS[grip] : grip, { p, q } = this.#grip(side, g), o = prop.o; o.visible = true; ch.sockets[side].add(o); o.position.copy(p); o.quaternion.copy(q); return prop; }
 
   // ------------------------------------------------------------ กล้อง
   /** กล้องทั่วไป */

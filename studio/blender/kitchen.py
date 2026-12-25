@@ -286,10 +286,13 @@ def build():
     # โพรงเตา (มองออกจากข้างใน)
     ov = mat('ovenin', '#4a4650', .45)
     gl = mat('ovenglow', '#5a2010', .6, emit='#ff7a2a', emit_strength=1.)
+    ox_, oy_, oz_ = ox, oy, oz
+    ox, oy, oz = (ox[0] + .003, ox[1] - .003), (oy[0] + .003, oy[1] - .003), (oz[0] + .003, oz[1])   # ร่นเข้ามา กันผิวซ้อนกับตู้ (ลายกะพริบ)
     P = [quad((ox[0], oy[0], oz[1]), (ox[0], oy[0], oz[0]), (ox[0], oy[1], oz[0]), (ox[0], oy[1], oz[1]), ov, 6, 6), quad((ox[1], oy[0], oz[0]), (ox[1], oy[0], oz[1]), (ox[1], oy[1], oz[1]), (ox[1], oy[1], oz[0]), ov, 6, 6),
          quad((ox[0], oy[0], oz[1]), (ox[1], oy[0], oz[1]), (ox[1], oy[0], oz[0]), (ox[0], oy[0], oz[0]), ov, 6, 6), quad((ox[0], oy[1], oz[0]), (ox[1], oy[1], oz[0]), (ox[1], oy[1], oz[1]), (ox[0], oy[1], oz[1]), ov, 6, 6),
          quad((ox[0], oy[0], oz[0]), (ox[1], oy[0], oz[0]), (ox[1], oy[1], oz[0]), (ox[0], oy[1], oz[0]), ov, 6, 6)]
     C += P
+    ox, oy, oz = ox_, oy_, oz_
     for y in (.665, .80, .915):
         for s, x in ((1, ox[0]), (-1, ox[1])):
             C.append(B(sorted((x, x + s * .010)), (y - .010, y - .003), (oz[0] + .01, oz[1] - .03), m['steel'], .002, 1))

@@ -440,7 +440,7 @@ def hamlog(n='hamlog', film=False):
     o = grid_mesh(n if not film else 'core', G, [m], wrap_u=True, cap0=True, cap1=True)
     P = coords(o)
     d = (P - [0, 0, R * .97]) * [0, 1, 1]
-    set_coords(o, P + d * (fbm(P * 34, 3, 2)[:, None] - .5) * .07)
+    set_coords(o, P + d * (fbm(P * 34, 3, 2)[:, None] - .5) * (.03 if film else .07))
     bm_fix(o)
     white(o)
     if not film:
@@ -451,8 +451,8 @@ def hamlog(n='hamlog', film=False):
     aa = np.linspace(0, math.tau, 72, endpoint=False)
     for xi in fx:
         t = abs(xi)
-        r0 = np.interp(t, [0, .100, .118, .128, .134, .142, .160, .176], [R + .0016, R + .0016, .030, .0105, .0085, .0110, .0215, .0270])
-        k = np.interp(t, [0, .100, .118, .130, .150, .176], [.006, .012, .16, .30, .42, .50])
+        r0 = np.interp(t, [0, .108, .121, .128, .134, .142, .160, .176], [R + .0034, R + .0030, .038, .0150, .0085, .0110, .0215, .0270])
+        k = np.interp(t, [0, .108, .121, .130, .150, .176], [.006, .010, .10, .30, .42, .50])
         tw = np.interp(t, [.10, .176], [0, 2.4]) * math.copysign(1, xi)
         rr = r0 * (1 + k * np.sin(aa * 9 + tw * 2 + t * 40))
         G.append(np.stack([np.full(72, xi), rr * np.sin(aa + tw), R * .97 - rr * .97 * np.cos(aa + tw)], 1))

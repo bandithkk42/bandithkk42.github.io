@@ -205,6 +205,7 @@ export class Character {
   reset(t = 0) {
     this.t = t;
     this.visible = true;
+    for (const n in this.m) for (const o of this.m[n]) o.visible = true;     // show() มีผลแค่เฟรมนี้
     this.p = {
       x: 0, y: 0, z: 0, ry: 0, scale: 1,
       hx: 0, hy: 0, hz: 0,                    // เลื่อนสะโพก
@@ -228,6 +229,12 @@ export class Character {
   /** แปลงพิกัดในตัวละคร -> โลก */
   local(x, y, z) { const p = this.p, c = Math.cos(p.ry), s = Math.sin(p.ry), k = p.scale; return new Vector3(p.x + (x * c + z * s) * k, p.y + y * k, p.z + (-x * s + z * c) * k); }
   dir(x, y, z) { const c = Math.cos(this.p.ry), s = Math.sin(this.p.ry); return new Vector3(x * c + z * s, y, -x * s + z * c); }
+
+  /** ตำแหน่งปากในโลก ณ ท่าที่สั่งไว้แล้ว (เรียกหลังสั่งตัว/หัว) */
+  mouth(up = 0, out = 0) {
+    const f = { ...this.p.face }; this.apply(); this.p.face = f; const H = this.b.head, q = H.getWorldQuaternion(_q()).multiply(this.rq.head.clone().invert());
+    return new Vector3(0, .125 + up, .201 + out).multiplyScalar(this.p.scale).applyQuaternion(q).add(H.getWorldPosition(new Vector3()));
+  }
 
   #set(n, q) {
     const b = this.b[n], pq = b.parent.isBone ? this.rq[b.parent.name] : _q();
@@ -366,7 +373,7 @@ export class Character {
       open *= clamp((d - .035) / .075, 0, 1);
     }
     for (const s of ['L', 'R']) {
-      this.fu[s].uE1.value.set(open, f.happy, clamp(f.gx, -1, 1), clamp(f.gy, -1, 1));
+      const wk = f['wink' + s] ?? 0; this.fu[s].uE1.value.set(open * (1 - wk), Math.max(f.happy, wk), clamp(f.gx, -1, 1), clamp(f.gy, -1, 1));
       this.fu[s].uE2.value.set(f.pupil, f.sparkle, s === 'L' ? 1 : -1, f.squint);
       const b = this.brow[s];
       if (b) {

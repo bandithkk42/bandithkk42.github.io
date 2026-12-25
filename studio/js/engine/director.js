@@ -9,7 +9,7 @@ export class Director {
     this.camOverride = null;
   }
   setEpisode(ep) {
-    this.ep = ep; let t = 0;
+    this.ep = ep; ep.setup?.(this.stage); let t = 0;
     this.scenes = ep.scenes.map((s, i) => { const o = { ...s, i, t0: t, t1: t + s.dur }; t += s.dur; return o; });
     this.duration = t;
   }
@@ -19,6 +19,7 @@ export class Director {
     const s = this.at(T), t = clamp(T, 0, this.duration - 1e-4) - s.t0, S = this.stage;
     S.begin(T); S.lt = t;
     S.use(s.set, s.mood ?? 'day', s.mood2, s.moodK ? s.moodK(t) : 0);
+    if (s.clock !== undefined) S.clock(s.clock);
     s.act?.(S, t, t / s.dur);
     // กล้องของช็อต
     const cams = s.cams; let i = 0; while (i + 1 < cams.length && t >= cams[i + 1][0]) i++;

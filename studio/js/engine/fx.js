@@ -45,7 +45,7 @@ export class FX {
     const bit = (geo, n, o = {}) => { const M = styleMaterial(new THREE.MeshStandardMaterial({ roughness: .6, ...o })); const q = new THREE.InstancedMesh(geo, M, n); q.frustumCulled = false; q.castShadow = true; q.receiveShadow = true; q.setColorAt(0, new THREE.Color(1, 1, 1)); this.group.add(q); return { q, n: 0, max: n }; };
     this.bits = {
       cube: bit(new THREE.BoxGeometry(1, 1, 1), 1600), ball: bit(new THREE.IcosahedronGeometry(.5, 2), 700, { roughness: .35 }),
-      chunk: bit(new THREE.DodecahedronGeometry(.5, 0), 900, { flatShading: true, roughness: .75 }), leaf: bit(leafGeo(), 500, { side: THREE.DoubleSide, roughness: .6 }),
+      chunk: bit(new THREE.DodecahedronGeometry(.5, 0), 1800, { flatShading: true, roughness: .75 }), leaf: bit(leafGeo(), 500, { side: THREE.DoubleSide, roughness: .6 }),
     };
     this.M = new THREE.Matrix4(); this.Q = new THREE.Quaternion(); this.V = new THREE.Vector3(); this.S = new THREE.Vector3(); this.C = new THREE.Color(); this.Eu = new THREE.Euler();
     this.reset();

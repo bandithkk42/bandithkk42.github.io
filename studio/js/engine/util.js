@@ -52,4 +52,10 @@ export const pulse = (t, a, b, r = .12) => smooth(seg(t, a, a + r)) * (1 - smoot
 export const beat = (t, dur) => { const k = t / dur; return [k - Math.floor(k), Math.floor(k)]; };
 /** โค้งโยน: จาก a ไป b สูงขึ้น h */
 export const arc = (a, b, h, k) => { k = clamp(k); return [lerp(a[0], b[0], k), lerp(a[1], b[1], k) + h * 4 * k * (1 - k), lerp(a[2], b[2], k)]; };
+/** ขยิบตา: ใช้กับ face() */
+export const FACE_WINK = { mw: .84, mo: .62, ms: .55, squint: .2, bu: .5, winkL: 1 };
+/** ป่องแก้มออกแรง */
+export const FACE_PUFF = { open: 0, happy: 1, mw: .22, mo: 0, ms: -.4, bu: -.4, bt: .6, pl: 1, pr: 1, blush: 1 };
+export const FACE_BORED = { open: .62, squint: .1, mw: .40, mo: 0, ms: -.15, bu: -.2, gy: -.3 };
+export const FACE_SLEEP = { open: 0, happy: 0, mw: .26, mo: .30, mr: 1, ms: 0, bu: .1 };
 export { THREE };
