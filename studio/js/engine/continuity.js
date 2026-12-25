@@ -33,3 +33,47 @@ export function checkPure(D, { step = 3.7, w = 216, h = 384, mean = .15, dots = 
   for (const i of order) { const a = A[i], b = shot(T[i]); let s = 0, n = 0; for (let k = 0; k < a.length; k += 4) { const d = Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]); s += d; if (d > 60) n++; } s /= w * h * 3; if (s > mean || n > dots) bad.push([T[i], +s.toFixed(2), n]); }
   return bad.sort((a, b) => b[1] - a[1]);
 }
+
+/** นิ้วที่จมเข้าไปในของ (ตัวละครลายเส้น)  คืน [{ at: 'ฉาก ของ', mm: ลึกกี่มิลลิเมตร, finger, t, n: กี่ครั้ง }] เรียงจากลึกสุด
+ *  ดูเฉพาะของที่ผิวปิดมีเนื้อใน  ถุงมือที่สวมอยู่ (mitt) กับมือที่อยู่นอกภาพ ไม่ใช่ข้อผิดพลาด  (ทั้งคลิป 3 นาที ราว 40 วินาที) */
+export function checkHands(D, { step = .17, from = 0, to = D.duration, min = 5 } = {}) {
+  const S = D.stage, render = S.render, draw = D.ov.draw, V = THREE.Vector3, found = {}, inv = new THREE.Matrix4(), scale = new V();
+  const RAYS = [[1, 1, 1], [-1, 1, 1], [1, -1, 1], [1, 1, -1], [-1, -1, 1], [-1, 1, -1], [1, -1, -1], [-1, -1, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(a => new V(...a).normalize());
+  /** ยิงรังสีจาก o ไปทาง d: [ทะลุผิวกี่ครั้ง, ระยะถึงผิวแรก] */
+  const cast = (o, d, P, I, n) => {
+    let hits = 0, near = 1e9; const c = (i, k) => P[(I ? I[i] : i) * 3 + k];
+    for (let i = 0; i < n; i += 3) {
+      const ax = c(i, 0), ay = c(i, 1), az = c(i, 2), bx = c(i + 1, 0) - ax, by = c(i + 1, 1) - ay, bz = c(i + 1, 2) - az, cx = c(i + 2, 0) - ax, cy = c(i + 2, 1) - ay, cz = c(i + 2, 2) - az;
+      const px = d.y * cz - d.z * cy, py = d.z * cx - d.x * cz, pz = d.x * cy - d.y * cx, det = bx * px + by * py + bz * pz; if (Math.abs(det) < 1e-14) continue;
+      const f = 1 / det, tx = o.x - ax, ty = o.y - ay, tz = o.z - az, u = f * (tx * px + ty * py + tz * pz); if (u < 0 || u > 1) continue;
+      const qx = ty * bz - tz * by, qy = tz * bx - tx * bz, qz = tx * by - ty * bx, v = f * (d.x * qx + d.y * qy + d.z * qz); if (v < 0 || u + v > 1) continue;
+      const t = f * (cx * qx + cy * qy + cz * qz); if (t > 1e-7) { hits++; near = Math.min(near, t); }
+    }
+    return [hits, near];
+  };
+  const shown = o => { for (; o; o = o.parent) { if (!o.visible) return false; if (o === S.scene) return true; } return false; };
+  const joints = c => {      // ข้อกลาง ข้อปลาย และหน้าปลายนิ้ว ของทุกนิ้วสองมือ
+    const J = []; for (const s of ['L', 'R']) for (const f of ['thumb', 'index', 'middle', 'ring', 'pinky']) {
+      const b = c.b[f + '3_' + s], p2 = c.b[f + '2_' + s].getWorldPosition(new V()), p3 = b.getWorldPosition(new V()), tip = new V(...c.rig.tip[f]).sub(c.rp[f + '3_L'].clone().sub(c.rp.hand_L)); if (s === 'R') tip.x *= -1;
+      tip.applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion()).multiply(c.rq[f + '3_' + s].clone().invert())).multiplyScalar(c.p.scale); J.push([s + '.' + f, p2], [s + '.' + f, p3], [s + '.' + f, p3.clone().addScaledVector(tip, .62)]);
+    } return J;
+  };
+  S.render = () => { }; D.ov.draw = () => null; D.smooth = true;
+  try {
+    for (let t = from + step / 2; t < to; t += step) {
+      D.frame(t); S.scene.updateMatrixWorld(true); const scene = D.at(t).id, J = []; for (const k in S.chars) { const c = S.chars[k]; if (c.visible && c.rig?.tip && c.rq) J.push(...joints(c)); }
+      const M = new Map(), add = (m, k) => { if (m.isMesh && !m.isSkinnedMesh && !m.isInstancedMesh && m.geometry?.attributes?.position && !M.has(m) && shown(m)) M.set(m, k); };
+      for (const k in S.items) S.items[k].o.traverse(m => add(m, k)); for (const m of S.scene.children) add(m, m.name || m.material?.name || 'sheet');
+      for (const [m, k] of M) {
+        const g = m.geometry, P = g.attributes.position, I = g.index?.array, n = I ? I.length : P.count; if (!g.boundingBox || g.userData.boxOf !== P.version) { g.computeBoundingBox(); g.userData.boxOf = P.version; }
+        inv.copy(m.matrixWorld).invert(); const mm = scale.setFromMatrixScale(m.matrixWorld).x * 1000;
+        for (const [finger, w] of J) {
+          const o = w.clone().applyMatrix4(inv); if (!g.boundingBox.containsPoint(o) || RAYS.slice(0, 3).some(d => cast(o, d, P.array, I, n)[0] % 2 === 0)) continue;
+          const deep = Math.min(...RAYS.map(d => cast(o, d, P.array, I, n)[1])) * mm; if (deep < min || deep > 900) continue;
+          const at = scene + ' ' + k, f = found[at] ??= { at, mm: 0, n: 0 }; f.n++; if (deep > f.mm) Object.assign(f, { mm: +deep.toFixed(1), finger, t: +t.toFixed(2) });
+        }
+      }
+    }
+  } finally { S.render = render; D.ov.draw = draw; D.smooth = false; }
+  return Object.values(found).sort((a, b) => b.mm - a.mm);
+}
