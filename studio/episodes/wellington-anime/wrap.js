@@ -16,7 +16,7 @@ export const wrap = [
       for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: [m * .066, TOP + .014 + .15 * dn, z + .010], f: h.dir(-m * .16, -.42, 1), d: h.dir(-m * .10, -1, -.42), pose: on && f > .56 ? ['nip', 'relax', .5] : 'nip', anchor: 'nip', pole: h.dir(m * .8, -.5, -.3) }); }
     },
     cams: [[0, (S, t) => eyes(S, [0, TOP + .01, .475], 47)]],
-    cues: [[.05, 'crinkle', { gain: .5 }], ...[0, 1, 2, 3, 4, 5].map(i => [HT + .20 + i * HK, 'slap', { rate: 1 + .04 * (i % 3), gain: .55 }])],
+    cues: [[0, 'n_film', { gain: .7 }], ...[0, 1, 2, 3, 4, 5].map(i => [HT + .20 + i * HK, 'n_slap', { rate: 1 + .05 * (i % 3) }])],
   },
   {
     id: 'spread', name: 'ปาดเห็ดลงบนแฮม', dur: 3.5, set: 'kitchen',
@@ -25,7 +25,7 @@ export const wrap = [
       const a = t * 5.6, w = lerp(.02, .092, k), tip = [w * Math.sin(a), TOP + .0135, .30 + .030 + .150 + lerp(0, .110, k) * Math.sin(a * .5)], sp = A.aimTool(S.prop('spatula'), tip, [-.50, .66, -.56], .185, -.25 * Math.cos(a)); S.grab(h, 'R', sp, 'spatula', { pole: h.dir(-.8, -.5, -.3) }); rest(h, 'L', [.262, TOP + .018, .40]);
     },
     cams: [[0, (S, t, l) => front(S, [0, TOP + .045, .46], { a: .18, d: .88, h: .50, fov: 35, push: .08, l: l / 3.5 })]],
-    cues: [.3, .95, 1.6, 2.2, 2.75].map((x, i) => [x, 'scrape', { gain: .6, rate: 1 + .06 * (i % 3) }]),
+    cues: [.28, .84, 1.40, 1.96, 2.52, 3.08].map((x, i) => [x, 'n_smear', { rate: .94 + .05 * (i % 3) }]),
   },
   {
     id: 'roll', name: 'วางเนื้อ แล้วม้วน', dur: 6, step: 0, set: 'kitchen',
@@ -42,7 +42,7 @@ export const wrap = [
       [1.75, (S, t) => eyes(S, [0, TOP + .02, lerp(.44, .56, smooth(seg(t, 2, 4.9)))], 48)],
       [3.75, (S, t, l) => front(S, [0, TOP + .060, .60], { a: .34, d: .78, h: .34, fov: 36, push: .06, l: l / 2.2 })],
     ],
-    cues: [[.75, 'thud', { gain: .5 }], [2.1, 'crinkle', { gain: .5 }], [2.3, 'roll', { dur: 2.6, gain: .6 }], [3.4, 'crinkle', { gain: .45, rate: 1.1 }], [4.6, 'crinkle', { gain: .5, rate: .95 }]],
+    cues: [[.74, 'n_pat', { rate: .82 }], [.74, 'n_thud', { gain: .35 }], [1.95, 'n_film', { gain: .7 }], [2.3, 'n_press', { gain: .9 }], [3.1, 'n_press', { gain: .9, rate: 1.05 }], [3.25, 'n_film', { gain: .6, rate: 1.05 }], [3.9, 'n_press', { gain: .9, rate: .96 }], [4.45, 'n_film', { gain: .75, rate: .95 }]],
   },
   {
     id: 'twist', name: 'บิดปลายฟิล์มให้แน่น', dur: 2.75, set: 'kitchen',
@@ -52,6 +52,6 @@ export const wrap = [
       S.shadowBox([0, .95, .42], .62);
     },
     cams: [[0, (S, t, l) => front(S, [0, TOP + .125, .42], { a: .10, d: 1.12, h: .44, fov: 36, push: .10, l: l / 2.75 })]],
-    cues: [[.15, 'crinkle', { gain: .7 }], [.95, 'crinkle', { rate: 1.1, gain: .7 }], [1.75, 'crinkle', { rate: 1.2, gain: .7 }]],
+    cues: [.08, .46, .84, 1.24, 1.62, 2.02].map((x, i) => [x, 'n_twist', { rate: 1 + .05 * (i % 3), pan: i % 2 ? .25 : -.25 }]),
   },
 ];

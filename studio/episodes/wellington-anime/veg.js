@@ -65,19 +65,19 @@ function saute(S, t) {
   const on = seg(t, .9, 1.6); S.fx.sizzle(t, [PAN[0], INPAN + .004, PAN[2]], .095, .7 * on, { h: .035 }); S.fx.steam(t, [PAN[0], INPAN + .03, PAN[2]], { n: 12, r: .08, rise: .36, size: .034, alpha: .20 * on });
   S.shadowBox([-.45, 1.0, .40], .66); S.light([-.35, 1, .66]);
 }
-const chops = (n, p, t0 = .1, g = .75) => Array.from({ length: n }, (_, i) => [t0 + (i + .80) * p, 'chop', { rate: .96 + .08 * hash(i), gain: g }]);
+const chops = (n, p, t0 = .1, g = 1, kind = 'chop') => Array.from({ length: n }, (_, i) => [t0 + (i + .80) * p - .02, 'n_' + kind + (1 + i % (kind === 'chop' ? 3 : 2)), { rate: .97 + .06 * hash(i), gain: g }]);
 export const veg = [
   { id: 'mush', name: 'หั่นเห็ด', dur: 4, set: 'kitchen', act(S, t) { table(S, t, { near: true, hide: ['stove'] }); sliceMushroom(S, t); S.shadowBox([.05, .92, .42], .62); S.light([-.55, 1, .62]); },
     cams: [[0, (S, t, l) => front(S, [.040, BT + .050, .45], { a: .10, d: .66, h: .25, fov: 35, push: .10, l: l / 4 })]], cues: chops(4, .8, .15) },
   { id: 'mince', name: 'สับเห็ดให้ละเอียด', dur: 2.75, step: 0, set: 'kitchen', act(S, t) { table(S, t, { hide: ['stove'] }); mince(S, t); },
-    cams: [[0, (S, t) => eyes(S, [.01, BT + .01, .485], 44)]], cues: Array.from({ length: 12 }, (_, i) => [.02 + i * .22, 'chop', { rate: 1.05 + .08 * hash(i), gain: .65 }]) },
+    cams: [[0, (S, t) => eyes(S, [.01, BT + .01, .485], 44)]], cues: Array.from({ length: 12 }, (_, i) => [Math.max(0, i * .22 - .04), 'n_chop' + (1 + i % 3), { rate: 1.02 + .08 * hash(i), gain: .55 + .3 * hash(i, 2) }]) },
   { id: 'aroma', name: 'หั่นหอมแดง กระเทียม', dur: 3.5, set: 'kitchen', act(S, t) { table(S, t, { near: true, hide: ['stove'] }); sliceShallot(S, t); S.shadowBox([.05, .92, .42], .62); S.light([-.55, 1, .62]); },
-    cams: [[0, (S, t, l) => front(S, [.040, BT + .030, .47], { a: -.16, d: .52, h: .24, fov: 34, push: .08, l: l / 3.5 })]], cues: chops(6, .5) },
+    cams: [[0, (S, t, l) => front(S, [.040, BT + .030, .47], { a: -.16, d: .52, h: .24, fov: 34, push: .08, l: l / 3.5 })]], cues: chops(6, .5, .1, 1, 'onion') },
   { id: 'saute', name: 'ผัดเห็ดให้แห้ง', dur: 7, set: 'kitchen', act: saute,
     cams: [
       [0, (S, t, l) => front(S, [PAN[0] + .035, INPAN + .085, PAN[2]], { a: .16, d: .80, h: .52, fov: 36, push: .08, l: l / 2.4 })],
       [2.4, (S, t) => eyes(S, [PAN[0] + .005, INPAN + .01, PAN[2] + .015], 44)],
       [4.6, (S, t, l) => front(S, [PAN[0], INPAN + .030, PAN[2]], { a: -.24, d: .60, h: .46, fov: 36, push: .06, l: l / 2.4 })],
     ],
-    cues: [[0, 'fire', { dur: 7, gain: .35 }], [.75, 'plop', { gain: .5 }], [.9, 'sizzle_hit', { gain: .7 }], [.9, 'sizzle', { dur: 6.1, gain: .65 }], ...[2.6, 3.3, 4.0, 4.7, 5.4, 6.1].map((x, i) => [x, 'scrape', { gain: .5, rate: 1 + .06 * (i % 3) }])] },
+    cues: [[0, 'n_fire', { dur: 7, gain: .55 }], [.78, 'n_dump', { gain: .9 }], [1.45, 'n_dump', { gain: .6, rate: 1.08 }], [.92, 'n_sizzle_hit', { gain: .8 }], [1.0, 'n_sizzle', { dur: 6, gain: .7 }], ...[0, 1, 2, 3, 4, 5].map(i => [2.55 + i * .683, 'n_scrape', { gain: .75, rate: 1 + .06 * (i % 3) }])]},
 ];

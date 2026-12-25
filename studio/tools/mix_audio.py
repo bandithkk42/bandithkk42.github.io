@@ -1,5 +1,6 @@
-"""ผสมเสียงคลิป: ดนตรี + เอฟเฟกต์ตามคิวของตอน -> WAV 48k ดังพอดีมาตรฐานโซเชียล (-14 LUFS)
-   python tools/mix_audio.py <ตอน> [--out mix.wav] [--music-only] [--sfx-only]
+"""ผสมเสียงคลิป: ดนตรี + เอฟเฟกต์ตามคิวของตอน -> WAV 48k ดังพอดีมาตรฐานโซเชียล (-14 LUFS หรือค่า loud ของตอน)
+   python tools/mix_audio.py <ตอน> [--out mix.wav] [--music-only] [--sfx-only] [--info info.json]
+   ตอนที่ไม่มีดนตรี (เสียงธรรมชาติล้วน) ใช้เสียงกลุ่ม n_* กับ amb_* และตั้ง loud: -18 ในไฟล์ตอน
    ใช้คิวเสียงจาก .render/<ตอน>-*/info.json (render_clip.mjs เขียนให้ตอนเริ่มถ่าย)"""
 import glob, json, os, subprocess, sys
 import numpy as np
@@ -38,7 +39,8 @@ def main():
     a = sys.argv[1:]
     ep = a[0]
     out = a[a.index('--out') + 1] if '--out' in a else os.path.join(ROOT, '.render', ep + '-mix.wav')
-    info = json.load(open(sorted(glob.glob(os.path.join(ROOT, '.render', ep + '-*', 'info.json')), key=os.path.getmtime)[-1]))
+    info = json.load(open(a[a.index('--info') + 1] if '--info' in a else sorted(glob.glob(os.path.join(ROOT, '.render', ep + '-*', 'info.json')), key=os.path.getmtime)[-1]))
+    target = info.get('loud', TARGET)
     meta = json.load(open(os.path.join(ROOT, 'assets', 'audio', 'sfx.json')))
     n = int(round(info['duration'] * SR))
     fx, amb, cache = np.zeros((n, 2)), np.zeros((n, 2)), {}
@@ -81,11 +83,12 @@ def main():
     g = lambda d: 10 ** (d / 20)
     mix = (0 if '--sfx-only' in a else 1) * mu * duck[:, None] * g(MUSIC_DB) + (0 if '--music-only' in a else 1) * (fx + amb) * g(SFX_DB)
     for _ in range(3):
-        mix *= g(TARGET - lufs(mix))
+        mix *= g(target - lufs(mix))
         mix = limiter(mix)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     wavfile.write(out, SR, (np.clip(mix, -1, 1) * 32767).astype(np.int16))
-    print(f'{out}  {n / SR:.1f}s  LUFS {lufs(mix):.1f}  peak {20 * np.log10(np.abs(mix).max()):.1f} dB  ดนตรี {lufs(mu * g(MUSIC_DB)):.1f}  เอฟเฟกต์ {lufs(fx):.1f}')
+    db = lambda x: f'{lufs(x):.1f}' if np.abs(x).max() > 1e-6 else '-'
+    print(f'{out}  {n / SR:.1f}s  LUFS {lufs(mix):.1f}  peak {20 * np.log10(np.abs(mix).max()):.1f} dB  ดนตรี {db(mu * g(MUSIC_DB))}  เอฟเฟกต์ {db(fx)}  บรรยากาศ {db(amb)}')
 
 
 main()

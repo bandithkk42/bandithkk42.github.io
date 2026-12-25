@@ -47,7 +47,7 @@ export const beef = [
       [2.45, (S, t) => eyes(S, [-.015, BT + .035, .47], 50)],
       [4.5, (S, t, l) => front(S, [0, BT + .055, .45], { a: -.22, d: .70, h: .30, fov: 35, push: .08, l: l / 2 })],
     ],
-    cues: [[.35, 'salt', { dur: 1.85 }], [2.55, 'salt', { dur: 1.75, rate: .8 }], ...[4.8, 5.4, 6.0].map((x, i) => [x, 'pat', { rate: 1 + .05 * (i % 2) }])],
+    cues: [[.42, 'n_salt', { dur: 1.85 }], [2.62, 'n_salt', { dur: 1.75, rate: .8, gain: .85 }], ...[4.79, 5.395, 6.0].map((x, i) => [x, 'n_pat', { rate: 1 + .05 * (i % 2) }])],
   },
   {
     id: 'fire', name: 'ตั้งเตาถ่าน ใส่น้ำมัน', dur: 5, set: 'kitchen',
@@ -66,7 +66,7 @@ export const beef = [
       [0, (S, t, l) => front(S, [STOVE[0] + .01, TOP + .125, STOVE[2]], { a: .30, d: .78, h: .30, fov: 36, push: .08, l: l / 2.4 })],
       [2.4, (S, t) => eyes(S, [PAN[0] + .01, INPAN, PAN[2] + .03], 46)],
     ],
-    cues: [[0, 'fire', { dur: 5, gain: .5 }], [1.12, 'clack', { gain: .7 }], [2.98, 'pour', { dur: 1.55, gain: .5 }], [3.8, 'sizzle', { dur: 1.2, gain: .25 }]],
+    cues: [[0, 'n_fire', { dur: 5, gain: 1 }], [1.12, 'n_pan'], [3.02, 'n_pour', { dur: 1.6, gain: .75 }], [3.7, 'n_sizzle', { dur: 1.3, gain: .16 }]],
   },
   {
     id: 'sear', name: 'จี่เนื้อ', dur: 9, set: 'kitchen',
@@ -82,7 +82,7 @@ export const beef = [
       [5.3, (S, t, l) => front(S, [PC[0], PC[1] + .020, PC[2] + .01], { a: -.28, d: .52, h: .42, fov: 36, push: .06, l: l / 1.9 })],
       [7.2, (S, t, l) => S.camera([-.36 - .02 * l, 1.24, 1.32], [-.44, 1.275, .14], 34, { hand: .35 }) && (S.R.look.soft = 3)],
     ],
-    cues: [[0, 'fire', { dur: 9, gain: .35 }], [HIT, 'sizzle_hit'], [HIT, 'sizzle', { dur: 8, gain: .75 }], ...TURN.map(x => [x + .5, 'sizzle_hit', { gain: .6, rate: 1.1 }]), [5.65, 'sizzle_hit', { gain: .3, rate: 1.3 }], [6.15, 'sizzle_hit', { gain: .25, rate: 1.4 }]],
+    cues: [[0, 'n_fire', { dur: 9, gain: .55 }], [HIT, 'n_sizzle_hit'], [HIT + .1, 'n_sizzle', { dur: 8.9 - HIT, gain: .8 }], ...TURN.map((x, i) => [x + .5, 'n_sizzle_hit', { gain: .65, rate: 1 + .06 * (i % 2) }]), [5.65, 'n_sizzle_hit', { gain: .4, rate: 1.12 }], [6.15, 'n_sizzle_hit', { gain: .35, rate: 1.18 }], [7.5, 'n_sniff', { gain: .7 }]],
   },
   {
     id: 'mustard', name: 'ทามัสตาร์ด', dur: 4.5, set: 'kitchen',
@@ -97,6 +97,6 @@ export const beef = [
       [0, (S, t, l) => front(S, [.0, BT + .070, .46], { a: .16, d: .78, h: .34, fov: 35, push: .10, l: l / 2.4 })],
       [2.4, (S, t) => eyes(S, [.02, BT + .01, .50], 44)],
     ],
-    cues: [.5, 1.1, 1.7, 2.3, 2.9, 3.5, 4.1].map((x, i) => [x, 'brush', { rate: 1 + .06 * (i % 2) }]),
+    cues: [.50, .90, 1.50, 2.09, 2.69, 3.29, 3.89].map((x, i) => [x, 'n_brush', { rate: .92 + .07 * (i % 2) }]),
   },
 ];

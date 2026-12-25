@@ -33,6 +33,9 @@ const TR = [-CX - .235, CY + .016, 0], MU = [];
 [...Array.from({ length: 5 }, (_, i) => [.058, i * 1.257 + .8])].forEach(([r, a], i) => MU.push([TR[0] + Math.sin(a) * r, TR[1] + .040, TR[2] + Math.cos(a) * r, a * 3, .35 * (i % 2 ? 1 : -1), 1.08]));
 const tray = (S, skip = []) => MU.forEach(([x, y, z, r, tilt, s], i) => { if (!skip.includes(i)) S.prop('mushroom', 'tray' + i).at(x, y + (tilt > 1 ? .018 : 0), z).rot(tilt, r, 0, 'YXZ').size(s); });
 
+/** เสียงก้าวเท้า: เวลาที่ส้นแตะพื้นจริง */
+const STEP_W = [.25, .71, 1.17, 1.67, 2.13, 2.58, 3.04, 3.50, 3.96], STEP_H = [.25, .67, 1.13, 1.54, 2.0, 2.42, 2.88, 3.29], steps = T => T.map((x, i) => [x, i % 2 ? 'n_step2' : 'n_step1', { gain: .8, rate: 1 + .04 * (i % 3) }]);
+
 export const market = [
   {
     id: 'walk', name: 'เดินตลาดเช้า', dur: 4, step: 0, set: 'market',
@@ -41,7 +44,7 @@ export const market = [
       onArm(S, h, '', { sw: Math.sin(h.p.walk.phase) * .07 }); S.shadowBox([0, 1, z], 1.25); S.light([.55, 1, .62]);
     },
     cams: [[0, (S, t) => { S.R.look.soft = 1.3; const z = -2.0 + .8 * t; return S.camera([.42 - .05 * t, 1.30, z + 2.55 - .10 * t], [.03, 1.09, z], 40, { hand: .5 }); }]],
-    cues: [[0, 'market', { dur: 23, gain: .5 }], ...[.1, .72, 1.34, 1.96, 2.58, 3.2, 3.8].map((x, i) => [x, 'step', { gain: .35, rate: 1 + .06 * (i % 2) }])],
+    cues: [[0, 'amb_village', { dur: 22.6 }], ...steps(STEP_W)],
   },
   {
     id: 'pick', name: 'เลือกเห็ด', dur: 4, step: 0, set: 'market',
@@ -57,7 +60,7 @@ export const market = [
       S.shadowBox([-1.45, .95, .05], .70); S.light([.55, 1, .30]);
     },
     cams: [[0, (S, t) => { const k = E.io(seg(t, 1.35, 1.95)) * (1 - E.io(seg(t, 2.10, 2.55))) + E.io(seg(t, 2.85, 3.4)); return eyes(S, [lerp(-1.60, -1.40, k), lerp(.86, .82, k), lerp(.015, .085, k)], 56); }]],
-    cues: [[.48, 'pick', { gain: .4 }], [2.0, 'drop', { gain: .4 }], [2.55, 'pick', { gain: .4 }], [3.42, 'drop', { gain: .4 }]],
+    cues: [[.40, 'n_pick', { gain: .8 }], [1.98, 'n_drop', { gain: .8 }], [2.44, 'n_pick', { gain: .8, rate: 1.06 }], [3.38, 'n_drop', { gain: .8, rate: 1.08 }]],
   },
   {
     id: 'herb', name: 'ดมสมุนไพร', dur: 3.5, set: 'market',
@@ -69,7 +72,7 @@ export const market = [
       onArm(S, h, 'ablmt'); uncle(S, t); others(S, t + 3, -3.0, -8); S.shadowBox([-.95, 1.15, -1.72], .62); S.light([-.45, 1, .62]);
     },
     cams: [[0, (S, t, l) => { S.R.look.soft = 2.6; return S.camera([-2.02 + .04 * l, 1.33, -1.40], [-.86, 1.235, -1.735], 35, { hand: .35 }); }]],
-    cues: [[.1, 'rustle', { gain: .4 }], [1.0, 'sniff', { gain: .3 }]],
+    cues: [[.05, 'n_rustle', { gain: .8 }], [.95, 'n_sniff', { gain: .8 }], [2.6, 'n_rustle', { gain: .45, rate: .94 }]],
   },
   {
     id: 'meat', name: 'รับเนื้อสันใน', dur: 4, step: 0, set: 'market',
@@ -81,7 +84,7 @@ export const market = [
       S.shadowBox([1.7, 1.05, 0], .85); S.light([-.55, 1, .35]);
     },
     cams: [[0, (S, t) => { const k = E.io(seg(t, 1.5, 2.7)); return eyes(S, [lerp(2.12, 1.55, k), lerp(1.27, 1.02, k), 0], lerp(62, 54, k)); }]],
-    cues: [[.3, 'rustle', { gain: .4 }], [1.8, 'rustle', { gain: .4, rate: .9 }]],
+    cues: [[.30, 'n_leaf', { gain: .7 }], [1.55, 'n_leaf', { gain: .8, rate: .92 }], [2.5, 'n_cloth', { gain: .5 }]],
   },
   {
     id: 'thanks', name: 'ขอบคุณค่ะ', dur: 3, set: 'market',
@@ -91,7 +94,7 @@ export const market = [
       onArm(S, h, 'ablmthp', { k: .30, sw: .05 * Math.sin(t * 3) }); auntie(S, t); others(S, t + 1, -5, -8); S.shadowBox([.8, 1.1, 0], .75); S.light([.62, 1, .30]);
     },
     cams: [[0, (S, t, l) => { S.R.look.soft = 2.4; return S.camera([2.02 - .05 * l, 1.38, .36], [.80, 1.215, -.005], 38, { hand: .35 }); }]],
-    cues: [[.5, 'cloth', { gain: .3 }]],
+    cues: [[.25, 'n_cloth', { gain: .7 }], [.55, 'n_creak', { gain: .35 }], [1.95, 'n_cloth', { gain: .5, rate: .94 }]],
   },
   {
     id: 'gohome', name: 'หิ้วตะกร้ากลับบ้าน', dur: 3.5, step: 0, set: 'market',
@@ -100,6 +103,6 @@ export const market = [
       [0, (S, t) => { S.R.look.soft = 2.2; const z = -.9 + .85 * t; return S.camera([.80, 1.20, z + 1.62], [.10, 1.04, z + .05], 38, { hand: .5 }); }],
       [1.75, (S, t) => { S.R.look.soft = 1; const z = -.9 + .85 * t; return S.camera([-.35, 1.42, z - 2.3 - .15 * (t - 1.75)], [.10, 1.22, z + .5], 42, { hand: .5 }); }],
     ],
-    cues: [.05, .65, 1.25, 1.85, 2.45, 3.05].map((x, i) => [x, 'step', { gain: .35, rate: 1 + .06 * (i % 2) }]),
+    cues: [...steps(STEP_H), [.3, 'n_creak', { gain: .3 }], [1.6, 'n_creak', { gain: .25, rate: .93 }]],
   },
 ];

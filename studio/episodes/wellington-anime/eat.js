@@ -25,7 +25,7 @@ export const eat = [
       S.fx.steam(t, [p[0], p[1] + .08, p[2]], { n: 10, r: .06, rise: .30, size: .028, alpha: .22 });
     },
     cams: [[0, (S, t, l) => { S.R.look.soft = 2.5; return S.camera([.02 + .03 * l, 1.34, 1.56 - .05 * l], [X + .012, 1.10, .16], 37, { hand: .35 }); }]],
-    cues: [[1.2, 'clack', { gain: .5 }], [2.0, 'creak', { gain: .4 }]],
+    cues: [[1.22, 'n_plate'], [1.7, 'n_cloth', { gain: .6 }], [2.35, 'n_creak', { gain: .35, rate: .8 }]],
   },
   {
     id: 'bite', name: 'ตัดคำแรก', dur: 4.25, step: 0, set: 'kitchen',
@@ -38,7 +38,7 @@ export const eat = [
       S.fx.steam(t, [c[0], c[1] + .03, c[2]], { n: 7, r: .02, rise: .14, size: .016, alpha: .20 * u1 * (1 - u2) });
     },
     cams: [[0, (S, t) => { const k = E.io(seg(t, 2.1, 2.85)); return eyes(S, [X + .022 * (1 - k), lerp(TOP + .02, TOP + .255, k), lerp(.445, .52, k)], 48, { up: .02 }); }]],
-    cues: [[.3, 'stab', { gain: .5 }], [.6, 'cutlery', { dur: 1.25, gain: .5 }]],
+    cues: [[.29, 'n_stab'], [.62, 'n_cut'], [1.29, 'n_cut', { rate: 1.03 }], [3.55, 'n_sniff', { gain: .4, rate: 1.15 }]],
   },
   {
     id: 'eat', name: 'คำแรก', dur: 5, set: 'kitchen',
@@ -54,7 +54,7 @@ export const eat = [
       [0, (S, t, l) => { S.R.look.soft = 3; return S.camera([.16 + .02 * l, 1.33, .98], [X + .012, 1.265, .10], 33, { hand: .3 }); }],
       [3.0, (S, t, l) => { S.R.look.soft = 3; return S.camera([.40, 1.30, .98 - .03 * l], [X - .003, 1.265, .08], 33, { hand: .3 }); }],
     ],
-    cues: [[1.02, 'chomp', { gain: .5 }], ...[1.45, 2.1, 2.75].map(x => [x, 'chew', { gain: .5 }]), [3.4, 'sigh', { gain: .4 }]],
+    cues: [[1.0, 'n_bite'], [1.44, 'n_chew1'], [2.13, 'n_chew2'], [2.80, 'n_chew1', { rate: .94, gain: .8 }], [3.35, 'n_sigh']],
   },
   {
     id: 'end', name: 'อิ่มใจ', dur: 5, set: 'kitchen',
@@ -62,6 +62,6 @@ export const eat = [
       setting(S, t); plated(S, PL, { ...FOOD, bitten: 1 }); const h = sit(S), k = E.io(seg(t, .3, 1.2)); h.body({ head: [-.02, -.10 * k, .05 * Math.sin(t * 1.4)], chest: [.03, 0, .02 * Math.sin(t * 1.4)] }).face(t < 2.4 ? 'chew' : 'joy'); upright(S, h, ['L']); S.prop('tableknife').at(X - .180, TOP + .010, .43); rest(h, 'R', [X - .200, TOP + .018, .29]); S.fx.steam(t, [PL[0], TOP + .08, PL[2]], { n: 9, r: .06, rise: .30, size: .028, alpha: .20 });
     },
     cams: [[0, (S, t, l) => { S.R.look.soft = 1.6; return S.camera([lerp(.10, -.12, smooth(l / 5)), lerp(1.36, 1.46, smooth(l / 5)), lerp(1.40, 2.05, smooth(l / 5))], [X + lerp(0, .06, l / 5), lerp(1.14, 1.20, l / 5), .08], 40, { hand: .3 }); }]],
-    cues: [[1.0, 'chew', { gain: .35 }], [1.7, 'chew', { gain: .3 }]], out: { type: 'fade', dur: .8 },
+    cues: [[.35, 'n_chew2', { gain: .55 }], [1.04, 'n_chew1', { gain: .5, rate: .95 }], [1.73, 'n_chew2', { gain: .45 }], [2.9, 'n_cloth', { gain: .4 }]], out: { type: 'fade', dur: .8 },
   },
 ];

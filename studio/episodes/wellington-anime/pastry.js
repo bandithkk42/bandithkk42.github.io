@@ -21,7 +21,7 @@ export const pastry = [
       [0, (S, t, l) => front(S, [0, TOP + .050, .48], { a: .22, d: .92, h: .42, fov: 36, push: .06, l: l / 2.25 })],
       [2.25, (S, t) => eyes(S, [0, TOP, .50], 50)],
     ],
-    cues: [0, 1, 2, 3].map(i => [.3 + i * 1.0, 'roll', { dur: .85, gain: .7, rate: 1 + .05 * (i % 2) }]),
+    cues: Array.from({ length: 7 }, (_, i) => [i * .625, i % 2 ? 'n_roll2' : 'n_roll1', { rate: 1 + .02 * (i % 3) }]),
   },
   {
     id: 'dough', name: 'ห่อด้วยแป้งพัฟ', dur: 5, step: 0, set: 'kitchen',
@@ -40,7 +40,7 @@ export const pastry = [
       [1.5, (S, t) => eyes(S, [0, TOP + .02, lerp(.46, .60, smooth(seg(t, 1.6, 3.5)))], 50)],
       [3.6, (S, t, l) => front(S, [0, TOP + .050, .66], { a: .30, d: .74, h: .36, fov: 36, push: .06, l: l / 1.4 })],
     ],
-    cues: [[.70, 'thud', { gain: .45 }], [1.4, 'roll', { dur: 2.1, gain: .6 }], [3.80, 'pat', { gain: .7 }], [4.09, 'pat', { rate: 1.08 }], [4.58, 'pat', { rate: .95 }]],
+    cues: [[.69, 'n_thud', { gain: .5 }], [.69, 'n_pat', { gain: .7, rate: .85 }], [1.35, 'n_press', { gain: .9 }], [1.95, 'n_cloth', { gain: .45, rate: .85 }], [2.15, 'n_press', { gain: .9, rate: 1.05 }], [2.85, 'n_press', { gain: .7, rate: .95 }], [3.64, 'n_pat', { gain: .5 }], [4.08, 'n_pat', { rate: 1.08 }], [4.57, 'n_pat', { rate: .95 }]],
   },
   {
     id: 'egg', name: 'ตอกไข่ ตีไข่แดง', dur: 4, set: 'kitchen',
@@ -59,7 +59,7 @@ export const pastry = [
       [0, (S, t, l) => front(S, [-.012, TOP + .115, .45], { a: -.10, d: .98, h: .50, fov: 36, push: .10, l: l / 2.1 })],
       [2.1, (S, t) => eyes(S, [0, TOP + .02, .475], 42)],
     ],
-    cues: [[.30, 'eggtap', { gain: .8 }], [.60, 'eggtap'], [1.05, 'crack'], [1.45, 'plop', { gain: .6 }], [2.1, 'whisk', { dur: 1.9 }]],
+    cues: [[.44, 'n_eggtap', { gain: .8 }], [.74, 'n_eggtap', { rate: .97 }], [1.03, 'n_crack'], [1.44, 'n_plop'], [2.1, 'n_whisk', { dur: 1.9 }]],
   },
   {
     id: 'wash', name: 'ทาไข่', dur: 4, set: 'kitchen',
@@ -71,7 +71,7 @@ export const pastry = [
       [0, (S, t) => eyes(S, [.01, TOP + .05, .52], 48)],
       [2, (S, t, l) => front(S, [0, TOP + .085, .47], { a: -.24, d: .74, h: .34, fov: 36, push: .08, l: l / 2 })],
     ],
-    cues: [.4, 1.05, 1.7, 2.35, 3.0, 3.6].map((x, i) => [x, 'brush', { rate: 1 + .06 * (i % 2) }]),
+    cues: [.33, .98, 1.64, 2.29, 2.95].map((x, i) => [x, 'n_brush', { rate: .84 + .06 * (i % 2) }]),
   },
   {
     id: 'score', name: 'กรีดลาย', dur: 4, step: 0, set: 'kitchen',
@@ -83,7 +83,7 @@ export const pastry = [
       [0, (S, t, l) => front(S, [-.005, TOP + .075, .50], { a: .16, d: .72, h: .42, fov: 34, push: .06, l: l / 2 })],
       [2, (S, t) => eyes(S, [.005, TOP + .06, .505], 38)],
     ],
-    cues: Array.from({ length: 10 }, (_, i) => [.06 + (i % 5) * .385 + (i > 4 ? 2 : 0), 'scratch', { rate: 1 + .1 * (i % 3), gain: .7 }]),
+    cues: Array.from({ length: 10 }, (_, i) => [.07 + (i % 5) * .385 + (i > 4 ? 2 : 0), 'n_scratch', { rate: .96 + .06 * (i % 3) }]),
   },
   {
     id: 'flake', name: 'โรยเกลือเกล็ด', dur: 2.5, set: 'kitchen',
@@ -92,6 +92,6 @@ export const pastry = [
       S.fx.sprinkle(t, .1, 2.3, s => [.085 * Math.sin(s * 3.6), TOP + .30, .495], { n: 260, spreadX: .032, spreadZ: .045, ground: top, kind: 'grain', color: [1, 1, 1], size: .0034, len: 1.2, fall: .36 }); pinch(h, 'R', [x, TOP + .312 + .010 * Math.sin(t * 26), .495]); rest(h, 'L', [.232, TOP + .020, .42]);
     },
     cams: [[0, (S, t, l) => front(S, [0, TOP + .165, .46], { a: -.14, d: .84, h: .36, fov: 36, push: .10, l: l / 2.5 })]],
-    cues: [[.1, 'salt', { dur: 2.2 }]],
+    cues: [[.40, 'n_salt', { dur: 2.05, rate: .9 }]],
   },
 ];

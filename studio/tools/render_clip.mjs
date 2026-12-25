@@ -2,6 +2,7 @@
 //   node tools/render_clip.mjs <ตอน> [--size 1080x1920] [--fps 30] [--audio mix.wav] [--out clip.mp4] [--crf 19]
 //   --range 98-112      ถ่ายเฉพาะช่วงนี้ (วินาที)        --redo 98-112,150-153   ถ่ายช่วงนี้ใหม่ทับของเดิม
 //   --shoot-only        ถ่ายเก็บไว้ ยังไม่รวมไฟล์          --mux-only              รวมไฟล์จากที่ถ่ายไว้แล้ว
+//   --cues-only         จดคิวเสียงใหม่อย่างเดียว (แก้เสียงแล้วไม่ต้องถ่ายภาพซ้ำ)
 // ถ่ายทีละท่อน 2 วินาที เก็บใน .render/ หยุดกลางคันแล้วสั่งซ้ำได้ จะทำต่อจากที่ค้าง · เบราว์เซอร์ล่มจะเปิดใหม่แล้วถ่ายท่อนนั้นซ้ำเอง
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url), ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,6 +33,7 @@ async function shoot() {
     info = await pg.evaluate('window.INFO');
   };
   await open(); fs.writeFileSync(path.join(DIR, 'info.json'), JSON.stringify(info));
+  if (has('cues-only')) { console.log(`${info.cues.length} คิวเสียง ยาว ${info.duration}s -> ${path.join(DIR, 'info.json')}`); await br.close(); server.close(); return; }
   const N = Math.round(info.duration * FPS), nS = Math.ceil(info.duration / SEG), rg = parse(opt('range')), rd = parse(opt('redo')), hit = (L, i) => L.some(([a, b]) => i * SEG < b && (i + 1) * SEG > a);
   const todo = [...Array(nS).keys()].filter(i => (rd && hit(rd, i)) || (!fs.existsSync(seg(i)) && (!rg || hit(rg, i)))); let done = 0, t0 = Date.now();
   console.log(`${ep} ${W}x${H} ${FPS}fps ยาว ${info.duration}s · ต้องถ่าย ${todo.length}/${nS} ท่อน`);
@@ -59,4 +61,4 @@ function mux() {
   console.log('เสร็จ: ' + OUT + ' ' + (fs.statSync(OUT).size / 1e6).toFixed(1) + ' MB');
 }
 if (!has('mux-only')) await shoot();
-if (!has('shoot-only')) mux();
+if (!has('shoot-only') && !has('cues-only')) mux();

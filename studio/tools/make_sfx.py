@@ -37,7 +37,7 @@ def modal(s, fs, ds, amps, click=0.):
     y = sum(a * np.sin(TAU * f * t + p) * np.exp(-t / d) for f, d, a, p in zip(fs, ds, amps, R.uniform(0, .6, len(fs))))
     if click:
         y[:N(.004)] += click * R.standard_normal(N(.004)) * np.linspace(1, 0, N(.004)) ** 2
-    return y * np.minimum(1, t / .0004)
+    return y * np.minimum(1, t / .0004) * np.minimum(1, (s - t) / min(.012, s / 4))
 
 
 def room(x, wet=.12, d=.12, tail=.35, bright=5000):
@@ -557,13 +557,632 @@ def sniff():
     return room(y, .06, .04, .1)
 
 
+# ================================================================ เสียงธรรมชาติ: n_ = เสียงจริงใกล้หู, amb_ = บรรยากาศ  (ตอนลายเส้นอนิเมะ ไม่มีเพลง)
+from scipy.interpolate import PchipInterpolator  # noqa: E402
+
+
+def slow(s, hz, lo=0., hi=1.):
+    """ค่าสุ่มที่ขึ้นลงนุ่ม ๆ hz ครั้งต่อวินาที"""
+    n = max(3, int(s * hz) + 3)
+    k = R.uniform(0, 1, n)
+    x = np.linspace(0, n - 1.001, N(s))
+    i = x.astype(int)
+    f = x - i
+    f = f * f * (3 - 2 * f)
+    return lo + (hi - lo) * (k[i] * (1 - f) + k[i + 1] * f)
+
+
+def swell(s, *pts):
+    """ซองเสียงตามจุด (เวลา 0-1, ค่า)"""
+    return np.interp(T(s) / s, [p[0] for p in pts], [p[1] for p in pts])
+
+
+def wput(buf, x, at, g=1.):
+    """วางเสียงลงแถบวน หางที่เลยท้ายวนไปต้น"""
+    buf[(N(at) + np.arange(len(x))) % len(buf)] += x * g
+    return buf
+
+
+def pan2(x, p):
+    return np.stack([x * np.cos((p + 1) * np.pi / 4), x * np.sin((p + 1) * np.pi / 4)], 1) * 1.414
+
+
+def air(x, d=.5, tail=.9):
+    """เสียงกลางแจ้ง d = ใกล้ 0 ไกล 1: ไกลแล้วทึบลง มีเสียงสะท้อนจาง ๆ"""
+    y = lp(x, 11000 * (1 - d) + 2300 * d)
+    ir = lp(R.standard_normal(N(tail)) * np.exp(-T(tail) / (tail * .26)), 3200) * 2
+    ir[:N(.012)] = 0
+    for q in R.uniform(.02, .17, 5):
+        ir[N(q)] += R.uniform(3, 8) * R.choice([-1, 1])
+    ir /= np.sqrt((ir ** 2).sum())
+    z = (.10 + .50 * d) * fftconvolve(y, ir)
+    z[:len(y)] += y * (1 - .55 * d)
+    return z
+
+
+def tone(s, pts, at=.35, h2=.06, vib=0., vr=0.):
+    """เสียงผิวปากของนก หนึ่งโน้ต  pts = ความถี่ตามเวลา"""
+    f = PchipInterpolator(np.linspace(0, 1, len(pts)), pts)(np.linspace(0, 1, N(s))) * (1 + vib * np.sin(TAU * vr * T(s)))
+    ph = TAU * np.cumsum(f) / SR
+    return (np.sin(ph) + h2 * np.sin(2 * ph + .4)) * bell_env(s, at, 1.3)
+
+
+def sparrow(n=6):
+    y, q = np.zeros(N(n * .34 + .3)), .02
+    for _ in range(n):
+        k = R.uniform(.9, 1.12)
+        put(y, tone(R.uniform(.045, .08), [3500 * k, 4900 * k, 4100 * k, 3100 * k], .3, .10), q, R.uniform(.5, 1))
+        q += R.uniform(.13, .33)
+    return y
+
+
+def bulbul():
+    y, q, k = np.zeros(N(1.6)), .02, R.uniform(.92, 1.08)
+    for s, p in ((.10, [2100, 2480, 2300]), (.08, [2750, 2520]), (.15, [2200, 2950, 2560]), (.11, [2450, 2700]), (.24, [2650, 2400, 1950]))[:R.integers(3, 6)]:
+        put(y, tone(s, [f * k for f in p], .35, .08), q, R.uniform(.65, 1))
+        q += s + R.uniform(.035, .09)
+    return y
+
+
+def dove():
+    """นกเขาชวา: คูรัว ๆ"""
+    y, q = np.zeros(N(1.9)), .02
+    for i in range(R.integers(8, 11)):
+        s, g = (.05, .5) if i < 2 else (.072, .55 + .45 * np.sin(min(1, i / 7) * np.pi * .8))
+        put(y, tone(s, [900 - 6 * i, 960 - 8 * i, 850 - 8 * i], .4, .12), q, g)
+        q += .085 if i < 2 else .118 + .004 * i
+    return y
+
+
+def koel():
+    """นกดุเหว่า: โก-เอ๋ว ไล่สูงขึ้น"""
+    y = np.zeros(N(6.2))
+    for i in range(5):
+        k, g = 1 + .055 * i, .35 + .16 * i
+        put(y, tone(.17, [930 * k, 1040 * k], .5, .10), .02 + i * 1.12, g * .7)
+        put(y, tone(.34, [1130 * k, 1500 * k, 1560 * k, 1380 * k], .45, .14), .22 + i * 1.12, g)
+    return y
+
+
+def trill():
+    y = np.zeros(N(1.0))
+    for i in range(13):
+        put(y, tone(.036, [5300 - 70 * i, 4700 - 70 * i], .4), .02 + i * .062, .4 + .6 * np.sin((i + 1) / 14 * np.pi))
+    return y
+
+
+def rooster():
+    y = np.zeros(N(2.1))
+    for at, s, p in ((.0, .17, [420, 560, 590]), (.22, .15, [590, 690, 700]), (.41, .25, [690, 860, 910, 850]), (.72, 1.12, [800, 970, 985, 930, 800, 560])):
+        t = T(s)
+        f = PchipInterpolator(np.linspace(0, 1, len(p)), p)(t / s) * (1 + .010 * np.sin(TAU * 27 * t))
+        ph = TAU * np.cumsum(f) / SR
+        x = sum(np.sin(ph * k + k * .4) / k ** .7 for k in range(1, 13)) * (1 + .22 * lp(noise(s), 90) * 6)
+        x = .9 * bp(x, 520, 1150) + 1.0 * bp(x, 1500, 2700) + .35 * bp(x, 3000, 4300) + .05 * bp(noise(s), 1500, 4500)
+        put(y, x * np.minimum(1, np.minimum(t / .02, (s - t) / .07)), at)
+    return y / np.abs(y).max()
+
+
+def outdoors(s, seed, birds):
+    """ลมในใบไม้ แมลงกลางวัน นกหลายชนิด  birds = [(เวลา, เสียง, ซ้าย-ขวา, ระยะ, ดัง)]"""
+    S_ = s + 1.
+    out = []
+    gust = slow(S_, .22) ** 1.6
+    for c in (0, 1):
+        leaf = bp(noise(S_), 1300, 7000) * (.10 + .90 * gust * slow(S_, .5, .5, 1)) * slow(S_, 9, .55, 1)
+        body = lp(noise(S_), 520) * (.35 + .65 * gust)
+        bug = bp(noise(S_), 5150, 5900, 3) * (1 + .6 * np.sin(TAU * 92 * T(S_) + c)) * slow(S_, .12, .25, 1)
+        out.append(loopable(leaf * .55 + body * .55 + bug * .34, 1.))
+    y = np.stack(out, 1)
+    y /= y.std()
+    y *= .0105
+    for at, f, p, d, g in birds:
+        x = air(f(), d)
+        wput(y, pan2(x / np.abs(x).max(), p), at, g * .10)
+    return y
+
+
+@sfx(1.0, loop=True, rms=.030)
+def amb_village():
+    """ตลาดเช้าในหมู่บ้าน: ลม ใบไม้ นก ไก่ขันไกล ๆ เสียงของตลาดเบา ๆ (ไม่มีคนพูด)"""
+    s = 40.
+    y = outdoors(s, 1, [(0.6, lambda: sparrow(5), -.6, .25, .7), (2.7, bulbul, .55, .35, .8), (4.6, dove, -.2, .5, .75), (6.4, lambda: sparrow(7), .7, .3, .55), (8.0, rooster, -.75, .92, .95), (10.6, bulbul, .5, .35, .75),
+                        (12.4, trill, -.5, .4, .45), (14.0, dove, .3, .55, .7), (15.8, lambda: sparrow(6), -.7, .25, .65), (17.6, bulbul, .6, .4, .7), (19.4, koel, -.35, .75, .8), (22.6, lambda: sparrow(4), .65, .3, .5),
+                        (26.4, bulbul, .5, .35, .8), (28.0, dove, -.4, .5, .7), (30.6, rooster, .8, .95, .75), (33.0, lambda: sparrow(8), -.55, .3, .6), (35.6, trill, .4, .4, .4), (37.4, bulbul, .55, .4, .7)])
+    for q in np.arange(.8, s - 1, 1.0):                         # เขียงไม้ ตะกร้า ของวางแผงอื่นไกล ๆ
+        if R.random() < .55:
+            k = R.uniform(.8, 1.3)
+            x = air(modal(.16, [210 * k, 430 * k, 820 * k, 1500 * k], [.030, .022, .014, .008], [1, .8, .5, .3], .5), .75, .5)
+            wput(y, pan2(x / np.abs(x).max(), R.uniform(-.8, .8)), q + R.uniform(-.3, .3), .012 * R.uniform(.4, 1))
+    return y
+
+
+@sfx(1.0, loop=True, rms=.020)
+def amb_home():
+    """ครัวไม้เปิดหน้าต่าง: ห้องเงียบอุ่น นกในสวนข้างนอก ลมเบา ๆ"""
+    s = 44.
+    y = outdoors(s, 2, [(1.6, bulbul, .45, .55, .7), (4.8, lambda: sparrow(5), .7, .5, .5), (8.2, dove, -.1, .6, .75), (12.8, bulbul, .5, .55, .65), (15.8, trill, .6, .55, .35), (18.4, lambda: sparrow(4), .3, .5, .5),
+                        (22.0, dove, .1, .6, .7), (25.6, rooster, -.6, .97, .6), (29.8, bulbul, .5, .55, .7), (33.4, lambda: sparrow(6), .65, .5, .45), (37.0, koel, -.3, .85, .6)])
+    y = np.stack([lp(y[:, c], 4600, 1) for c in (0, 1)], 1)
+    rm = np.stack([loopable(lp(noise(s + 1), 170) * 1.0 + lp(noise(s + 1), 900) * .10, 1.) for _ in (0, 1)], 1)
+    return y + rm / rm.std() * .0045
+
+
+# ---------------------------------------------------------------- ไฟ น้ำมัน ซอส
+@sfx(.50, loop=True, rms=.05)
+def n_fire():
+    """ถ่านในเตาดิน: ลมไฟเบา ๆ แตกเปรี๊ยะเป็นระยะ"""
+    s = 9.
+    out = []
+    for c in (0, 1):
+        x = lp(noise(s), 330) * slow(s, 5, .5, 1) * 1.1 + bp(noise(s), 500, 2200) * slow(s, 9, .1, .5) * .28
+        for q in R.uniform(0, s - .1, 95):
+            d, f = R.uniform(.0006, .0035), np.exp(R.uniform(np.log(900), np.log(6500)))
+            m = N(d * 7)
+            put(x, bp(R.standard_normal(m + 60), f * .6, min(20000, f * 1.6))[:m] * np.exp(-np.arange(m) / SR / d), q, 9 * R.random() ** 3.2)
+        for q in R.uniform(0, s - .2, 5):
+            put(x, modal(.05, [640, 1180, 2100], [.010, .007, .004], [1, .7, .5], 2.), q, R.uniform(.5, 1.4))
+        out.append(loopable(room(x, .08, .05, .12, 4000)[:N(s)], .6))
+    return np.stack(out, 1)
+
+
+def fry(s, dens=1.):
+    """เนื้อเสียงฉ่า: ฟองน้ำมันแตกถี่ ๆ ทับลมฟู่"""
+    x = hp(noise(s), 2600) * slow(s, 26, .45, 1) * slow(s, 1.3, .7, 1) * .34 + bp(noise(s), 900, 2600) * slow(s, 40, .2, .8) * .10
+    x += grains(s, 520 * dens, 2200, 12000, .00025, .0012, (.15, 1)) * .85
+    for q in R.uniform(0, s - .05, int(9 * dens * s)):
+        f = np.exp(R.uniform(np.log(900), np.log(3800)))
+        put(x, modal(.03, [f, f * 1.9], [.004, .002], [1, .6], 1.4), q, R.uniform(.3, 1.) ** 2 * 1.5)
+    return x
+
+
+@sfx(1.0, loop=True, rms=.07)
+def n_sizzle():
+    s = 8.
+    return np.stack([loopable(fry(s), .5) for _ in (0, 1)], 1)
+
+
+@sfx(1.0)
+def n_sizzle_hit():
+    """เนื้อแตะกระทะร้อน"""
+    s = 1.9
+    e = np.interp(T(s), [0, .012, .10, .5, 1.2, s], [0, 1, .85, .45, .18, 0])
+    y = np.stack([fry(s, 1.5) * e for _ in (0, 1)], 1)
+    th = lp(noise(.12), 420) * dec(.12, .022) * 3 + modal(.3, [310, 760, 1420, 2350], [.06, .045, .03, .02], [.5, .3, .18, .1])[:N(.12)]
+    y[:N(.12)] += th[:, None] * .8
+    return y
+
+
+def bubbles(s, rate, f0, f1, d0=.010, d1=.030, rise=.35):
+    """ฟองแตกในของเหลว: โทนสั้น ๆ ปลายเสียงสูงขึ้น"""
+    y = np.zeros(N(s))
+    for q in R.uniform(0, max(.01, s - .12), R.poisson(rate * s)):
+        d, f = R.uniform(d0, d1), np.exp(R.uniform(np.log(f0), np.log(f1)))
+        t = np.arange(N(d * 4)) / SR
+        put(y, np.sin(TAU * f * (t + rise * t * t / (d * 4))) * np.exp(-t / d) * np.minimum(1, t / .0015), q, R.uniform(.2, 1) ** 1.6)
+    return y
+
+
+@sfx(.75, loop=True, rms=.06)
+def n_simmer():
+    s = 7.
+    return np.stack([loopable(room(bubbles(s, 24, 170, 620, .012, .038) + .55 * bubbles(s, 40, 500, 1500, .005, .014) + lp(noise(s), 420) * slow(s, 6, .2, .8) * .16 + hp(noise(s), 3500) * .012, .10, .05, .12)[:N(s)], .5) for _ in (0, 1)], 1)
+
+
+@sfx(.28)
+def n_stir():
+    """ทัพพีไม้คนซอสข้นในกระทะเหล็ก"""
+    s = .85
+    e = swell(s, (0, 0), (.25, 1), (.6, .7), (1, 0))
+    return room((bp(noise(s), 260, 1100) * .8 + bp(noise(s), 1400, 3600) * .16 * slow(s, 38, .2, 1)) * e + bubbles(s, 16, 240, 700) * e * .55 + modal(s, [330, 720, 1380], [.10, .07, .04], [.05, .04, .02]) * .5, .10, .06, .15)
+
+
+@sfx(.66, loop=True, rms=.06)
+def n_pour():
+    """น้ำมัน/ซอสไหลเป็นสาย"""
+    s = 3.2
+    return loopable(bubbles(s, 95, 420, 1700, .004, .013, .5) + bp(noise(s), 500, 2600) * slow(s, 22, .3, 1) * .16 + bubbles(s, 14, 230, 480, .012, .028) * .7, .4)
+
+
+# ---------------------------------------------------------------- มีด เขียง ครัว
+def board(s=.24, k=1., click=.5):
+    """เขียงไม้หนา"""
+    return modal(s, [138 * k, 286 * k, 512 * k, 905 * k, 1490 * k, 2380 * k], [.046, .032, .022, .014, .009, .006], [.80, .80, .72, .62, .48, .32], click)
+
+
+def chop(k, crisp):
+    y = np.zeros(N(.36))
+    put(y, bp(noise(.05), 1600, 7500) * bell_env(.05, .7, 1.5) * (.18 + .5 * crisp) + grains(.05, 900 * crisp, 1800, 8000, .0004, .002) * crisp, 0, 1.)
+    put(y, board(.26, k, .9), .043, 1.)
+    put(y, bp(noise(.02), 1600, 8000) * dec(.02, .0034, .0004), .043, .65)
+    return room(y, .13, .055, .16, 4500)
+
+
+@sfx(.55)
+def n_chop1(): return chop(1.0, .25)
+@sfx(.55)
+def n_chop2(): return chop(1.06, .35)
+@sfx(.55)
+def n_chop3(): return chop(.95, .20)
+@sfx(.52)
+def n_onion1(): return chop(1.03, 1.0)
+@sfx(.52)
+def n_onion2(): return chop(.98, .8)
+
+
+@sfx(.54, loop=True, rms=.07)
+def n_saw():
+    """มีดเลื่อยแป้งพายกรอบ ไปกลับทุก .251 วิ (ตรงกับมือในฉากหั่น)"""
+    s = .2513 * 8
+    e = np.abs(np.cos(TAU * T(s) / .2513)) ** .7 * (1 - .18 * np.sin(TAU * T(s) / .2513))
+    x = (grains(s, 900, 1500, 9000, .0003, .0022, (.1, 1)) * 1.1 + bp(noise(s), 1100, 5000) * .15 * slow(s, 60, .3, 1) + lp(noise(s), 520) * .10) * e
+    return x
+
+
+@sfx(.30)
+def n_scratch():
+    """ปลายมีดกรีดแป้งดิบเย็น ๆ"""
+    s = .26
+    return room((bp(noise(s), 1500, 5600) * slow(s, 70, .3, 1) + .5 * grains(s, 420, 1500, 6000, .0005, .002)) * swell(s, (0, 0), (.15, .8), (.75, 1), (1, 0)), .08, .04, .1)
+
+
+@sfx(.40)
+def n_fall():
+    """ชิ้นหนาล้มลงเขียง"""
+    y = np.zeros(N(.42))
+    put(y, lp(noise(.12), 520) * dec(.12, .024, .002) * 2.6 + board(.12, .85, .1) * .35, .01)
+    put(y, grains(.16, 260, 1800, 7500, .0004, .002) * dec(.16, .05), .015, .55)
+    return room(y, .12, .06, .16, 4000)
+
+
+@sfx(.36)
+def n_place():
+    """วางของนุ่มบนจานกระเบื้อง"""
+    y = np.zeros(N(.45))
+    put(y, lp(noise(.10), 650) * dec(.10, .018, .002) * 2.2, .005)
+    put(y, modal(.35, [1240, 2510, 3890, 5600], [.060, .045, .028, .015], [.22, .16, .10, .05]), .012, 1.)
+    return room(y, .10, .06, .16)
+
+
+@sfx(.42)
+def n_splat():
+    """มันบดตักลงจาน"""
+    y = np.zeros(N(.40))
+    put(y, lp(noise(.14), 900) * dec(.14, .030, .003) * 1.8 + bubbles(.14, 60, 260, 800, .006, .016) * .9, .005)
+    put(y, modal(.3, [1240, 2510, 3890], [.05, .035, .02], [.10, .07, .04]), .012)
+    return room(y, .10, .06, .16)
+
+
+@sfx(.30)
+def n_plate():
+    """จานกระเบื้องวางบนโต๊ะไม้"""
+    y = np.zeros(N(.6))
+    put(y, board(.22, .80, .3) * .8, .0)
+    put(y, modal(.5, [1130, 2290, 3640, 5230, 7100], [.090, .070, .045, .028, .015], [.55, .42, .28, .16, .08], .3), .002)
+    put(y, modal(.3, [1130, 2290, 3640], [.05, .04, .02], [.3, .2, .1]), .085, .35)
+    return room(y, .14, .07, .2)
+
+
+@sfx(.26)
+def n_tick():
+    """ก้านผักแตะจาน"""
+    return room(modal(.22, [2080, 4260, 6700], [.030, .020, .010], [1, .55, .3], .3) + lp(noise(.22), 1500) * dec(.22, .010) * .5, .10, .05, .14)
+
+
+@sfx(.40)
+def n_pan():
+    """กระทะเหล็กวางบนเตาดิน"""
+    y = np.zeros(N(.9))
+    put(y, modal(.8, [212, 468, 905, 1480, 2230, 3350], [.11, .16, .13, .09, .06, .035], [1, .75, .55, .42, .26, .15], .9) + lp(noise(.8), 300) * dec(.8, .030) * 1.4, 0)
+    put(y, modal(.4, [468, 905, 1480, 2230], [.08, .07, .05, .03], [.6, .5, .4, .2], .5), .095, .38)
+    return room(y, .12, .07, .2)
+
+
+@sfx(.55)
+def n_thud():
+    """ตะกร้า/ก้อนหนักวางบนโต๊ะไม้"""
+    y = np.zeros(N(.5))
+    put(y, modal(.4, [82, 141, 236, 402, 690, 1180, 1960], [.070, .056, .040, .026, .016, .010, .006], [.9, .85, .7, .6, .5, .36, .2], .6) + lp(noise(.4), 420) * dec(.4, .026) * 1.5, .004)
+    return room(y, .14, .07, .2, 3500)
+
+
+@sfx(.40)
+def n_creak():
+    """หวายสานเสียดกัน"""
+    s = .62
+    y, q = np.zeros(N(s)), .02
+    while q < s - .06:
+        put(y, modal(.03, [620, 1340, 2480, 3900], [.006, .005, .003, .002], [1, .9, .6, .3], .8), q, R.uniform(.25, 1) * np.sin(q / s * np.pi) ** .7)
+        q += 1 / np.interp(q / s, [0, .4, .7, 1], [38, 62, 90, 55]) * R.uniform(.75, 1.3)
+    return room(y, .12, .06, .16, 6000)
+
+
+def rollpin(k):
+    s = .64
+    e = np.sin(np.clip(T(s) / s, 0, 1) * np.pi) ** 1.2
+    wob = .72 + .28 * np.sin(TAU * 7.4 * T(s) + k)
+    x = lp(noise(s), 210) * 1.7 * wob + bp(noise(s), 260, 900) * .75 * wob + bp(noise(s), 1800, 5200) * .045 * slow(s, 50, .2, 1)
+    for q in (.22, .52, .80):
+        put(x, board(.10, 1.2, .1), q * s, .14)
+    return room(x * e, .12, .06, .16, 3500)
+
+
+@sfx(.34)
+def n_roll1():
+    """ไม้นวดแป้งกลิ้งบนโต๊ะไม้ เที่ยวไป"""
+    return rollpin(.5)
+
+
+@sfx(.34)
+def n_roll2(): return rollpin(2.6)
+
+
+@sfx(.36)
+def n_press():
+    """ฝ่ามือกดม้วนนุ่ม ๆ บนโต๊ะ"""
+    s = .8
+    return room((lp(noise(s), 260) * 1.3 * slow(s, 7, .4, 1) + bp(noise(s), 500, 1900) * .36 * slow(s, 24, .2, 1)) * swell(s, (0, 0), (.3, 1), (.7, .8), (1, 0)), .10, .05, .12, 3000)
+
+
+@sfx(.44)
+def n_pat():
+    """ฝ่ามือตบเนื้อ/แป้งเบา ๆ"""
+    s = .20
+    return room(lp(noise(s), 760) * dec(s, .017, .0012) * 1.5 + modal(s, [118, 205], [.030, .018], [1.0, .6]) + bp(noise(s), 700, 3800) * dec(s, .008, .0006) * .95, .12, .055, .15, 4000)
+
+
+@sfx(.40)
+def n_slap():
+    """แฮมแผ่นบางวางแปะ"""
+    s = .20
+    return room(bp(noise(s), 420, 3400) * dec(s, .013, .0008) + lp(noise(s), 420) * dec(s, .022) * 1.1 + bp(noise(s), 2500, 8000) * swell(s, (0, 0), (.1, .5), (.5, .12), (1, 0)) * .12, .10, .05, .13, 5000)
+
+
+@sfx(.24)
+def n_smear():
+    """พายปาดเห็ดชื้น ๆ"""
+    s = .52
+    return room((bp(noise(s), 380, 2100) * slow(s, 55, .3, 1) + .35 * grains(s, 420, 700, 3600, .0008, .003)) * swell(s, (0, 0), (.2, 1), (.7, .8), (1, 0)), .08, .04, .1, 4500)
+
+
+@sfx(.34)
+def n_scrape():
+    """ตะหลิวผัดในกระทะเหล็ก"""
+    s = .55
+    e = swell(s, (0, 0), (.2, 1), (.65, .75), (1, 0))
+    return room((bp(noise(s), 900, 4800) * slow(s, 48, .2, 1) * .8 + grains(s, 520, 900, 5200, .0006, .003) * .7) * e + modal(s, [468, 905, 1480, 2230], [.10, .08, .05, .03], [.10, .09, .07, .04]), .10, .05, .14, 6000)
+
+
+@sfx(.36)
+def n_slide():
+    """ถาดเหล็กเลื่อนบนอิฐเตาอบ"""
+    s = 1.05
+    e = swell(s, (0, 0), (.12, .9), (.6, .7), (1, 0))
+    x = bp(noise(s), 420, 5200) * slow(s, 65, .15, 1) * e
+    for f, a in ((610, .5), (1240, .45), (2070, .3), (3180, .2)):
+        x += bp(x, f * .985, f * 1.015) * a * 7
+    return room(x, .16, .10, .3, 4500)
+
+
+@sfx(.50, loop=True, rms=.05)
+def n_salt():
+    """เกลือโปรยลงเนื้อ"""
+    s = 2.6
+    return loopable(grains(s, 330, 3800, 12500, .00015, .0006, (.05, 1)) + bp(noise(s), 2600, 7000) * .018 * slow(s, 9, .2, 1), .3)
+
+
+@sfx(.30)
+def n_brush():
+    """แปรงทาเปียก ๆ"""
+    s = .50
+    return room((bp(noise(s), 700, 4600) * slow(s, 75, .25, 1) + bubbles(s, 30, 700, 1900, .003, .008) * .3) * swell(s, (0, 0), (.25, .9), (.6, 1), (1, 0)), .07, .04, .1, 5000)
+
+
+@sfx(.58, loop=True, rms=.06)
+def n_whisk():
+    """ตะกร้อตีไข่ในชามสเตนเลส"""
+    s = 2.4
+    x = bp(noise(s), 380, 2300) * (.35 + .65 * np.sin(TAU * 2.1 * T(s)) ** 2) * .32 + bubbles(s, 26, 350, 1100, .005, .014) * .35
+    q = .03
+    while q < s - .1:
+        k = R.uniform(.985, 1.015)
+        put(x, modal(.16, [1510 * k, 2470 * k, 4080 * k, 6350 * k], [.028, .022, .012, .007], [.8, .6, .35, .2], .5), q, R.uniform(.12, .5))
+        q += R.uniform(.085, .15)
+    return loopable(room(x, .10, .06, .15)[:N(s)], .35)
+
+
+@sfx(.40)
+def n_eggtap():
+    """ไข่เคาะขอบชาม"""
+    s = .34
+    return room(modal(s, [1890, 3310, 5240, 7450], [.055, .040, .022, .012], [.5, .4, .28, .15]) + bp(noise(s), 1800, 8000) * dec(s, .0022, .0003) * 1.4 + lp(noise(s), 900) * dec(s, .008) * .7, .10, .06, .15)
+
+
+@sfx(.40)
+def n_crack():
+    """เปลือกไข่แตก"""
+    y = np.zeros(N(.5))
+    for q in np.sort(R.uniform(0, .13, 15)):
+        put(y, bp(noise(.02), 1300, 8500) * dec(.02, R.uniform(.0012, .004), .0003), q, R.uniform(.3, 1))
+    put(y, bubbles(.22, 40, 320, 900, .006, .014) * dec(.22, .08) + bp(noise(.22), 500, 2200) * dec(.22, .05, .01) * .25, .12, .8)
+    return room(y, .10, .05, .14, 7000)
+
+
+@sfx(.44)
+def n_plop():
+    """ไข่แดงหล่นลงชาม"""
+    y = np.zeros(N(.45))
+    t = T(.10)
+    put(y, np.sin(TAU * (360 * t + 1500 * t * t)) * np.exp(-t / .020) * np.minimum(1, t / .002), .006)
+    put(y, lp(noise(.12), 1400) * dec(.12, .014, .001) * .8 + bubbles(.12, 60, 500, 1500, .003, .009) * .5, .0)
+    put(y, modal(.4, [1510, 2470, 4080], [.09, .06, .03], [.05, .04, .02]), .004)
+    return room(y, .10, .06, .15)
+
+
+@sfx(.40)
+def n_dump():
+    """เทของสับลงกระทะ"""
+    s = .9
+    e = swell(s, (0, 0), (.12, 1), (.6, .7), (1, 0))
+    y = np.zeros(N(s))
+    for q in np.sort(R.beta(1.6, 2.2, 95)) * (s - .08):
+        put(y, lp(noise(.05), R.uniform(500, 1500)) * dec(.05, R.uniform(.005, .012), .0008), q, R.uniform(.25, 1))
+    return room(y * 1.4 + bp(noise(s), 700, 3200) * e * .10, .10, .05, .14, 5000)
+
+
+# ---------------------------------------------------------------- มือ ผ้า ใบไม้ เดิน
+def leaves(s, bursts, lo, hi, dens):
+    y = np.zeros(N(s))
+    for at, L, g in bursts:
+        put(y, (bp(noise(L), lo, hi) * slow(L, 45, .1, 1) * .55 + grains(L, dens, lo, hi, .0004, .002)) * bell_env(L, .4, 1.2), at, g)
+    return y
+
+
+@sfx(.32)
+def n_rustle(): return room(leaves(.95, ((.0, .32, 1.), (.24, .38, .7), (.55, .36, .45)), 1300, 8500, 420), .08, .05, .12, 7000)
+@sfx(.30)
+def n_leaf(): return room(leaves(1.0, ((.0, .30, .8), (.30, .45, 1.), (.68, .30, .4)), 700, 4800, 300) + lp(noise(1.0), 350) * swell(1.0, (0, 0), (.4, .5), (1, 0)) * .4, .08, .05, .12, 5000)
+
+
+@sfx(.30)
+def n_film():
+    """ฟิล์มใส: กรอบแกรบเป็นช่วง ๆ"""
+    s = 1.05
+    e = np.clip(slow(s, 13) * 2.2 - .75, 0, 1) * swell(s, (0, .3), (.2, 1), (.7, .8), (1, 0))
+    return room((grains(s, 1700, 1700, 11500, .00025, .0016, (.05, 1)) + bp(noise(s), 2500, 9000) * .10) * e, .07, .04, .1, 9000)
+
+
+@sfx(.30)
+def n_twist():
+    """บิดปลายฟิล์มแน่น ๆ หนึ่งที"""
+    s = .56
+    e = np.clip(slow(s, 22) * 1.7 - .35, 0, 1) * swell(s, (0, .1), (.35, 1), (.75, .9), (1, 0))
+    return room((grains(s, 2100, 2000, 12000, .0002, .0013, (.05, 1)) + bp(noise(s), 2800, 9000) * .12) * e, .07, .04, .1, 9000)
+
+
+@sfx(.20)
+def n_cloth():
+    s = .7
+    return room(bp(noise(s), 260, 2300) * slow(s, 17, .1, 1) * swell(s, (0, 0), (.3, 1), (.65, .5), (1, 0)), .07, .04, .1, 3500)
+
+
+@sfx(.28)
+def n_pick():
+    """หยิบเห็ด: ปลายนิ้วเสียดผิวนุ่ม"""
+    y = np.zeros(N(.4))
+    put(y, bp(noise(.10), 900, 4200) * bell_env(.10, .4, 1.2) * slow(.10, 80, .3, 1), .0, .7)
+    put(y, lp(noise(.07), 700) * dec(.07, .012) * 1.6, .10)
+    put(y, bp(noise(.09), 1500, 6000) * bell_env(.09, .3, 1.4), .15, .35)
+    return room(y, .07, .04, .1)
+
+
+@sfx(.42)
+def n_drop():
+    """ของหล่นลงตะกร้า ทับผัก"""
+    y = np.zeros(N(.5))
+    put(y, lp(noise(.10), 620) * dec(.10, .018, .0015) * 2.4, .0)
+    put(y, leaves(.34, ((.0, .20, 1.), (.12, .20, .5)), 1500, 8000, 380), .008, .55)
+    put(y, modal(.05, [720, 1460, 2600], [.008, .006, .004], [.5, .4, .2], .5), .03, .5)
+    return room(y, .08, .05, .12)
+
+
+def step(k):
+    y = np.zeros(N(.34))
+    put(y, lp(noise(.09), 480) * dec(.09, .013, .001) * 2.2 + modal(.09, [94 * k, 170 * k], [.022, .014], [.9, .5]), .0)
+    put(y, bp(noise(.12), 900, 5200) * bell_env(.12, .25, 1.4) * slow(.12, 60, .3, 1), .028, .62)
+    put(y, grains(.10, 150, 1800, 7000, .0005, .0018), .06, .35)
+    return air(y, .12, .35)
+
+
+@sfx(.34)
+def n_step1(): return step(1.0)
+@sfx(.34)
+def n_step2(): return step(1.13)
+
+
+# ---------------------------------------------------------------- กิน
+@sfx(.30)
+def n_stab():
+    """ส้อมจิ้มเนื้อนุ่ม"""
+    y = np.zeros(N(.4))
+    put(y, bp(noise(.09), 320, 1900) * bell_env(.09, .5, 1.1) + bubbles(.09, 60, 400, 1100, .003, .008) * .5, .0)
+    put(y, modal(.3, [2410, 4630, 6900], [.05, .035, .02], [.28, .2, .1], .1), .085)
+    return room(y, .10, .05, .15)
+
+
+@sfx(.26)
+def n_cut():
+    """มีดเลื่อยเนื้อบนจาน ไป-กลับ"""
+    s = .667
+    y = (bp(noise(s), 700, 3600) * slow(s, 60, .25, 1) * .5 + grains(s, 380, 1800, 7000, .0004, .002) * .55) * (np.sin(np.pi * 2 * T(s) / s) ** 2) ** .7
+    return room(y + modal(s, [2050, 3980], [.05, .03], [.05, .03]), .09, .05, .14)
+
+
+@sfx(.40)
+def n_bite():
+    """กัดแป้งพายกรอบ"""
+    y = np.zeros(N(.42))
+    put(y, grains(.13, 1500, 900, 7000, .0006, .003, (.1, 1)) * bell_env(.13, .3, 1.), .0, 1.)
+    put(y, lp(noise(.08), 520) * dec(.08, .018, .002), .01, 1.3)
+    put(y, grains(.16, 500, 900, 4500, .0006, .0025) * bell_env(.16, .3, 1.2), .17, .4)
+    return room(y, .06, .04, .1, 5000)
+
+
+def chew(k, g):
+    s = .46
+    return room(lp(bp(noise(s), 240, 1500) * (bell_env(s, .22, 2.) + .55 * np.roll(bell_env(s, .22, 2.), N(.20))) * slow(s, 70, .35, 1) + g * lp(grains(s, 300, 700, 3500, .0008, .003), 2600) * bell_env(s, .25, 2.), 2600 * k) * np.minimum(1, (s - T(s)) / .12), .05, .03, .08, 3000)
+
+
+@sfx(.26)
+def n_chew1(): return chew(1., .9)
+@sfx(.26)
+def n_chew2(): return chew(.85, .5)
+
+
+def breath(s, forms, e, hiss=.25):
+    x = noise(s)
+    return (sum(bp(x, f * .82, f * 1.2) * a for f, a in forms) + bp(x, 2500, 6500) * hiss * .3) * e
+
+
+@sfx(.17)
+def n_sigh():
+    """ถอนหายใจอิ่ม ๆ เบา ๆ"""
+    s = 1.25
+    return room(breath(s, ((640, 1.), (1150, .7), (2500, .25)), swell(s, (0, 0), (.18, 1), (.5, .55), (1, 0))), .08, .05, .12, 4000)
+
+
+@sfx(.20)
+def n_sniff():
+    """สูดกลิ่นหอม"""
+    s = 1.15
+    u = T(s) / s
+    x = noise(s)
+    return room((bp(x, 900, 2300) * (1 - u) + bp(x, 1700, 3900) * u) * swell(s, (0, 0), (.15, .35), (.62, 1), (.80, .7), (.92, 0), (1, 0)), .06, .04, .1, 5000)
+
+
+@sfx(.55, loop=True, rms=.04)
+def n_crackle():
+    """แป้งพายร้อน ๆ เพิ่งออกจากเตา ลั่นเปาะแปะเบา ๆ"""
+    s = 3.2
+    return np.stack([loopable(room(grains(s, 42, 1800, 8500, .0004, .0022, (.05, 1)), .10, .05, .12, 7000)[:N(s)], .3) for _ in (0, 1)], 1)
+
+
+@sfx(.24)
+def n_ice():
+    """น้ำแข็งกระทบแก้ว"""
+    y = np.zeros(N(.7))
+    for q, k, g in ((.0, 1., 1.), (.085, 1.13, .6), (.21, .94, .75), (.30, 1.2, .3)):
+        put(y, modal(.35, [2620 * k, 4870 * k, 7350 * k, 9900 * k], [.055, .040, .024, .012], [1, .6, .35, .2], .2), q, g)
+    return room(y, .10, .06, .16)
+
+
 def finish(x, rms):
     if x.ndim == 1:
         x = hp(x, 45)
     x = x / np.abs(x).max() * .89
     if rms:
         x = x / x.std() * rms
-        x = np.tanh(x * 1.0 / .9) * .9
+        x = np.tanh(x / .9) * .9
     else:   # หางเสียงเฟดให้จบสนิท
         n = min(len(x) // 5, N(.05))
         x[-n:] *= np.linspace(1, 0, n) if x.ndim == 1 else np.linspace(1, 0, n)[:, None]

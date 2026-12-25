@@ -22,7 +22,7 @@ export const start = [
       if (t > 1.9) h.body({ head: [0, 0, .05 * Math.sin(t * 2.4)] }); S.shadowBox([0, 1.02, .38], .72); S.light([-.45, 1, .62]);
     },
     cams: [[0, (S, t, l) => front(S, [0, TOP + .30, .28], { a: -.12, d: 1.42, h: .50, fov: 39, push: .10, l: l / 3.5 })]],
-    cues: [[.92, 'thud', { gain: .5 }], [.95, 'creak', { gain: .4 }]],
+    cues: [[-.35, 'amb_home', { dur: 142.6 }], [.90, 'n_thud', { gain: .8 }], [.92, 'n_creak', { gain: .8 }], [1.35, 'n_cloth', { gain: .5 }]],
   },
   {
     id: 'lay', name: 'เรียงวัตถุดิบ', dur: 3, set: 'kitchen',
@@ -35,6 +35,6 @@ export const start = [
       S.shadowBox([0, .92, .46], .60); S.light([-.55, 1, .62]);
     },
     cams: [[0, (S, t) => eyes(S, [0, TOP, .515], 50)]],
-    cues: [[.80, 'pat', { gain: .5 }], [1.0, 'cloth', { gain: .25 }]],
+    cues: [[.82, 'n_pat', { gain: .7, rate: .9 }], [1.1, 'n_cloth', { gain: .5 }]],
   },
 ];

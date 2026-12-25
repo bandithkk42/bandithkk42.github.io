@@ -59,7 +59,7 @@ export const finale = [
       [0, (S, t) => eyes(S, [lerp(-1.72, -1.88, seg(t, .4, 1.8)), .88, OV[2]], 52)],
       [2.25, (S, t, l) => { S.R.look.soft = 2; return S.camera([-2.275 + .02 * l, 1.035, 1.02], [-1.30, 1.085, 1.02], 58, { hand: .25 }); }],
     ],
-    cues: [[0, 'fire', { dur: 4.75, gain: .8 }], [.9, 'scrape', { gain: .6 }], [1.75, 'clack', { gain: .5 }]],
+    cues: [[0, 'n_fire', { dur: 4.75, gain: 1.25 }], [.86, 'n_slide'], [1.78, 'n_pan', { gain: .22, rate: 1.35 }], [2.0, 'n_cloth', { gain: .5 }]],
   },
   {
     id: 'bake', name: 'อบจนเหลืองทอง', dur: 4, set: 'kitchen',
@@ -68,7 +68,7 @@ export const finale = [
       S.shadowBox([-1.98, .95, 1.02], .40); S.light([.60, 1, .62]);
     },
     cams: [[0, (S, t, l) => { S.R.look.soft = 1.5; return S.camera([-1.56 - .05 * l / 4, 1.095, 1.165], [-2.005, .885, 1.01], 44 - 1.2 * l, { hand: .2 }); }]],
-    cues: [[0, 'fire', { dur: 4, gain: 1 }], [1.2, 'sizzle', { dur: 2.8, gain: .30 }]],
+    cues: [[0, 'n_fire', { dur: 4, gain: 1.6 }], [1.2, 'n_sizzle', { dur: 2.8, gain: .22 }], [1.8, 'n_crackle', { dur: 2.2, gain: .8 }]],
   },
   {
     id: 'sauce', name: 'เคี่ยวซอส', dur: 4.5, set: 'kitchen',
@@ -83,7 +83,7 @@ export const finale = [
       [0, (S, t, l) => front(S, [PAN[0] + .010, INPAN + .030, PAN[2]], { a: .22, d: .60, h: .52, fov: 36, push: .08, l: l / 2.2 })],
       [2.2, (S, t) => eyes(S, [PAN[0] + .005, INPAN + .03, PAN[2] + .01], 42)],
     ],
-    cues: [[0, 'fire', { dur: 4.5, gain: .3 }], [0, 'simmer', { dur: 4.5, gain: .8 }], ...[.3, 1.05, 1.8, 2.55].map((x, i) => [x, 'stir', { gain: .5, rate: 1 + .06 * (i % 2) }])],
+    cues: [[0, 'n_fire', { dur: 4.5, gain: .5 }], [0, 'n_simmer', { dur: 4.5 }], ...[.08, .83, 1.58, 2.33].map((x, i) => [x, 'n_stir', { rate: 1 + .05 * (i % 2) }]), [3.45, 'n_pour', { dur: .95, gain: .35, rate: 1.1 }]],
   },
   {
     id: 'aspa', name: 'ผัดหน่อไม้ฝรั่ง', dur: 3.5, set: 'kitchen',
@@ -95,7 +95,7 @@ export const finale = [
       S.fx.sizzle(t, [PAN[0], INPAN + .006, PAN[2]], .10, 1, { h: .045 }); S.fx.steam(t, [PAN[0], INPAN + .03, PAN[2]], { n: 10, r: .08, rise: .32, size: .028, alpha: .18 }); S.shadowBox([-.45, 1.0, .40], .66); S.light([-.35, 1, .66]);
     },
     cams: [[0, (S, t, l) => front(S, [PAN[0] + .005, INPAN + .025, PAN[2]], { a: -.22, d: .60, h: .50, fov: 36, push: .10, l: l / 3.5 })]],
-    cues: [[0, 'fire', { dur: 3.5, gain: .3 }], [0, 'sizzle_hit', { gain: .6 }], [0, 'sizzle', { dur: 3.5, gain: .7 }]],
+    cues: [[0, 'n_fire', { dur: 3.5, gain: .5 }], [0, 'n_sizzle', { dur: 3.5, gain: .75 }], [1.25, 'n_salt', { dur: 2.0, gain: .4 }], ...[.3, 1.5, 2.7].map((x, i) => [x, 'n_scrape', { gain: .35, rate: 1.1 + .05 * i }])],
   },
   {
     id: 'out', name: 'หอมออกจากเตา', dur: 5, step: 0, set: 'kitchen',
@@ -114,7 +114,7 @@ export const finale = [
       [0, (S, t) => eyes(S, [lerp(-1.86, -1.62, seg(t, .5, 1.8)), .88, OV[2]], 52)],
       [2.25, (S, t, l) => front(S, [0, TOP + .27, .30], { a: .10, d: 1.36, h: .46, fov: 40, push: .10, l: l / 2.75 })],
     ],
-    cues: [[0, 'fire', { dur: 2.25, gain: .8 }], [.6, 'scrape', { gain: .6 }], [3.1, 'thud', { gain: .5 }], [2.3, 'crackle', { dur: 2.5, gain: .5 }]],
+    cues: [[0, 'n_fire', { dur: 2.25, gain: 1.25 }], [.58, 'n_slide'], [3.08, 'n_thud', { gain: .7 }], [3.09, 'n_pan', { gain: .25, rate: .92 }], [.6, 'n_crackle', { dur: 4.4, gain: 1 }]],
   },
   {
     id: 'slice', name: 'หั่น', dur: 6, set: 'kitchen',
@@ -123,7 +123,7 @@ export const finale = [
       [0, (S, t, l) => front(S, [-.045, BT + .075, .45], { a: -.46, d: .80, h: .34, fov: 36, push: .08, l: l / 3.6 })],
       [3.6, (S, t, l) => front(S, [lerp(-.05, -.035, l / 2.4), BT + .040, .46], { a: -.52 + .10 * l / 2.4, d: .56, h: .30, fov: 34, push: .10, l: l / 2.4 })],
     ],
-    cues: [[.35, 'saw', { dur: .8 }], [1.2, 'clack', { gain: .4 }], [1.55, 'saw', { dur: .72, rate: 1.05 }], [2.6, 'plop', { rate: .8, gain: .5 }], [2.65, 'saw', { dur: .68, rate: 1.1 }], [3.65, 'plop', { rate: .85, gain: .5 }]],
+    cues: [[.30, 'n_saw', { dur: .80 }], [1.12, 'n_chop1', { gain: .5 }], [1.55, 'n_saw', { dur: .70, rate: 1.03 }], [2.26, 'n_chop2', { gain: .5 }], [2.51, 'n_fall'], [2.65, 'n_saw', { dur: .65, rate: .97 }], [2.68, 'n_fall', { gain: .3, rate: 1.1 }], [3.31, 'n_chop3', { gain: .5 }], [3.56, 'n_fall', { rate: .95 }], [3.73, 'n_fall', { gain: .3, rate: 1.05 }], [3.8, 'n_crackle', { dur: 2.2, gain: .7 }]],
   },
   {
     id: 'plate', name: 'จัดจาน', dur: 8.5, set: 'kitchen',
@@ -148,6 +148,6 @@ export const finale = [
       [4.75, (S, t, l) => front(S, [-.030, TOP + .080, .465], { a: .14, d: .80, h: .38, fov: 36, push: .10, l: l / 2.25 })],
       [7.0, (S, t, l) => front(S, [0, TOP + .060, .46], { a: -.24, d: .60, h: .34, fov: 36, push: .06, l: l / 1.5 })],
     ],
-    cues: [[.52, 'plop', { gain: .5 }], [2.0, 'plop', { rate: .85, gain: .45 }], [3.1, 'plop', { rate: .9, gain: .45 }], [4.3, 'tick', { rate: 1.2, gain: .5 }], [5.15, 'pour', { dur: 1.5, gain: .5 }], [7.85, 'pat', { rate: 1.4, gain: .3 }]],
+    cues: [[.50, 'n_splat'], [1.98, 'n_place'], [3.08, 'n_place', { rate: 1.05 }], [4.28, 'n_tick', { gain: .8 }], [4.31, 'n_tick', { gain: .45, rate: 1.12 }], [5.14, 'n_pour', { dur: 1.48, gain: .8 }], [6.92, 'n_place', { gain: .25, rate: .8 }], [7.84, 'n_pick', { gain: .35, rate: 1.2 }]],
   },
 ];

@@ -10,7 +10,7 @@ try {
   const R = new Renderer(document.getElementById('c')); R.setSize(W, H);
   const S = await openStage(R, ep); await S.load(ep.load);
   const D = new Director(S, ep), gl = R.gl.getContext(), buf = new Uint8Array(W * H * 4);
-  window.INFO = { duration: D.duration, title: ep.title, cues: D.cues() };
+  window.INFO = { duration: D.duration, title: ep.title, loud: ep.loud ?? -14, cues: D.cues() };
   /** ถ่ายเฟรม a..b-1 แล้วส่งพิกเซลดิบกลับไปให้ ffmpeg */
   window.shoot = async (seg, a, b) => {
     const t0 = performance.now(); let last = '';
