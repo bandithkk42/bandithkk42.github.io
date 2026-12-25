@@ -254,9 +254,20 @@ export function toon(o = {}) {
   m.name = o.name ?? 'toon'; m.userData.toon = o; return m;
 }
 
-/** ผูกรหัสชิ้นให้เมช (วัสดุใช้ร่วมกันได้) */
-export function tag(mesh, code) {
-  const r = mesh.userData.rid = code ?? newRegion();
-  mesh.onBeforeRender = (_, __, ___, ____, m) => { if (m.uniforms?.uRid) { m.uniforms.uRid.value = r; m.uniformsNeedUpdate = true; } };
+/** ผูกรหัสชิ้นให้เมช (วัสดุใช้ร่วมกันได้)  leaf = ขนาดใบ (เมตร) ของพืชใบฝอย: ยิ่งไกลเส้นยิ่งบาง ไม่รวมกันเป็นก้อนดำ */
+export function tag(mesh, code, leaf = 0) {
+  const r = mesh.userData.rid = code ?? newRegion(); let keep = 1;
+  mesh.onBeforeRender = (_, __, cam, ____, m) => {
+    const u = m.uniforms; if (!u?.uRid) return; u.uRid.value = r; m.uniformsNeedUpdate = true;
+    if (leaf) { keep = u.uLineW.value; u.uLineW.value = keep * leafLine(mesh, cam, leaf); }
+  };
+  if (leaf) mesh.onAfterRender = (_, __, ___, ____, m) => { if (m.uniforms?.uLineW) m.uniforms.uLineW.value = keep; };
   return mesh;
 }
+const _c = new Vector3();
+/** น้ำหนักเส้นตามขนาดใบบนจอ (หน่วย = ความหนาเส้น) */
+export function leafLine(mesh, cam, leaf) {
+  const z = -_c.setFromMatrixPosition(mesh.matrixWorld).applyMatrix4(cam.matrixWorldInverse).z, n = leaf * mesh.matrixWorld.getMaxScaleOnAxis() * cam.projectionMatrix.elements[5] / 2 / Math.max(z, .05) / .0023, k = Math.min(1, Math.max(0, (n - LEAF[0]) / (LEAF[1] - LEAF[0])));
+  return LEAF[2] + (1 - LEAF[2]) * k * k * (3 - 2 * k);
+}
+export const LEAF = [1.8, 5.5, .22];

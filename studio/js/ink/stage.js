@@ -16,6 +16,7 @@ const { Vector3 } = THREE;
 const lerp = (a, b, k) => a + (b - a) * k, EXTRA = { saturation: 1.03, contrast: 1.02, exposure: 1, vignette: .16, fade: 0, fadeColor: [0, 0, 0], flash: 0, iris: 1, irisX: .5, irisY: .5, irisColor: [0, 0, 0], grain: 0, tint: [1, 1, 1], focus: 1, aperture: 0, maxCoc: 0 };
 const defaults = () => ({ ...InkPass.defaults(), ...EXTRA });
 
+const LEAFY = { thyme: .004, rosemary: .004, herbs: .006, herbs2: .006 };      // พืชใบฝอย: ขนาดใบ (เมตร)
 export class InkStage extends Stage {
   constructor(R, assets) {
     super(R, assets); this.isInk = true; this.grips = INKGRIPS;
@@ -27,7 +28,7 @@ export class InkStage extends Stage {
   }
   prop(name, key = name) {
     if (this.items[key]?.name !== name) { const n = this.assets.lib[name]; if (n) smoothNode(n); } const p = super.prop(name, key);
-    if (!p.rid) { p.rid = newRegion(); p.o.traverse(o => { if (o.isMesh) tag(o, p.rid); }); } return p;      // รหัสชิ้นหายไปตอนก๊อปปี้โมเดล: ผูกใหม่ชิ้นละรหัส ของที่แตะกันจะได้มีเส้นขอบครบ
+    if (!p.rid) { p.rid = newRegion(); p.o.traverse(o => { if (o.isMesh) tag(o, p.rid, LEAFY[name]); }); } return p;      // รหัสชิ้นหายไปตอนก๊อปปี้โมเดล: ผูกใหม่ชิ้นละรหัส ของที่แตะกันจะได้มีเส้นขอบครบ
   }
   makeFX() { return new InkFX(this); }
   makeFood() { return new InkFood(this); }
