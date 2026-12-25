@@ -756,7 +756,7 @@ def export(path, roots, anim=False, skins=True, morph=True, img='WEBP', quality=
     bpy.context.view_layer.objects.active = roots[0]
     kw = dict(filepath=path, export_format='GLB', use_selection=True, export_apply=False, export_yup=True,
               export_animations=anim, export_skins=skins, export_morph=morph, export_extras=True,
-              export_image_format=img, export_image_quality=quality, export_cameras=False, export_lights=False)
+              export_image_format=img, export_image_quality=quality, export_cameras=False, export_lights=False, export_attributes=True)
     props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
     if 'export_vertex_color' in props:
         kw['export_vertex_color'] = 'ACTIVE'
