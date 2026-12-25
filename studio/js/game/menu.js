@@ -4,6 +4,8 @@ import * as A from '../acting.js';
 import { el, icon, ibtn, mmss } from './ui.js';
 import { EMOTES } from './roam.js';
 const { lerp, seg, smooth, E } = U;
+/** คำในวงเล็บไม่ถูกตัดขึ้นบรรทัดใหม่กลางคำ */
+const nb = s => s.split(/(\([^)]*\))/).filter(Boolean).map(q => q[0] === '(' ? el('span.nb', {}, q) : q);
 
 export class Menu {
   constructor(app) { this.app = app; }
@@ -14,7 +16,7 @@ export class Menu {
       el('div.logo', {}, el('b', {}, 'โลกจิ๋ว'), el('span', {}, 'สตูดิโอ')),
       el('div.m-side', {}, app.soundButton(), ibtn('gear', 'ตั้งค่า', () => app.settings()), el('claude-share', { hidden: true }, ibtn('share', 'แชร์เกม', () => { })), document.documentElement.requestFullscreen ? ibtn('full', 'เต็มจอ', () => app.fullscreen()) : null),
       el('div.m-list', {},
-        app.list.length > 1 ? el('div.eps', {}, ...app.list.map(q => el('button.ep' + (q.id === ep.id ? '.on' : ''), { onclick: () => q.id !== ep.id && app.open(q.id) }, el('img', { src: `episodes/${q.id}/${q.cover}`, alt: '' }), el('span', {}, q.title)))) : null,
+        app.list.length > 1 ? el('div.eps', {}, ...app.list.map(q => el('button.ep' + (q.id === ep.id ? '.on' : ''), { onclick: () => q.id !== ep.id && app.open(q.id) }, el('img', { src: `episodes/${q.id}/${q.cover}`, alt: '' }), el('span', {}, ...nb(q.title))))) : null,
         big('play', 'ดูคลิป', `${ep.title} · ${mmss(D.duration)} นาที`, ['watch'], '.red'),
         ep.play ? big('pad', 'เล่นเกม', ep.play.shop ? 'เดินตลาด แล้วลงมือทำเอง' : 'ลงมือทำเอง', ['play'], '.yellow') : null,
         big('walk', 'เดินเล่นอิสระ', 'เลือกตัวละคร เดิน เต้น อัดคลิป', ['free']),
