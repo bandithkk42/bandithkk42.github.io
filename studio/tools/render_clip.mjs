@@ -55,7 +55,7 @@ function mux() {
   if (miss.length) { console.error('ยังถ่ายไม่ครบ ขาดท่อน ' + miss.join(',')); process.exit(1); }
   const L = path.join(DIR, 'list.txt'); fs.writeFileSync(L, ids.map(i => `file '${seg(i)}'`).join('\n')); const au = opt('audio'), ss = ids[0] * SEG;
   run('ffmpeg', ['-y', '-loglevel', 'error', '-stats', '-f', 'concat', '-safe', '0', '-i', L, ...(au ? ['-ss', String(ss), '-i', path.resolve(au)] : []), '-map', '0:v', ...(au ? ['-map', '1:a', '-c:a', 'aac', '-b:a', '256k', '-ar', '48000'] : []),
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', opt('crf', '19'), ...(opt('maxrate') ? ['-maxrate', opt('maxrate'), '-bufsize', opt('maxrate').replace(/[\d.]+/, x => x * 2)] : []), '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', '-metadata', `title=${info.title ?? ep}`, '-shortest', OUT]);
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', opt('crf', '19'), ...(opt('maxrate') ? ['-maxrate', opt('maxrate'), '-bufsize', opt('maxrate').replace(/[\d.]+/, x => x * 2)] : []), '-profile:v', 'high', ...(W * H <= 1920 * 1088 ? ['-level', FPS > 30 ? '4.2' : '4.1', '-refs', '4'] : []), '-g', String(FPS * 2), '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-movflags', '+faststart', '-metadata', `title=${info.title ?? ep}`, '-shortest', OUT]);
   console.log('เสร็จ: ' + OUT + ' ' + (fs.statSync(OUT).size / 1e6).toFixed(1) + ' MB');
 }
 if (!has('mux-only')) await shoot();

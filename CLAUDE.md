@@ -15,7 +15,7 @@ Paths below are relative to `studio/`. First time on a machine: `bash tools/setu
 4. Check acting without rendering: `checkContinuity(D)` in `js/engine/continuity.js` lists hands and props that jump inside a shot.
 5. Music: `episodes/<id>/score.py` with `tools/musickit.py` writes `music.mp3`. New sounds: `tools/make_sfx.py [name]`.
 6. Render: `node tools/render_clip.mjs <id> --shoot-only` (resumable, 2 s segments in `.render/`; about 1.3 s per 1080x1920 frame on 4 CPU cores, so ~2 h for 3 minutes; run it in the background). Fix a part with `--redo 12-14,30-32`.
-7. Sound and file: `$PY tools/mix_audio.py <id>` (-14 LUFS), then `node tools/render_clip.mjs <id> --mux-only --audio .render/<id>-mix.wav --out <file>.mp4`. Other shapes: `--size 1920x1080`; cameras adapt by themselves.
+7. Sound and file: `$PY tools/mix_audio.py <id>` (-14 LUFS), then `node tools/render_clip.mjs <id> --mux-only --audio .render/<id>-mix.wav --crf 20 --maxrate 9M --out <file>.mp4` (3 minutes: 5 min of work, 110 MB). Make a second, smaller file with `--crf 25 --maxrate 6M`: TikTok's Android app is reported to refuse files over 72 MB. Other shapes: `--size 1920x1080`; cameras adapt by themselves.
 8. Look at a contact sheet of the finished file and at the first and last second before delivering.
 
 ## Rules of the engine
