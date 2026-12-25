@@ -4,6 +4,11 @@ import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI,
 // ------------------------------------------------------------ หั่นเห็ด
 const MC = [.035, BT, .470], MA = V(-.62, 0, .78).normalize(), MK = V(.78, 0, .62).normalize(), MS = 1.08, STEP = .0062, S0 = .016, RY = Math.atan2(MA.x, MA.z);
 const on = (s, y = 0, k = 0) => [MC[0] + MA.x * s + MK.x * k, MC[1] + y, MC[2] + MA.z * s + MK.z * k];
+/** มือซ้ายจับของที่หั่น: นิ้วชี้ตรงเข้าหาใบมีด ปลายนิ้วหลบหลังข้อนิ้ว ทั้งสี่นิ้วห่างใบมีดเท่ากัน (ไม่มีนิ้วล้ำระนาบมีด)  p = จุดที่ปลายนิ้วกด */
+const guide = (h, p, dip = .46) => h.hand('L', { p, f: [MA.x * .9, -dip, MA.z * .9], d: [-MA.x * dip, -.9, -MA.z * dip], pose: 'guide', anchor: 'touch', pole: h.dir(.8, -.35, -.3) });
+/** ความสูงผิวบน (เมตรจากเขียง) ที่ห่างกลางลูก s */
+const top = (T, s) => { s = Math.abs(s); let i = 1; while (i < T.length - 1 && s > T[i][0]) i++; const [a, b] = [T[i - 1], T[i]]; return lerp(a[1], b[1], clamp((s - a[0]) / (b[0] - a[0]), 0, 1)); }, GAP = .028;
+const CAP = [[0, .061], [.010, .060], [.020, .058], [.030, .054], [.035, .048], [.040, .041], [.046, .026]], BULB = [[0, .055], [.010, .055], [.020, .052], [.030, .048], [.035, .044], [.040, .040], [.046, .031]];
 /** แผ่นเห็ดที่หน้าตัดห่างกลางดอก s */
 const wide = s => Math.sqrt(Math.max(.12, 1 - (s / (.0385 * MS)) ** 2));
 export function sliceMushroom(S, t, { period = .8, pre = 3, t0 = .15 } = {}) {
@@ -20,8 +25,7 @@ export function sliceMushroom(S, t, { period = .8, pre = 3, t0 = .15 } = {}) {
   // มีด: ใบขนานระนาบตัด ปลายชี้มาทางกล้อง
   const pit = lerp(.07, .36, up), tip = on(sk + .0012, .004 + .050 * up, .092 + .012 * (1 - up)), kn = A.aimTool(S.prop('knife'), tip, [-MK.x, Math.tan(pit), -MK.z], .215, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.7, -.6, -.3) });
   // มือซ้าย: ปลายนิ้วกดหลังดอก ถอยตามมีด
-  const back = Math.min(sk - .016, -.002);
-  h.hand('L', { p: on(back - .012, .047, .016), f: h.dir(.30, -.42, .80), d: h.dir(.06, -.86, -.46), pose: 'claw', anchor: 'touch', pole: h.dir(.8, -.5, -.2) });
+  guide(h, on(sk - GAP, top(CAP, sk - GAP) - .001));
   return h;
 }
 // ------------------------------------------------------------ หั่นหอมแดงเป็นแว่น (แกนนอนตามแนวตัด)
@@ -35,7 +39,7 @@ function sliceShallot(S, t, { period = .5, pre = 4, t0 = .1, step = .0050, s0 = 
   [[.150, .560, 1.9], [.118, .612, 2.7], [.178, .628, .4]].forEach(([x, z, r], i) => S.prop('shallot', 'sw' + i).at(x, BT + .019, z).rot(1.35, r, 0).size(1.02));
   [[.196, .500], [.214, .528], [.186, .530]].forEach(([x, z], i) => S.prop('garlic', 'gc' + i).at(x, BT, z).rot(.3 * i, i * 1.7, 0).size(.62));
   const pit = lerp(.05, .30, up), tip = os(sk + .0012, -.0265 + .004 + .042 * up, .092), kn = A.aimTool(S.prop('knife'), tip, [-MK.x, Math.tan(pit), -MK.z], .215, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.7, -.6, -.3) });
-  const back = Math.min(sk - .012, .002); h.hand('L', { p: os(back - .010, .026, .014), f: h.dir(.24, -.46, .80), d: h.dir(.02, -.84, -.50), pose: 'claw', anchor: 'touch', pole: h.dir(.8, -.5, -.2) });
+  guide(h, os(sk - GAP, top(BULB, sk - GAP) - .0275));
 }
 // ------------------------------------------------------------ สับให้ละเอียด
 function mince(S, t) {
@@ -77,7 +81,7 @@ export const veg = [
   { id: 'saute', name: 'ผัดเห็ดให้แห้ง', dur: 7, set: 'kitchen', act: saute,
     cams: [
       [0, (S, t, l) => front(S, [PAN[0] + .035, INPAN + .085, PAN[2]], { a: .16, d: .80, h: .52, fov: 36, push: .08, l: l / 2.4 })],
-      [2.4, (S, t) => eyes(S, [PAN[0] + .005, INPAN + .01, PAN[2] + .015], 44)],
+      [2.4, (S, t) => eyes(S, [PAN[0] - .026, INPAN + .01, PAN[2] + .005], 50)],
       [4.6, (S, t, l) => front(S, [PAN[0], INPAN + .030, PAN[2]], { a: -.24, d: .60, h: .46, fov: 36, push: .06, l: l / 2.4 })],
     ],
     cues: [[0, 'n_fire', { dur: 7, gain: .55 }], [.78, 'n_dump', { gain: .9 }], [1.45, 'n_dump', { gain: .6, rate: 1.08 }], [.92, 'n_sizzle_hit', { gain: .8 }], [1.0, 'n_sizzle', { dur: 6, gain: .7 }], ...[0, 1, 2, 3, 4, 5].map(i => [2.55 + i * .683, 'n_scrape', { gain: .75, rate: 1 + .06 * (i % 3) }])]},

@@ -78,8 +78,8 @@ export class InkFood extends Food {
   sheet(geo, mat) { const s = new Sheet(this.S, geo, mat); s.m.castShadow = !mat.transparent; tag(s.m); return s; }
   slices(name, items, roll, { drop = .22 } = {}) {
     const L = this.once('slices_' + name, () => []), src = this.mesh(name);
-    items.forEach((q, i) => { if (q.drop !== undefined && q.drop <= 0) return; const s = L[i] ??= this.sheet(src.geometry, src.material), c = Math.cos(q.ry ?? 0), n = Math.sin(q.ry ?? 0), k = q.drop ?? 1, up = drop * (1 - E.in(k)), fl = 1 - k;
-      s.set((x, y, z) => { const X = x * c + z * n, D = -x * n + z * c; return [q.x + X * (q.sx ?? 1), q.d + D * (q.sz ?? 1), (q.h ?? 0) + (q.tile ? q.tile[0] * (.5 - X / .135) + q.tile[1] * (.5 - D / .083) + (y + .002) * (.18 + .82 * fl) : y * (.30 + .70 * fl)) + up + fl * (.02 * Math.sin(X * 40 + fl * 9) + .3 * X * fl)]; }, roll); });      // tile = เอียงซ้อนแบบกระเบื้อง แผ่นไม่ทะลุกัน
+    items.forEach((q, i) => { if (q.drop !== undefined && q.drop <= 0) return; const s = L[i] ??= this.sheet(src.geometry, src.material), c = Math.cos(q.ry ?? 0), n = Math.sin(q.ry ?? 0), k = q.drop ?? 1, up = drop * (1 - E.in(k)), fl = 1 - k, a = q.lift, sag = a ? a[3] : 0;
+      s.set((x, y, z) => { const X = x * c + z * n, D = -x * n + z * c; return [q.x + X * (q.sx ?? 1) + (a ? a[0] : 0), q.d + D * (q.sz ?? 1) + (a ? a[2] : 0), (q.h ?? 0) + (q.tile ? q.tile[0] * (.5 - X / .135) + q.tile[1] * (.5 - D / .083) + (y + .002) * (.18 + .82 * fl) : y * (.30 + .70 * fl)) + up + fl * (.02 * Math.sin(X * 40 + fl * 9) + .3 * X * fl) + (a ? a[1] - sag * (Math.max(0, 1 - (x / .054) ** 2) + .55 * (z / .0415) ** 2) : 0)]; }, roll); });      // tile = เอียงซ้อนแบบกระเบื้อง แผ่นไม่ทะลุกัน  lift = [x, สูง, z, หย่อน] ตอนถืออยู่ในมือ
   }
   spread({ w = .25, d = .32, h = .0046, base = .0050, k = 1, seed = 1, colors = ['#4a3020', '#6d4a30', '#8f6846'], uv = 1 }, roll) {
     const s = this.once('spread', () => { const g = gridGeo(58, 74), P = g.attributes.position; g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([...Array(P.count)].flatMap((_, i) => [P.getX(i) * uv, P.getZ(i) * uv * 1.25])), 2));

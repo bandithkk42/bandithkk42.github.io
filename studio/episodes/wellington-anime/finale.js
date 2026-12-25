@@ -13,16 +13,16 @@ const fireGlow = (S, t, k = 1) => { const f = .5 + .5 * Math.sin(t * 9.1) * Math
 const ovenFire = (S, t) => { S.prop('coals', 'oc').at(-2.19, .752, .875).size(.9, 1, .75); S.prop('coals', 'oc2').at(-2.21, .748, 1.17).size(.7, 1, .62); S.fx.flames(t, [-2.20, .830, .875], .055, 1, { n: 8, size: .036, depth: .03 }); S.fx.flames(t, [-2.22, .826, 1.17], .04, .8, { n: 6, size: .028, depth: .03, seed: 5 }); };
 
 // ------------------------------------------------------------ หั่น: ก้อนหันหน้าตัดไปทางมือขวา (-x)
-const Z = .46, C = [[-.0875, .30, 1.15], [-.058, 1.55, 2.30], [-.030, 2.65, 3.35]];
+const Z = .46, KL = 1.32, C = [[-.0875, .30, 1.15], [-.058, 1.55, 2.30], [-.030, 2.65, 3.35]];      // KL = มีดยาวพอให้มือที่จับด้ามอยู่หลังก้อน ไม่จมเข้าเนื้อ
 function slicing(S, t) {
   const h = cook(S, { x: .02, look: [-.05, BT + .04, .46], face: t > 3.9 ? 'happy' : 'down' }), f = i => E.bounce(seg(t, C[i][2] + .05, C[i][2] + .50)); slab(S, .02, .46);
   S.prop('cut_main').at(.051, BT, Z).rot(0, PI, 0); const e = E.out(seg(t, C[0][2], C[0][2] + .35)), gp = C.map(c => smooth(seg(t, c[1] + .12, c[2]))); S.prop('cut_end').at(-.109 - .013 * gp[0] - .050 * e, BT + .002 * gp[0] * (1 - e), Z - .012 * e).rot(0, PI - .30 * e, .10 * gp[0] * (1 - e));
   const lay = (n, x, k, dx, dz, g) => { const a = PI / 2 * .985 * k + .10 * g * (1 - k), hh = .014; return S.prop(n).at(x - .013 * g * (1 - k) - dx * k - hh * Math.sin(a), BT + hh * Math.sin(a) + .001 * k, Z + dz * k).rot(0, PI - .12 * k, -a, 'YXZ'); }; lay('slice_a', -.072, f(1), .016, .016, gp[1]); lay('slice_b', -.044, f(2), .008, -.004, gp[2]); if (f(2) > .05) S.items.slice_b.o.position.y += .030 * f(2);
   const ci = C.findIndex(c => t < c[2] + .02), i = ci < 0 ? 2 : ci, c = C[i], pv = C[i - 1];
   if (t < 3.6) {
-    const k = seg(t, c[1], c[2]), app = E.io(seg(t, c[1] - .28, c[1])), li = pv ? E.io(seg(t, pv[2] + .02, pv[2] + .27)) : 1, off = E.io(seg(t, 3.37, 3.6)), y = lerp(BT + .016, lerp(BT + .135, BT + .016, E.io(k)) + .05 * (1 - app), li) + .10 * off, sw = Math.sin(t * 25) * .026 * pulse(t, c[1], c[2], .08);
-    const kn = A.aimTool(S.prop('knife'), [(pv ? lerp(pv[0], c[0], li) : c[0]) - .06 * off, y, Z + .148 + sw], [-.10, .12 + .14 * (1 - k) * li, -1], .215); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.8, -.4, -.3) });
-    h.hand('L', { p: [.082, BT + .120, Z - .010], f: h.dir(-.42, -.28, .90), d: h.dir(.05, -1, -.20), pose: 'cup', anchor: 'palm', pole: h.dir(.8, -.4, -.3) });
+    const k = seg(t, c[1], c[2]), app = E.io(seg(t, c[1] - .28, c[1])), li = pv ? E.io(seg(t, pv[2] + .02, pv[2] + .27)) : 1, off = E.io(seg(t, 3.37, 3.6)), y = lerp(BT + .016, lerp(BT + .135, BT + .016, E.io(k)) + .05 * (1 - app), li) + .10 * off, sw = Math.sin(t * 25) * .015 * pulse(t, c[1], c[2], .08);
+    const kn = A.aimTool(S.prop('knife').size(1, 1.08, KL), [(pv ? lerp(pv[0], c[0], li) : c[0]) - .06 * off, y, Z + .100 + sw], [-.10, .12 + .14 * (1 - k) * li, -1], .215 * KL); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.8, -.4, -.3) });
+    h.hand('L', { p: [.078, BT + .0976, Z + .0544], f: [-.30, -.174, .985], d: [0, -.985, -.174], pose: 'cup', anchor: 'touch', pole: h.dir(.8, -.4, -.3) });      // ปลายนิ้วแตะผิวก้อนพอดี ไม่จม
   } else { rest(h, 'L', [.245, TOP + .018, .36]); rest(h, 'R', [-.245, TOP + .018, .34]); }
   S.fx.steam(t, [-.06, BT + .06, Z], { n: 9, r: .06, rise: .26, size: .026, alpha: .20 * seg(t, 1.1, 1.8) });
 }
@@ -56,7 +56,7 @@ export const finale = [
       ovenFire(S, t); fireGlow(S, t, t < 2.25 ? .45 : .85); S.shadowBox([-1.6, 1.05, 1.02], .85); S.light(t < 2.25 ? [.35, 1, .55] : [-.95, .35, .35]);
     },
     cams: [
-      [0, (S, t) => eyes(S, [lerp(-1.72, -1.88, seg(t, .4, 1.8)), .88, OV[2]], 52)],
+      [0, (S, t) => eyes(S, [lerp(-1.72, -1.88, seg(t, .4, 1.8)), .88, OV[2]], 59)],
       [2.25, (S, t, l) => { S.R.look.soft = 2; return S.camera([-2.275 + .02 * l, 1.035, 1.02], [-1.30, 1.085, 1.02], 58, { hand: .25 }); }],
     ],
     cues: [[0, 'n_fire', { dur: 4.75, gain: 1.25 }], [.86, 'n_slide'], [1.78, 'n_pan', { gain: .22, rate: 1.35 }], [2.0, 'n_cloth', { gain: .5 }]],
@@ -102,7 +102,7 @@ export const finale = [
     act(S, t) {
       if (t < 2.25) {
         const out = E.io(seg(t, .55, 1.75)), h = S.char('girl').at(SX, -.20 * (1 - E.io(seg(t, .9, 1.9))), OV[2], -PI / 2), tr = welly(S, [lerp(OV[0], -1.60, out), lerp(OV[1], .925, E.io(seg(t, 1.2, 1.9))), OV[2]], 1); h.body({ spine: [.26 - .14 * out, 0, 0], chest: [.20 - .10 * out, 0, 0], neck: [-.10, 0, 0], hz: .05 * (1 - out) }).lookAt([-1.75, .9, OV[2]], .85).face('happy');
-        mitts(S, h, tr, { side: .152, along: .10 }); const r = E.io(seg(t, .05, .5)); if (r < 1) for (const q of ['L', 'R']) { const to = h.snap(q), k = q === 'L' ? 1 : -1; h.hand(q, { p: [-1.52, .98, OV[2] + k * .20], f: h.dir(-k * .1, -.2, 1), d: h.dir(-k * .8, -.5, 0), pose: 'mitt', anchor: 'grip' }).ease(q, to, r); }
+        mitts(S, h, tr, { side: .152, along: .10 }); const r = E.io(seg(t, .05, .5)); if (r < 1) for (const q of ['L', 'R']) { const to = h.snap(q), k = q === 'L' ? 1 : -1; h.hand(q, { p: [-1.52, .98, OV[2] + k * .20], f: h.dir(-k * .1, -.2, 1), d: h.dir(-k * .8, -.5, 0), pose: 'mitt', anchor: 'grip' }).ease(q, to, 1 - r); }      // 0 = มือรออยู่หน้าเตา, 1 = จับถาด
         ovenFire(S, t); fireGlow(S, t, .5); S.fx.steam(t, tr.world(0, .11, 0), { n: 14, r: .11, rise: .34, size: .032, alpha: .30 }); S.shadowBox([-1.65, 1.05, 1.02], .85); S.light([.35, 1, .55]);
       } else {
         const u = t - 2.25, dn = E.io(seg(u, .1, .85)), h = cook(S, { lean: .02 + .10 * dn, z: .03, look: [0, TOP + .10, .5], w: .7, face: u < .9 ? 'smile' : 'happy' }), p = [0, lerp(.99, TOP, dn), lerp(.42, .50, dn)], tr = welly(S, p, 1); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1; S.hold(h, q, S.prop('mitt_' + q + '2')); h.hand(q, { p: [k * .222, p[1] + .006, p[2] - .02], f: h.dir(-k * .22, -.10, 1), d: h.dir(-k * .80, .55, 0), pose: 'mitt', anchor: 'grip', pole: h.dir(k * .8, -.5, -.3) }); }
@@ -111,7 +111,7 @@ export const finale = [
       }
     },
     cams: [
-      [0, (S, t) => eyes(S, [lerp(-1.86, -1.62, seg(t, .5, 1.8)), .88, OV[2]], 52)],
+      [0, (S, t) => eyes(S, [lerp(-1.86, -1.62, seg(t, .5, 1.8)), .88, OV[2]], 59)],
       [2.25, (S, t, l) => front(S, [0, TOP + .27, .30], { a: .10, d: 1.36, h: .46, fov: 40, push: .10, l: l / 2.75 })],
     ],
     cues: [[0, 'n_fire', { dur: 2.25, gain: 1.25 }], [.58, 'n_slide'], [3.08, 'n_thud', { gain: .7 }], [3.09, 'n_pan', { gain: .25, rate: .92 }], [.6, 'n_crackle', { dur: 4.4, gain: 1 }]],
@@ -144,7 +144,7 @@ export const finale = [
       S.fx.steam(t, [P[0], P[1] + .08, P[2]], { n: 8, r: .06, rise: .26, size: .026, alpha: .18 * seg(t, 1.8, 2.6) }); S.shadowBox([0, .95, .42], .62); S.light([-.45, 1, .62]);
     },
     cams: [
-      [0, (S, t) => eyes(S, [-.01, TOP + .02, .485], 46)],
+      [0, (S, t) => eyes(S, [-.034, TOP + .02, .475], 51)],
       [4.75, (S, t, l) => front(S, [-.030, TOP + .080, .465], { a: .14, d: .80, h: .38, fov: 36, push: .10, l: l / 2.25 })],
       [7.0, (S, t, l) => front(S, [0, TOP + .060, .46], { a: -.24, d: .60, h: .34, fov: 36, push: .06, l: l / 1.5 })],
     ],

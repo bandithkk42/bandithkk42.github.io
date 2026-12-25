@@ -56,7 +56,7 @@ export const pastry = [
       }
     },
     cams: [
-      [0, (S, t, l) => front(S, [-.012, TOP + .115, .45], { a: -.10, d: .98, h: .50, fov: 36, push: .10, l: l / 2.1 })],
+      [0, (S, t, l) => front(S, [lerp(-.056, -.006, E.io(seg(t, .72, 1.12))), TOP + .130, .45], { a: -.10, d: .98, h: .50, fov: 35, push: .10, l: l / 2.1 })],
       [2.1, (S, t) => eyes(S, [0, TOP + .02, .475], 42)],
     ],
     cues: [[.44, 'n_eggtap', { gain: .8 }], [.74, 'n_eggtap', { rate: .97 }], [1.03, 'n_crack'], [1.44, 'n_plop'], [2.1, 'n_whisk', { dur: 1.9 }]],
@@ -68,7 +68,7 @@ export const pastry = [
       S.prop('bowl_yellow', 'by').at(.30, TOP, .44); S.prop('eggwash').at(.30, TOP + .022, .44).size(.80, 1, .80); rest(h, 'L', [.236, TOP + .045, .39]);
     },
     cams: [
-      [0, (S, t) => eyes(S, [.01, TOP + .05, .52], 48)],
+      [0, (S, t) => eyes(S, [lerp(-.066, -.020, seg(t, .3, 2)), TOP + .05, .515], 49)],
       [2, (S, t, l) => front(S, [0, TOP + .085, .47], { a: -.24, d: .74, h: .34, fov: 36, push: .08, l: l / 2 })],
     ],
     cues: [.33, .98, 1.64, 2.29, 2.95].map((x, i) => [x, 'n_brush', { rate: .84 + .06 * (i % 2) }]),

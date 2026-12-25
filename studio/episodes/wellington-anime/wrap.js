@@ -2,8 +2,12 @@
 import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, cook, table, front, eyes, rest, pinch } from './common.js';
 
 const R0 = { x0: 0, y0: TOP + .0005, z0: .30, R: .0545, T: .0062 }, CY = R0.y0 + R0.T + R0.R, FLAT = { ...R0, s: -1 };
-const HK = .36, HT = .45;                                      // วางแฮมแถวละ HK วินาที เริ่มที่ HT
-const hams = (S, t, roll) => { const it = []; for (let r = 0; r < 6; r++) for (let c = 0; c < 2; c++) { const i = r * 2 + c; it.push({ x: (c - .5) * .112 + (r % 2 - .5) * .012, d: .035 + r * .052, h: .0004, tile: [.0014, .0032], ry: (((i * 7) % 5) - 2) * .03, drop: t === null ? 1 : seg(t, HT + r * HK, HT + .20 + r * HK) }); } S.food.slices('ham_slice', it, roll); };
+// วางแฮม: สองมือคีบปลายแผ่นละข้าง หยิบจากจานนอกจอ วางเกยแผ่นก่อนหน้า สามแผ่นสุดท้ายวางให้เห็นทีละแผ่น
+const LT = [.52, 1.42, 2.32], LAY = 9, ham = i => { const r = i >> 1, c = i % 2; return { x: (c - .5) * .112 + (r % 2 - .5) * .012, d: .035 + r * .052, h: .0004, tile: [.0014, .0032], ry: (((i * 7) % 5) - 2) * .03 }; };
+const AWAY = [-.07, .06, -.42], IN = [[0, AWAY], [.60, [-.006, .078, -.030]], [1, [0, 0, 0]]], OUT = [[0, [0, .004, 0]], [.28, [-.006, .050, -.040]], [1, AWAY]];
+/** มือ (และแผ่นแฮมที่ถือ) ห่างจากที่วางเท่าไร ณ เวลา t: j = แผ่นที่เท่าไรของมือ, held = ยังถืออยู่ */
+const layAt = t => { let j = 0; while (j < LT.length - 1 && t >= LT[j] + .46) j++; const held = t < LT[j], o = held ? path(seg(t, LT[j] - .44, LT[j]), IN) : path(seg(t, LT[j] + .10, LT[j] + .46), OUT); return { j, held, o }; };
+const hams = (S, t, roll) => { const a = t === null ? null : layAt(t), it = []; for (let i = 0; i < 12; i++) { const j = i - LAY, q = ham(i); if (a && j > a.j) continue; if (a && j === a.j && a.held) q.lift = [...a.o, .020 * smooth(a.o[1] / .03)]; it.push(q); } S.food.slices('ham_slice', it, roll); };
 const base = (S, t, sb = [0, .95, .48]) => { table(S, t); S.shadowBox(sb, .66); S.light([-.45, 1, .62]); };
 const PASTE = { w: .235, d: .300, colors: ['#4a2714', '#6f4122', '#96613a'] };
 
@@ -12,11 +16,11 @@ export const wrap = [
     id: 'ham', name: 'ปูพาร์มาแฮม', dur: 3.25, set: 'kitchen',
     act(S, t) {
       base(S, t); const h = cook(S, { look: [0, TOP, .50], face: 'down' }); S.food.film({ w: .46, d: .46, k: 1 }, FLAT); hams(S, t, FLAT);
-      const v = clamp((t - HT) / HK, -1, 6), r = clamp(Math.floor(v), 0, 5), f = v < 0 ? v + 1 : v >= 6 ? 1 : v - r, on = v >= 0 && v < 6, dn = on ? (f < .56 ? 1 - (f / .56) ** 2 : E.io((f - .56) / .44)) : 1, z = .30 + .035 + (r + (on && f > .56 ? E.io((f - .56) / .44) : 0)) * .052;
-      for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: [m * .066, TOP + .014 + .15 * dn, z + .010], f: h.dir(-m * .16, -.42, 1), d: h.dir(-m * .10, -1, -.42), pose: on && f > .56 ? ['nip', 'relax', .5] : 'nip', anchor: 'nip', pole: h.dir(m * .8, -.5, -.3) }); }
+      const { j, held, o } = layAt(t), q = ham(LAY + j), c = Math.cos(q.ry), n = Math.sin(q.ry), op = held ? 0 : smooth(seg(t, LT[j], LT[j] + .16));
+      for (const g of ['L', 'R']) { const m = g === 'L' ? 1 : -1, x = m * .054, z = -.006; h.hand(g, { p: [q.x + x * c + z * n + o[0] + m * .010 * op, TOP + .0085 + o[1], R0.z0 + q.d - x * n + z * c + o[2]], f: h.dir(-m * .30, -.46, 1), d: h.dir(-m * .10, -1, -.46), pose: ['nip', 'relax', .55 * op], anchor: 'nip', pole: h.dir(m * .8, -.5, -.3) }); }
     },
     cams: [[0, (S, t) => eyes(S, [0, TOP + .01, .475], 47)]],
-    cues: [[0, 'n_film', { gain: .7 }], ...[0, 1, 2, 3, 4, 5].map(i => [HT + .20 + i * HK, 'n_slap', { rate: 1 + .05 * (i % 3) }])],
+    cues: [[0, 'n_film', { gain: .5 }], ...LT.map((x, i) => [x - .02, 'n_slap', { rate: 1 + .05 * (i % 3) }])],
   },
   {
     id: 'spread', name: 'ปาดเห็ดลงบนแฮม', dur: 3.5, set: 'kitchen',

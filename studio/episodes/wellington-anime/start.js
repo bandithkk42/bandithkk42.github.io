@@ -31,7 +31,10 @@ export const start = [
       ITEMS.forEach(([k, x, z, r, s, tilt, up], i) => { const p = S.prop(k, 'it' + i).at(x, Y, z).size(s); if (tilt) { p.rot(tilt, r, 0, 'YXZ'); p.o.position.y += up; } else p.rot(0, r, 0); });
       // สองมือวางเนื้อลงเขียง แล้วถอยออกให้เห็นของครบ
       const dn = E.io(seg(t, .05, .85)), b = S.items.it0; b.at(.005, Y + .15 * (1 - dn), lerp(.30, .385, dn)).rot(-.25 * (1 - dn), .05, 0);
-      for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, w = b.world(m * .094, .046, -.004); h.hand(q, { p: w, f: h.dir(-m * .42, -.40, 1), d: h.dir(-m * .80, -.62, .05), pose: 'cup', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); if (t > .95) { const was = h.snap(q); rest(h, q, [m * .285, TOP + .02, .345]); h.ease(q, was, E.io(seg(t, .95, 1.65))); } }
+      for (const q of ['L', 'R']) {
+        const m = q === 'L' ? 1 : -1; S.grab(h, q, b, 'log' + q, { pole: h.dir(m * .8, -.5, -.3) });
+        if (t > .90) { const was = h.snap(q), up = .075 * Math.sin(PI * seg(t, .92, 1.75)); was.pose = [was.pose, 'relax', smooth(seg(t, .90, 1.15))]; was.p.y += up; rest(h, q, [m * .285, TOP + .02 + up, .345]); h.ease(q, was, E.io(seg(t, 1.0, 1.75))); }      // กางนิ้ว ยกข้ามเนื้อ แล้วค่อยถอยออก
+      }
       S.shadowBox([0, .92, .46], .60); S.light([-.55, 1, .62]);
     },
     cams: [[0, (S, t) => eyes(S, [0, TOP, .515], 50)]],
