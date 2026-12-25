@@ -14,10 +14,10 @@ export class Director {
     this.duration = t;
   }
   at(T) { T = clamp(T, 0, this.duration - 1e-4); return this.scenes.find(s => T < s.t1) ?? this.scenes.at(-1); }
-  /** วาดเวลา T (วินาทีของคลิป) */
-  frame(T) {
+  /** วาดเวลา T (วินาทีของคลิป)  live = นาฬิกาจริง ใช้ตอนเกมหยุดเวลาเรื่องไว้แต่ตัวละครยังหายใจ/กะพริบตา */
+  frame(T, live = T) {
     const s = this.at(T), t = clamp(T, 0, this.duration - 1e-4) - s.t0 + 1e-6, S = this.stage;     // +1e-6: เฟรมที่ตรงรอยตัดพอดีนับเป็นช็อตใหม่ทั้งกล้องและท่าทาง
-    S.begin(T); S.lt = t;
+    S.begin(live); S.lt = t; S.T = T;
     S.use(s.set, s.mood ?? 'day', s.mood2, s.moodK ? s.moodK(t) : 0);
     if (s.clock !== undefined) S.clock(s.clock);
     s.act?.(S, t, t / s.dur);

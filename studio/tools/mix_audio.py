@@ -1,7 +1,7 @@
 """ผสมเสียงคลิป: ดนตรี + เอฟเฟกต์ตามคิวของตอน -> WAV 48k ดังพอดีมาตรฐานโซเชียล (-14 LUFS)
    python tools/mix_audio.py <ตอน> [--out mix.wav] [--music-only] [--sfx-only]
    ใช้คิวเสียงจาก .render/<ตอน>-*/info.json (render_clip.mjs เขียนให้ตอนเริ่มถ่าย)"""
-import glob, json, os, sys
+import glob, json, os, subprocess, sys
 import numpy as np
 from scipy.io import wavfile
 from scipy.ndimage import minimum_filter1d, uniform_filter1d
@@ -12,7 +12,10 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 MUSIC_DB, SFX_DB, DUCK_DB, TARGET = -3.0, 0.0, 4.0, -14.0
 
 
-def load(p):
+def load(p, mp3=None):
+    if not os.path.exists(p) and mp3 and os.path.exists(mp3):      # ยังไม่มี WAV ในแคช ใช้ MP3 ที่อยู่ในเกมแทนได้
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', mp3, '-ar', str(SR), '-ac', '2', '-c:a', 'pcm_s16le', p], check=True)
     x = wavfile.read(p)[1].astype(float) / 32768
     return np.stack([x, x], 1) if x.ndim == 1 else x
 
@@ -45,7 +48,7 @@ def main():
             print('ไม่มีเสียง', k)
             continue
         m = meta[k]
-        x = cache.setdefault(k, load(os.path.join(ROOT, '.cache', 'sfx', k + '.wav')))
+        x = cache.setdefault(k, load(os.path.join(ROOT, '.cache', 'sfx', k + '.wav'), os.path.join(ROOT, 'assets', 'audio', 'sfx', k + '.mp3')))
         r = c.get('rate', 1)
         if m.get('loop') or 'dur' in c:
             L = int((c.get('dur', m['dur']) + .12) * SR)
@@ -62,9 +65,9 @@ def main():
         e = min(len(x), n - i)
         (amb if k.startswith('amb') else fx)[i:i + e] += x[:e]
     mu = np.zeros((n, 2))
-    f = os.path.join(ROOT, '.cache', 'music', ep + '.wav')
-    if os.path.exists(f):
-        x = load(f)[:n]
+    f, f2 = os.path.join(ROOT, '.cache', 'music', ep + '.wav'), os.path.join(ROOT, 'episodes', ep, 'music.mp3')
+    if os.path.exists(f) or os.path.exists(f2):
+        x = load(f, f2)[:n]
         mu[:len(x)] = x
     # ดนตรีหลบให้เอฟเฟกต์เล็กน้อย
     k = int(SR * .005)

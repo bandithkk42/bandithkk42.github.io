@@ -67,6 +67,8 @@ function marketDress() {
 
 export const SETS = {
   market: {
+    th: 'ตลาด', times: { day: 'กลางวัน' },
+    walk: { box: [-1.12, 1.12, -7.6, 4.7], block: [], start: [0, -5.6, 0] }, cam: [-1.38, 1.38, -8.6, 6.4],      // เขตเดิน / เขตกล้อง [x น้อย, x มาก, z น้อย, z มาก]
     model: 'market', needs: ['goods', 'goods_lo', 'props', 'wellington'],
     moods: {
       day: {
@@ -78,6 +80,8 @@ export const SETS = {
     dress: marketDress(),
   },
   kitchen: {
+    th: 'ครัว', times: { day: 'กลางวัน', night: 'หัวค่ำ' },
+    walk: { box: [-2.28, 2.10, -.60, 4.02], block: [[-1.27, 1.27, .22, 1.02], [-1.12, 1.12, 2.36, 3.82], [2.05, 2.7, 1.95, 3.35]], start: [-1.70, 1.35, 0] }, cam: [-2.42, 2.36, -.92, 4.42],
     model: 'kitchen', needs: ['goods', 'goods_lo', 'props'],
     moods: {
       day: {

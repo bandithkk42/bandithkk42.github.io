@@ -34,6 +34,11 @@ export function plated(S, at, { ry = 0, mash = 1, slices = [1, 1], from = false,
 /** เนื้อที่เหลือบนเขียง (วางไกลออกไป) */
 function leftover(S, at, ry = 0, s = 1) { const b = S.prop('board').at(at).rot(0, ry, 0).size(s), m = S.prop('cut_main').at(-.075, .024, 0), e = S.prop('cut_end').at(.035, .024, .030).rot(0, -.55, 0); b.o.add(m.o, e.o); return b; }
 
+/** บีฟเวลลิงตันหั่นแล้วบนเขียง (โชว์ไส้) */
+export function sliced(S, at) {
+  const [x, y, z] = at, t = y + .024; S.prop('board').at(x, y, z); S.prop('cut_main').at(x - .051, t, z); S.prop('cut_end').at(x + .171, t, z + .010).rot(0, -.30, 0);
+  [['slice_a', .092, 0, .012], ['slice_b', .054, .030, -.006]].forEach(([n, dx, dy, dz]) => S.prop(n).at(x + dx + .014, t + .015 + dy, z + dz).rot(0, -.12, -PI / 2 * .985, 'YXZ'));
+}
 export const finale = [
   // 19) เข้าเตา
   {
@@ -162,7 +167,7 @@ export const finale = [
         b.at(c).quat(q0.clone().slerp(q1, E.io(seg(t, 6.2, 6.75))));
         const fb = U.norm(U.mix3([-.62, .62, .48], [-.62, -.42, .66], E.io(seg(t, 6.2, 6.9)))), tip = [c[0], c[1] + .17 * (1 - stab), c[2] + .03 * (1 - stab)]; A.aimTool(fork, tip, fb, .090, lift ? .3 * u1 : 0); S.grab(h, 'L', fork, 'fork', { pole: [-.7, -.5, .3] });
         const cut = t >= 4.55 && t < 5.95, on = E.io(seg(t, 4.35, 4.6)) * (1 - E.io(seg(t, 5.95, 6.25))), s = Math.sin((t - 4.5) * TAU * 1.5), kp = sl.world(.016, .052 + .022 * s, -.012), kt = U.mix3([.25, .80, 3.24], [kp.x, kp.y + .004 - .022 * seg(t, 4.6, 5.9), kp.z], on); A.aimTool(knife, kt, [.58, .52, .62], .100, 0); S.grab(h, 'R', knife, 'tableknife', { pole: [.7, -.5, .3] });
-        if (u1 > 0) { const g = u1 * (1 - u2); S.lamp.position.set(...U.mix3([cd[0], cd[1] + .24, cd[2] + .02], [c[0] + .03, c[1] + .13, c[2] + .05], u1)); S.lamp.color.set(0xffd9ae); S.lamp.intensity = lerp(S.lamp.intensity, .085, u1); }
+        if (u1 > 0) { const g = u1 * (1 - u2); S.lamp.position.set(...U.mix3([cd[0], cd[1] + .24, cd[2] + .02], [c[0] + .03, c[1] + .13, c[2] + .05], u1)); S.lamp.color.lerp(new THREE.Color(0xffd9ae), u1); S.lamp.intensity = lerp(S.lamp.intensity, .085, u1); }
         S.fx.steam(t, [c[0], c[1] + .035, c[2] - .02], { n: 8, r: .025, rise: .14, size: .022, alpha: .09 * u1 * (1 - u2), color: [1, .95, .88] }); S.fx.sparkle(t, c, .085, { n: 9, size: .014, k: pulse(t, 6.9, 8.0, .2) }); h.face('happy');
       } else if (t < 14) {
         // คำแรก! เคี้ยว ตาโต ฟิน

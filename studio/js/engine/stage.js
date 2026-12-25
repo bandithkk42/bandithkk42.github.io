@@ -221,7 +221,7 @@ export class Stage {
   #lens(fov, wide) {
     const a = this.R.w / this.R.h, h = Math.tan(fov * Math.PI / 360); let v;
     // fov ที่เขียนไว้คิดจากจอแนวตั้ง 9:16; จอแนวนอนจะแคบลงให้วัตถุใหญ่พอดีเอง
-    if (wide && a > 1) v = Math.tan(wide * Math.PI / 360); else v = a >= .5625 ? h * lerp(1, .66, clamp((a - .5625) / (1.7778 - .5625))) : h;
+    if (wide && a > 1) v = Math.tan(wide * Math.PI / 360); else v = a >= .5625 ? h * lerp(1, .66, clamp((a - .5625) / (1.7778 - .5625))) : h * .5625 / a;      // จอมือถือผอมกว่า 9:16 ให้เห็นกว้างเท่าเดิม
     this.cam.fov = Math.atan(v) * 360 / Math.PI; this.cam.aspect = a; this.cam.updateProjectionMatrix();
   }
   /** กล้องมุมมองบุคคลที่หนึ่ง: อยู่ตรงตา มองไปที่ look */
@@ -255,7 +255,7 @@ export class Stage {
     this.fx.flush();
     this.scene.updateMatrixWorld(true);
   }
-  render() { this.R.render(this.scene, this.cam, this.t); }
+  render() { this.beforeRender?.(this); this.R.render(this.scene, this.cam, this.t); }
 }
 
 const MOOD = {

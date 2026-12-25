@@ -16,7 +16,7 @@ function crowd(S, T, skip = '', { z1 = 3.4, z2 = -8.2, x1 = .95, x2 = -.75 } = {
   if (!skip.includes('2')) w('w2', x2, z2, .60, 1);
 }
 /** ของในตะกร้า ตามที่ซื้อมาแล้ว: n = จำนวนรายการ */
-const IN_BASKET = [
+export const IN_BASKET = [
   ['beef_pack', 0, .075, .0, 1.35, 1, 0, 0], ['mushroom', -.12, .115, .06, .3, 1.1], ['mushroom', -.07, .13, .085, 1.2, 1.1], ['mushroom', -.13, .13, .0, 2.2, 1.1], ['garlic', .12, .115, .07, 0, 1], ['shallot', .075, .13, .09, 1, 1.1], ['shallot', .105, .13, .015, 2, 1.1],
   ['thyme', -.02, .165, -.02, .5, 1.2], ['rosemary', .03, .165, .03, 2.4, 1.1], ['pastry_roll', .0, .185, -.075, .06, .95], ['egg_tray', .07, .18, .04, .3, .72], ['bacon', -.08, .19, .03, -.2, .95], ['mustard_jar', -.14, .15, -.06, 0, 1.05], ['baguette', .02, .235, -.05, .12, .86, 0, .55],
 ];
@@ -35,14 +35,14 @@ const title = S => S.text((x, { t, w, h }) => {
 export const market = [
   // 1) เปิดเรื่อง: เครนลงมาเห็นทั้งตลาด + ชื่อเรื่อง
   {
-    id: 'open', dur: 4, set: 'market',
+    id: 'open', name: 'เปิดเรื่อง', dur: 4, set: 'market',
     act(S, t) { crowd(S, t, '', { z1: -.6, x1: 1.15 }); const d = .82 * t, h = A.stroll(chef(S), .05, -5.2 + d, 0, d, .8).face('happy'); fill(S, A.basketSide(S, h, t), 0); S.shadowBox([0, 1, -2.5], 8.5); title(S); },
     cams: [[0, (S, t) => { const k = E.io(t / 4.2); S.camera(path(t, [[-.6, [2.7, 5.9, 9.9]], [.6, [2.2, 5.0, 8.4]], [1.5, [1.65, 3.7, 6.7]], [2.5, [1.1, 2.2, 5.3]], [4.3, [.65, 1.62, 3.3]]]), [lerp(-.5, -.05, k), lerp(1.3, 1.2, k), -4.5], lerp(54, 44, k), { hand: .1 }); }]],
     cues: [[0, 'amb_market', { dur: 40, gain: .5 }], [.2, 'birds', { gain: .5 }], [.95, 'pop'], [1.1, 'sparkle', { gain: .6 }], [1.45, 'pop', { rate: 1.3 }]],
   },
   // 2) เดินยิ้มถือตะกร้า หันมาโบกมือ
   {
-    id: 'stroll', dur: 4, set: 'market',
+    id: 'stroll', name: 'เดินตลาด', dur: 4, set: 'market',
     act(S, t) {
       crowd(S, t + 4); const d = .82 * t, z = -3.4 + d, h = A.stroll(chef(S), 0, z, 0, d, .8), k = U.pulse(t, 1.5, 3.4, .25); fill(S, A.basketSide(S, h, t), 0);
       h.face(t < 1.4 ? 'smile' : 'happy').body({ head: [0, .28 * Math.sin(t * 1.5) * (1 - k), .05 * Math.sin(t * 6.3)] });
@@ -56,7 +56,7 @@ export const market = [
   },
   // 3) FPV ดูรายการของที่ต้องซื้อ
   {
-    id: 'list', dur: 4, set: 'market',
+    id: 'list', name: 'ดูรายการซื้อของ', dur: 4, set: 'market',
     act(S, t) {
       crowd(S, t + 9, 'b'); const d = .6 * Math.min(t, 3.2), h = A.stroll(chef(S), -.1, 2.6 - d, PI, d, .62), k = E.back(seg(t, .15, .65)), dn = E.in(seg(t, 3.45, 3.9));
       const L = S.prop('list_paper'), y = lerp(.80, 1.18, k) - dn * .4, p = h.local(.035, y, .44); L.at(p).rot(PI / 2 - .42 + Math.sin(t * 2.4) * .015, PI, .03 + Math.sin(t * 1.9) * .02, 'YXZ');
@@ -70,7 +70,7 @@ export const market = [
   },
   // 4) ร้านเนื้อ
   {
-    id: 'butcher', dur: 8, set: 'market',
+    id: 'butcher', name: 'ซื้อเนื้อสันใน', dur: 8, set: 'market',
     act(S, t) {
       crowd(S, t + 13, 'b2'); const b = S.char('butcher').at(-3.0, 0, .02, PI / 2), h = chef(S).at(-1.44, 0, .02, -PI / 2), eye = [-1.6, 1.25, .02];
       // คนขายยกเนื้อก้อนงามมาโชว์ ห่อ แล้วส่งให้
@@ -113,7 +113,7 @@ export const market = [
   },
   // 5) ร้านผัก: เก็บเห็ด ดมสมุนไพร
   {
-    id: 'veg', dur: 8, set: 'market',
+    id: 'veg', name: 'เลือกเห็ดและผัก', dur: 8, set: 'market',
     act(S, t) {
       crowd(S, t + 21, 'v1'); const v = S.char('veggie').at(3.0, 0, -.45, -PI / 2).face(t > 2.5 ? 'happy' : 'smile'), h = chef(S).at(1.36, 0, -.70, PI / 2); v.lookAt([1.5, 1.2, -.62], .8); if (t > 1.5 && t < 5) v.visible = false;
       const bp = h.local(.27, .52, .22);
@@ -159,7 +159,7 @@ if (t > 1.5) {
   },
   // 6) ร้านของแห้ง: แป้งพัฟ ไข่ แฮม มัสตาร์ด แล้วจ่ายเงิน
   {
-    id: 'deli', dur: 7, set: 'market',
+    id: 'deli', name: 'ร้านของแห้ง', dur: 7, set: 'market',
     act(S, t) {
       crowd(S, t + 29, 'k2'); const b = S.char('baker').at(-3.0, 0, -3.3, PI / 2).face('smile').body({ hy: .008 * Math.sin(t * 12.56) }), h = chef(S).at(-1.44, 0, -3.3, -PI / 2); b.lookAt([-1.5, 1.2, -3.3], .8);
       if (t < 2.5) {
@@ -189,7 +189,7 @@ if (t > 1.5) {
   },
   // 7) หิ้วของกลับบ้าน
   {
-    id: 'home', dur: 5, set: 'market', out: { type: 'iris', dur: .7, x: .5, y: .5 },
+    id: 'home', name: 'กลับบ้าน', dur: 5, set: 'market', out: { type: 'iris', dur: .7, x: .5, y: .5 },
     act(S, t) {
       crowd(S, t + 36); const k = seg(t, 2.6, 3.0), d = .82 * Math.min(t, 2.9), z = -2.2 - d, turn = E.back(k), j = t > 3 ? A.bounce(t - 3, .5, .10) * (t < 4 ? 1 : 0) : 0; const h = chef(S);
       if (t < 2.9) A.stroll(h, .05, z, PI, d, .8); else h.at(.05, j, z, PI + PI * turn); if (t >= 2.6 && t < 2.9) h.at(.05, 0, z, PI + PI * turn);
