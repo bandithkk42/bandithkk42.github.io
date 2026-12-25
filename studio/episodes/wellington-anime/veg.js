@@ -1,5 +1,5 @@
 // เห็ด หอมแดง กระเทียม: หั่น สับ ผัด
-import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, front, V } from './common.js';
+import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, stove, front, eyes, rest, pinch, STOVE, PAN, INPAN, MUSH, DUX, V, pool, OIL, BUTTER } from './common.js';
 
 // ------------------------------------------------------------ หั่นเห็ด
 const MC = [.035, BT, .470], MA = V(-.62, 0, .78).normalize(), MK = V(.78, 0, .62).normalize(), MS = 1.08, STEP = .0062, S0 = .016, RY = Math.atan2(MA.x, MA.z);
@@ -24,7 +24,60 @@ export function sliceMushroom(S, t, { period = .8, pre = 3, t0 = .15 } = {}) {
   h.hand('L', { p: on(back - .012, .047, .016), f: h.dir(.30, -.42, .80), d: h.dir(.06, -.86, -.46), pose: 'claw', anchor: 'touch', pole: h.dir(.8, -.5, -.2) });
   return h;
 }
+// ------------------------------------------------------------ หั่นหอมแดงเป็นแว่น (แกนนอนตามแนวตัด)
+const SC = [.030, BT + .0265, .470], SK = 1.28, sR = [[-.034, 0], [-.0325, .006], [-.026, .014], [-.012, .0212], [.002, .0225], [.016, .0195], [.027, .0125], [.0345, .0055], [.043, 0]];
+const shR = s => { s /= SK; for (let i = 1; i < sR.length; i++) if (s <= sR[i][0]) { const [a, b] = [sR[i - 1], sR[i]]; return lerp(a[1], b[1], (s - a[0]) / (b[0] - a[0])) / .0225; } return .1; };
+const os = (s, y = 0, k = 0) => [SC[0] + MA.x * s + MK.x * k, SC[1] + y, SC[2] + MA.z * s + MK.z * k];
+function sliceShallot(S, t, { period = .5, pre = 4, t0 = .1, step = .0050, s0 = .017 } = {}) {
+  slab(S); const h = cook(S, { x: -.11, z: .06, look: [.02, BT, .47], face: 'down', turn: .10 }), u = (t - t0) / period, n = Math.max(0, Math.floor(u)), f = u - Math.floor(u), up = u < 0 ? .7 : f < .42 ? E.io(f / .42) : 1 - E.in(seg(f, .52, .82)), cuts = n + (f > .80 && u > 0 ? 1 : 0), sc = s0 - cuts * step, sk = s0 - (n + (f > .80 ? 1 : f < .42 ? smooth(f / .42) : 1)) * step;
+  S.food.cut(S.prop('shal').at(...SC).rot(0, RY, 0).size(SK), os(sc), MA); S.prop('shal_cut', 'scap').at(os(sc - .0002)).rot(0, RY, 0).size(SK * shR(sc), SK * shR(sc), .12);
+  for (let j = -pre; j < cuts; j++) { const T = t0 + (j + .80) * period, a = j < 0 ? 1 : E.out(seg(t, T, T + .22)), sj = s0 - Math.max(j, 0) * step, w = SK * shR(sj), rest = s0 + .060 - j * .0098, q = lerp(sj + .002, rest, a), tilt = 1.16 * a; S.prop('shal_cut', 'sr' + (j + pre)).at(os(q, lerp(0, -.0265 + .0225 * w * Math.cos(tilt) + .003, a), .003 * Math.sin(j * 2.1))).rot(tilt, RY + .10 * Math.sin(j * 1.7), 0).size(w, w, 1); }
+  [[.150, .560, 1.9], [.118, .612, 2.7], [.178, .628, .4]].forEach(([x, z, r], i) => S.prop('shallot', 'sw' + i).at(x, BT + .019, z).rot(1.35, r, 0).size(1.02));
+  [[.196, .500], [.214, .528], [.186, .530]].forEach(([x, z], i) => S.prop('garlic', 'gc' + i).at(x, BT, z).rot(.3 * i, i * 1.7, 0).size(.62));
+  const pit = lerp(.05, .30, up), tip = os(sk + .0012, -.0265 + .004 + .042 * up, .092), kn = A.aimTool(S.prop('knife'), tip, [-MK.x, Math.tan(pit), -MK.z], .215, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.7, -.6, -.3) });
+  const back = Math.min(sk - .012, .002); h.hand('L', { p: os(back - .010, .026, .014), f: h.dir(.24, -.46, .80), d: h.dir(.02, -.84, -.50), pose: 'claw', anchor: 'touch', pole: h.dir(.8, -.5, -.2) });
+}
+// ------------------------------------------------------------ สับให้ละเอียด
+function mince(S, t) {
+  const h = cook(S, { x: -.05, look: [0, BT, .48], face: 'down' }); slab(S); const P = .22, [up, hit] = A.chop(t, P), kx = .055 * Math.sin(t * 2.3), sz = lerp(.0135, .0085, seg(t, 0, 2.6));
+  S.food.pile([.005, BT, .475], { n: Math.floor(lerp(460, 820, seg(t, 0, 2.6))), r: .078, h: .034, size: sz, colors: MUSH, hit, sx: 1.35 });
+  const kn = A.aimTool(S.prop('knife'), [kx + .050, BT + .004 + .006 * up, .580], [-.50, .05 + .30 * up, -.86], .215, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.8, -.4, -.3) });
+  h.hand('L', { p: kn.world(0, .013, .150), f: h.dir(-.42, -.30, .86), d: h.dir(-.10, -.94, -.32), pose: 'press', anchor: 'touch', pole: h.dir(.8, -.5, -.2) }); S.shake = .05 * hit; S.shadowBox([0, .92, .44], .60); S.light([-.55, 1, .62]);
+}
+// ------------------------------------------------------------ ผัดเห็ดให้แห้ง
+function saute(S, t) {
+  const h = cook(S, { x: -.46, look: [PAN[0], INPAN, PAN[2]], face: t > 5.6 ? 'smile' : 'down' }), pan = stove(S, t), ck = .92 * smooth(seg(t, 2.6, 6.6)); table(S, t, { hide: ['stove', 'salt', 'pepper'] });
+  pool(S, 'oil', [PAN[0], INPAN - .001, PAN[2]], .20, .20, BUTTER, { opacity: .55 });
+  if (t < 2.4) {
+    // เทเห็ดสับจากชามเหลือง
+    const k = E.io(seg(t, .15, .7)) * (1 - E.io(seg(t, 1.95, 2.4))), B = [PAN[0] + .150 - .035 * k, INPAN + .190, PAN[2] + .005], b = S.prop('bowl_yellow', 'by').at(B).rot(0, 0, 1.25 * k), fall = .30, N = 520, d0 = b.world(-.082, .055, 0);
+    h.hand('L', { p: b.world(.088, .030, -.012), f: h.dir(-.45, .10, .80), d: h.dir(-.85, .05, -.40), pose: 'cup', anchor: 'grip', pole: h.dir(.8, -.6, -.2) }); rest(h, 'R', [-.72, TOP + .10, .24]);
+    for (let i = 0; i < N; i++) { const s = .55 + 1.35 * (i + hash(i, 1)) / N, u = (t - s) / fall, c = MUSH[i % MUSH.length], z = .0095 * (.6 + .75 * hash(i, 7)); if (u < 0) { const a = hash(i, 2) * TAU, r = Math.sqrt(hash(i, 3)) * .062, lv = .018 + .030 * (1 - i / N) * hash(i, 4), e = b.world(Math.cos(a) * r - .02 * k, lv, Math.sin(a) * r); S.fx.bit('chunk', e, [z, z * .7, z * .8], c, [i, i * 2, i * 3]); }
+      else if (u < 1) { const e = [d0.x + (hash(i, 5) - .5) * .03 - .035 * u, lerp(d0.y, INPAN + .02, u * u), d0.z + (hash(i, 6) - .5) * .06]; S.fx.bit('chunk', e, [z, z * .7, z * .8], c, [i + u * 6, i * 2, i * 3 + u * 5]); } }
+    const got = Math.floor(760 * seg(t, .75, 2.1)); if (got > 5) S.food.panStir(0, pan, { n: got, cook: 0, raw: MUSH, done: DUX, stir: 0, size: .0125, r: .085 + .015 * seg(t, .75, 2.1) });
+  } else {
+    const a = (t - 2.4) * 4.6, w = [.050 * Math.cos(a), .044 * Math.sin(a)], sp = A.aimTool(S.prop('spatula'), [PAN[0] + w[0], INPAN + .008, PAN[2] + w[1]], [-.66, .66, -.36], .180, .3 * Math.sin(a)); S.grab(h, 'R', sp, 'spatula', { pole: h.dir(-.8, -.5, -.3) });
+    S.food.panStir(t, pan, { cook: ck, raw: MUSH, done: DUX, tool: w, stir: 1, size: .0125 });
+    // โรยใบไทม์
+    if (t > 5.0) { rest(h, 'L', [-.24, TOP + .018, .36]); } else rest(h, 'L', [-.24, TOP + .018, .36]);
+    if (t > 4.7) for (let i = 0; i < 46; i++) { const s = 4.75 + .8 * hash(i, 21), u = clamp((t - s) / .35); if (t < s) continue; const r = .072 * Math.sqrt(hash(i, 22)), q = hash(i, 23) * TAU + (u >= 1 ? (t - s - .35) * 1.1 : 0); S.fx.bit('leaf', [PAN[0] + Math.cos(q) * r, lerp(INPAN + .26, INPAN + .026, u * u), PAN[2] + Math.sin(q) * r], .0065, [.20, .42, .10], [i, i * 2 + u * 5, i * 3]); }
+  }
+  const on = seg(t, .9, 1.6); S.fx.sizzle(t, [PAN[0], INPAN + .004, PAN[2]], .095, .7 * on, { h: .035 }); S.fx.steam(t, [PAN[0], INPAN + .03, PAN[2]], { n: 12, r: .08, rise: .36, size: .034, alpha: .20 * on });
+  S.shadowBox([-.45, 1.0, .40], .66); S.light([-.35, 1, .66]);
+}
+const chops = (n, p, t0 = .1, g = .75) => Array.from({ length: n }, (_, i) => [t0 + (i + .80) * p, 'chop', { rate: .96 + .08 * hash(i), gain: g }]);
 export const veg = [
-  { id: 'mush', name: 'หั่นเห็ด', dur: 4, set: 'kitchen', act(S, t) { table(S, { near: true }); sliceMushroom(S, t); S.shadowBox([.05, .92, .42], .62); S.light([-.55, 1, .62]); },
-    cams: [[0, (S, t, l) => front(S, [.040, BT + .050, .45], { a: .10, d: .66, h: .25, fov: 35, push: .10, l: l / 4 })]] },
+  { id: 'mush', name: 'หั่นเห็ด', dur: 4, set: 'kitchen', act(S, t) { table(S, t, { near: true, hide: ['stove'] }); sliceMushroom(S, t); S.shadowBox([.05, .92, .42], .62); S.light([-.55, 1, .62]); },
+    cams: [[0, (S, t, l) => front(S, [.040, BT + .050, .45], { a: .10, d: .66, h: .25, fov: 35, push: .10, l: l / 4 })]], cues: chops(4, .8, .15) },
+  { id: 'mince', name: 'สับเห็ดให้ละเอียด', dur: 2.75, set: 'kitchen', act(S, t) { table(S, t, { hide: ['stove'] }); mince(S, t); },
+    cams: [[0, (S, t) => eyes(S, [.01, BT + .01, .485], 44)]], cues: Array.from({ length: 12 }, (_, i) => [.02 + i * .22, 'chop', { rate: 1.05 + .08 * hash(i), gain: .65 }]) },
+  { id: 'aroma', name: 'หั่นหอมแดง กระเทียม', dur: 3.5, set: 'kitchen', act(S, t) { table(S, t, { near: true, hide: ['stove'] }); sliceShallot(S, t); S.shadowBox([.05, .92, .42], .62); S.light([-.55, 1, .62]); },
+    cams: [[0, (S, t, l) => front(S, [.040, BT + .030, .47], { a: -.16, d: .52, h: .24, fov: 34, push: .08, l: l / 3.5 })]], cues: chops(6, .5) },
+  { id: 'saute', name: 'ผัดเห็ดให้แห้ง', dur: 7, set: 'kitchen', act: saute,
+    cams: [
+      [0, (S, t, l) => front(S, [PAN[0] + .035, INPAN + .085, PAN[2]], { a: .16, d: .80, h: .52, fov: 36, push: .08, l: l / 2.4 })],
+      [2.4, (S, t) => eyes(S, [PAN[0] + .005, INPAN + .01, PAN[2] + .015], 44)],
+      [4.6, (S, t, l) => front(S, [PAN[0], INPAN + .030, PAN[2]], { a: -.24, d: .60, h: .46, fov: 36, push: .06, l: l / 2.4 })],
+    ],
+    cues: [[0, 'fire', { dur: 7, gain: .35 }], [.75, 'plop', { gain: .5 }], [.9, 'sizzle_hit', { gain: .7 }], [.9, 'sizzle', { dur: 6.1, gain: .65 }], ...[2.6, 3.3, 4.0, 4.7, 5.4, 6.1].map((x, i) => [x, 'scrape', { gain: .5, rate: 1 + .06 * (i % 3) }])] },
 ];

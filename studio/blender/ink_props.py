@@ -328,7 +328,37 @@ def mush_tex():
     im.save(os.path.join(os.path.dirname(MODELS), 'textures', 'ink_mush.webp'), quality=92, method=5)
 
 
-LIST = dict(mush=mush, mush_cut=mush_cut, bowl_red=lambda: deep_bowl('bowl_red', .115, .086, '#d63a35'), bowl_pink=lambda: deep_bowl('bowl_pink', .112, .076, '#e87a92'), bowl_teal=lambda: deep_bowl('bowl_teal', .120, .080, '#3f9fa6'),
+# ------------------------------------------------------------ หอมแดงนอน: ตัวเต็ม + แผ่นวง
+def shal(n='shal'):
+    """หอมแดงปอกแล้ว แกนยาวตาม z เกม (ไม่มีก้าน)"""
+    pr = [(0, -.034), (.006, -.0325), (.014, -.026), (.0212, -.012), (.0225, .002), (.0195, .016), (.0125, .027), (.0055, .0345), (.0022, .0420), (0, .0430)]
+    o = lathe('s', pr, 44, [mat('shalskin', '#ffffff', .4)], smooth_n=44)
+    P = coords(o)
+    a = np.arctan2(P[:, 1], P[:, 0])
+    st = .5 + .5 * np.sin(a * 17 + 2 * fbm(P * 60, 2, 3))
+    c = mix(hexc('#a8385f'), hexc('#cf6f8d'), sstep(.35, .75, st) * .8)
+    c = mix(c, hexc('#ecd3cf'), sstep(-.024, -.033, P[:, 2]))
+    vcol(o, mix(c, hexc('#d9a58e'), sstep(.026, .040, P[:, 2])))
+    o.data.transform(__import__('mathutils').Matrix.Rotation(math.pi / 2, 4, 'X'))      # แกน z บล็อก -> z เกม
+    return named(o, n) if 'named' in globals() else _name(o, n)
+
+
+def _name(o, n):
+    o.name = n
+    o.data.name = n
+    return o
+
+
+def shal_cut(n='shal_cut', r=.0225, th=.0034):
+    """แผ่นวงหอมแดง ระนาบ xy เกม หนาตาม z  วงม่วงวาดในเกม"""
+    pr = [(0, -th / 2), (r * .97, -th / 2), (r, -th * .28), (r, th * .28), (r * .97, th / 2), (0, th / 2)]
+    o = lathe('s', pr, 52, [mat('shalcut', '#ffffff', .4)])
+    o.data.transform(__import__('mathutils').Matrix.Rotation(math.pi / 2, 4, 'X'))
+    auto_smooth(o, 40)
+    return _name(white(o), n)
+
+
+LIST = dict(shal=shal, shal_cut=shal_cut, mush=mush, mush_cut=mush_cut, bowl_red=lambda: deep_bowl('bowl_red', .115, .086, '#d63a35'), bowl_pink=lambda: deep_bowl('bowl_pink', .112, .076, '#e87a92'), bowl_teal=lambda: deep_bowl('bowl_teal', .120, .080, '#3f9fa6'),
             bowl_yellow=lambda: deep_bowl('bowl_yellow', .090, .060, '#eab447'), steelbowl=steelbowl, slab=slab, stove=stove, coals=coals, dish=dish,
             saltdish=lambda: heap('saltdish'), pepperdish=lambda: heap('pepperdish', col='#5a4a40', name='pepperheap', top=.012), towel=towel, icedtea=icedtea,
             herbs=herbs, herbs2=lambda: herbs('herbs2', 24, .15, 7, ((.30, .46, .12), (.52, .68, .22))))

@@ -10,6 +10,8 @@ export const LOOKS = [
   [/^slabwood/, { base: '#ffffff', shadeK: [.60, .46, .46] }],
   [/^mushcut/, { base: '#ffffff', shadeK: [.86, .78, .76] }],
   [/^mushskin/, { shadeK: [.68, .52, .52], spec: [.22, .962, .02, 60], specN: .2 }],
+  [/^shalskin/, { shadeK: [.60, .42, .52], spec: [.6, .955, .012, 90], specN: .2 }],
+  [/^shalcut/, { base: '#fbeef0', shadeK: [.84, .74, .80], alb: `void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ float r = length( vO.xy )/.0225, a = atan( vO.y, vO.x ), q = r+.018*sin( a*3.+1. )+.012*sin( a*7. ), k = fract( q*4.6+.15 ); float ln = smoothstep( .78,.86,k )*smoothstep( 1.,.95,k ); tex = mix( tex, vec3( .62,.13,.30 ), ln*smoothstep( .12,.2,r )*.85 ); tex = mix( tex, vec3( .86,.52,.62 ), smoothstep( .45,.75,k )*.35 ); tex = mix( tex, vec3( .52,.08,.22 ), smoothstep( .955,.975,r ) ); tex *= mix( 1.05, .97, step( .5, fract( q*2.3 ) ) ); }` }],
   [/^gingham/, { base: '#ffffff', shadeK: [.70, .62, .72] }],
   [/^claystove/, { base: '#e2a886', shadeK: [.58, .42, .42] }],
   [/^dishpaint/, { base: '#ffffff', shadeK: [.76, .72, .80], spec: [.9, .962, .006, 0] }],
@@ -21,7 +23,8 @@ export const LOOKS = [
   [/^ice/, { shadeK: [.86, .78, .74], spec: [1, .93, .01, 0] }],
   [/^steel|^tray/, { base: '#b9a7a1', shadeK: [.62, .55, .57], spec: [.8, .962, .008, 0], th: .10, user: `void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){
       vec3 r = reflect( -V, n ); float q = r.y*1.15+r.x*.75+vO.z*1.6+vO.y*2.2, a = smoothstep( -.5,.6,sin( q*4.3+.6 ) ), b = smoothstep( .84,.92,sin( q*3.1+1.9 ) ); c *= mix( vec3( .56,.50,.52 ), vec3( 1.04 ), a ); c = mix( c, vec3( .95,.92,.89 ), b*.62*mix( .4,1.,lit ) ); }` }],
-  [/^castiron/, { shadeK: [.42, .40, .46], spec: [.35, .90, .03, 0] }],
+  [/^castiron/, { base: '#463d3b', shadeK: [.56, .53, .58], th: .06, alb: `void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ float r = length( vO.xz ), a = atan( vO.z, vO.x ); float q = n2( vec2( r*150., a*1.2+4. ) )*.6+n2( vec2( r*320., a*2.6 ) )*.4; tex *= mix( .72, 1.12, smoothstep( .36,.60,q ) );
+      float s = smoothstep( .74,.86, sin( a*2.+.9+r*9. ) )*smoothstep( .100,.093,r )*smoothstep( .02,.05,r ); tex = mix( tex, vec3( .40,.36,.35 ), s*.55 ); }` }],
   [/^brass|^gold/, { shadeK: [.60, .46, .36], spec: [.9, .90, .02, 0] }],
   [/^ceramic|^eggshell|^mash/, { shadeK: [.72, .66, .70], spec: [.8, .965, .008, 0] }],
   [/^bot_|^jar_|glass|^juice/, { shadeK: [.55, .45, .48], spec: [.9, .95, .012, 0] }],
