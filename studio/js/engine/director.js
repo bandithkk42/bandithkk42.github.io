@@ -16,7 +16,7 @@ export class Director {
   at(T) { T = clamp(T, 0, this.duration - 1e-4); return this.scenes.find(s => T < s.t1) ?? this.scenes.at(-1); }
   /** วาดเวลา T (วินาทีของคลิป) */
   frame(T) {
-    const s = this.at(T), t = clamp(T, 0, this.duration - 1e-4) - s.t0, S = this.stage;
+    const s = this.at(T), t = clamp(T, 0, this.duration - 1e-4) - s.t0 + 1e-6, S = this.stage;     // +1e-6: เฟรมที่ตรงรอยตัดพอดีนับเป็นช็อตใหม่ทั้งกล้องและท่าทาง
     S.begin(T); S.lt = t;
     S.use(s.set, s.mood ?? 'day', s.mood2, s.moodK ? s.moodK(t) : 0);
     if (s.clock !== undefined) S.clock(s.clock);

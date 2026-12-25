@@ -198,6 +198,11 @@ export class Stage {
     const m = W.multiply(new Matrix4().compose(p, q, new Vector3(1, 1, 1)).invert()), P = new Vector3(), Q = new Quaternion(), S = new Vector3(); m.decompose(P, Q, S);
     ch.hand(side, { p: P, f: new Vector3(1, 0, 0).applyQuaternion(Q), d: new Vector3(0, -1, 0).applyQuaternion(Q), pose: pose ?? g.pose, ...(pole ? { pole } : {}) }); return prop;
   }
+  /** ถ้ามืออยู่ท่า g ({p,f,d}) พร็อพที่จับแบบ grip จะอยู่ตรงไหน (โลก) -> { p, q } ใช้เลื่อนพร็อพเข้าหามือ */
+  poseInHand(side, g, grip) {
+    const { p, q } = this.#grip(side, typeof grip === 'string' ? GRIPS[grip] : grip), F = new Vector3(...arr(g.f)).normalize(), U = new Vector3(...arr(g.d)); U.addScaledVector(F, -U.dot(F)).normalize().negate();
+    const m = new Matrix4().makeBasis(F, U, new Vector3().crossVectors(F, U)).setPosition(...arr(g.p)).multiply(new Matrix4().compose(p, q, new Vector3(1, 1, 1))), P = new Vector3(), Q = new Quaternion(); m.decompose(P, Q, new Vector3()); return { p: P, q: Q };
+  }
   /** พร็อพติดมือ (สั่งมือแล้วพร็อพตาม) */
   carry(ch, side, prop, grip) { const g = typeof grip === 'string' ? GRIPS[grip] : grip, { p, q } = this.#grip(side, g), o = prop.o; o.visible = true; ch.sockets[side].add(o); o.position.copy(p); o.quaternion.copy(q); return prop; }
 

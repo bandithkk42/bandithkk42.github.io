@@ -13,6 +13,8 @@ export function cookStance(S, { x = 0, z = .07, ry = 0, lean = .10, look = null,
 }
 /** มือพักบนโต๊ะ */
 export function restHand(ch, side, p, { pose = 'relax', f } = {}) { const k = side === 'L' ? -1 : 1; ch.hand(side, { p, f: f ?? ch.dir(k * .35, -.05, 1), d: [0, -1, 0], pose, anchor: 'palm' }); return ch; }
+/** ท่ามือชั่วคราว เข้า-ออกนุ่ม: during(ch, 'R', t, เริ่ม, จบ, () => wave(ch, 'R', t)) */
+export function during(ch, side, t, a, b, fn, r = .24) { const k = smooth(seg(t, a, a + r)) * (1 - smooth(seg(t, b - r, b))); if (k <= 0) return ch; const was = ch.snap(side); fn(); return ch.ease(side, was, k); }
 /** โบกมือ */
 export function wave(ch, side, t, k = 1, { h = 1.12, out = .30, rate = 9, fwd = .12 } = {}) {
   const s = side === 'L' ? 1 : -1, w = Math.sin(t * rate) * .45 * k, p = ch.local(s * (out + .05 * Math.sin(t * rate)), h, fwd);

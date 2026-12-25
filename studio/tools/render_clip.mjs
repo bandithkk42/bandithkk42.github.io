@@ -2,7 +2,7 @@
 //   node tools/render_clip.mjs <ตอน> [--size 1080x1920] [--fps 30] [--audio mix.wav] [--out clip.mp4] [--crf 19]
 //   --range 98-112      ถ่ายเฉพาะช่วงนี้ (วินาที)        --redo 98-112,150-153   ถ่ายช่วงนี้ใหม่ทับของเดิม
 //   --shoot-only        ถ่ายเก็บไว้ ยังไม่รวมไฟล์          --mux-only              รวมไฟล์จากที่ถ่ายไว้แล้ว
-// ถ่ายทีละท่อน 2 วินาที เก็บใน .render/ หยุดกลางคันแล้วสั่งซ้ำได้ จะทำต่อจากที่ค้าง
+// ถ่ายทีละท่อน 2 วินาที เก็บใน .render/ หยุดกลางคันแล้วสั่งซ้ำได้ จะทำต่อจากที่ค้าง · เบราว์เซอร์ล่มจะเปิดใหม่แล้วถ่ายท่อนนั้นซ้ำเอง
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url), ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const av = process.argv.slice(2), ep = av.find((a, i) => !a.startsWith('--') && !(av[i - 1] ?? '').match(/^--(size|fps|audio|out|crf|range|redo|maxrate)$/)), opt = (k, d) => { const i = av.indexOf('--' + k); return i < 0 ? d : av[i + 1]; }, has = k => av.includes('--' + k);
@@ -23,17 +23,28 @@ const server = http.createServer((q, s) => {
 async function shoot() {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   let pw; for (const p of [process.env.PLAYWRIGHT, 'playwright', '/opt/node22/lib/node_modules/playwright'].filter(Boolean)) { try { pw = require(p); break; } catch { } } if (!pw) { console.error('ต้องติดตั้ง playwright ก่อน: npm i -g playwright'); process.exit(1); }
-  const br = await pw.chromium.launch({ env: { ...process.env, CHROMIUM_WEBGL_RENDERER: process.env.RENDER_GL ?? 'lavapipe', CHROMIUM_LAVAPIPE_THREADS: 'auto' } }), pg = await br.newPage({ viewport: { width: 400, height: 600 } });
-  pg.on('pageerror', e => console.error('[หน้าเว็บ]', e.message)); pg.on('console', m => { if (m.type() === 'error') console.error('[หน้าเว็บ]', m.text().slice(0, 400)); });
-  await pg.goto(`http://127.0.0.1:${server.address().port}/render.html?ep=${ep}&w=${W}&h=${H}&fps=${FPS}`); await pg.waitForFunction('window.READY||window.FAILED', null, { timeout: 180000 }); if (await pg.evaluate('window.FAILED')) process.exit(1);
-  const info = await pg.evaluate('window.INFO'); fs.writeFileSync(path.join(DIR, 'info.json'), JSON.stringify(info));
+  let br, pg, info;
+  const open = async () => {
+    if (br) await br.close().catch(() => { });
+    br = await pw.chromium.launch({ env: { ...process.env, CHROMIUM_WEBGL_RENDERER: process.env.RENDER_GL ?? 'lavapipe', CHROMIUM_LAVAPIPE_THREADS: 'auto' } }); pg = await br.newPage({ viewport: { width: 400, height: 600 } });
+    pg.on('pageerror', e => console.error('[หน้าเว็บ]', e.message)); pg.on('console', m => { if (m.type() === 'error') console.error('[หน้าเว็บ]', m.text().slice(0, 400)); });
+    await pg.goto(`http://127.0.0.1:${server.address().port}/render.html?ep=${ep}&w=${W}&h=${H}&fps=${FPS}`); await pg.waitForFunction('window.READY||window.FAILED', null, { timeout: 180000 }); if (await pg.evaluate('window.FAILED')) process.exit(1);
+    info = await pg.evaluate('window.INFO');
+  };
+  await open(); fs.writeFileSync(path.join(DIR, 'info.json'), JSON.stringify(info));
   const N = Math.round(info.duration * FPS), nS = Math.ceil(info.duration / SEG), rg = parse(opt('range')), rd = parse(opt('redo')), hit = (L, i) => L.some(([a, b]) => i * SEG < b && (i + 1) * SEG > a);
   const todo = [...Array(nS).keys()].filter(i => (rd && hit(rd, i)) || (!fs.existsSync(seg(i)) && (!rg || hit(rg, i)))); let done = 0, t0 = Date.now();
   console.log(`${ep} ${W}x${H} ${FPS}fps ยาว ${info.duration}s · ต้องถ่าย ${todo.length}/${nS} ท่อน`);
   for (const i of todo) {
-    const a = i * SEG * FPS, b = Math.min(N, a + SEG * FPS), tmp = seg(i) + '.tmp.mkv';
-    enc = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-vf', 'vflip,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '11', '-g', '30', tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
-    const end = new Promise(r => enc.on('close', r)), ms = await pg.evaluate(([s, x, y]) => window.shoot(s, x, y), [i, a, b]); enc.stdin.end(); if (await end) { console.error('ffmpeg ผิดพลาดที่ท่อน ' + i); process.exit(1); }
+    const a = i * SEG * FPS, b = Math.min(N, a + SEG * FPS), tmp = seg(i) + '.tmp.mkv'; let ms = null;
+    if (done && done % 30 === 0) await open();                       // เปิดใหม่เป็นระยะ กันหน่วยความจำบวม
+    for (let k = 0; ms === null; k++) {
+      enc = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-vf', 'vflip,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '11', '-g', '30', tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
+      enc.stdin.on('error', () => { }); const end = new Promise(r => enc.on('close', r));
+      try { ms = await pg.evaluate(([s, x, y]) => window.shoot(s, x, y), [i, a, b]); } catch (e) { console.error(`ท่อน ${i} สะดุด: ${e.message.split('\n')[0]}`); if (k >= 2) process.exit(1); }
+      enc.stdin.end(); if (await end && ms !== null) { console.error('ffmpeg ผิดพลาดที่ท่อน ' + i); process.exit(1); }
+      if (ms === null) await open();
+    }
     fs.renameSync(tmp, seg(i)); done++; const left = (Date.now() - t0) / done * (todo.length - done) / 60000;
     console.log(`ท่อน ${i} (${i * SEG}s) ${ms.toFixed(0)}ms/เฟรม · ${done}/${todo.length} · เหลือ ~${left.toFixed(1)} นาที`);
   }

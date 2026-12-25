@@ -46,7 +46,7 @@ export const market = [
     act(S, t) {
       crowd(S, t + 4); const d = .82 * t, z = -3.4 + d, h = A.stroll(chef(S), 0, z, 0, d, .8), k = U.pulse(t, 1.5, 3.4, .25); fill(S, A.basketSide(S, h, t), 0);
       h.face(t < 1.4 ? 'smile' : 'happy').body({ head: [0, .28 * Math.sin(t * 1.5) * (1 - k), .05 * Math.sin(t * 6.3)] });
-      if (k > .5) A.wave(h, 'R', t, 1); if (t < 2.4) h.lookAt([Math.sin(t * 1.7) * 3, 1.2, z + 2.4], .55 * (1 - k)); S.shadowBox([0, 1, z], 3.2);
+      A.during(h, 'R', t, 1.5, 3.45, () => A.wave(h, 'R', t, 1), .30); if (t < 2.4) h.lookAt([Math.sin(t * 1.7) * 3, 1.2, z + 2.4], .55 * (1 - k)); S.shadowBox([0, 1, z], 3.2);
     },
     cams: [
       [0, (S, t) => S.camera([.18, 1.12, -3.4 + .82 * t + 2.25], [0, 1.02, -3.4 + .82 * t], 40, { aperture: .02, hand: .5 })],
@@ -82,8 +82,11 @@ export const market = [
         const o = pk ? S.prop('beef_pack').at(p[0], p[1] + .004, p[2]).rot(0, PI / 2, .02 * Math.sin(t * 9)) : S.prop('beef_whole', 'hero').at(p).rot(.05 * Math.sin(t * 5), PI / 2 + .10 * Math.sin(t * 3), 0).size(1.12);
         if (t < 4.0) for (const s of ['L', 'R']) { const k = s === 'L' ? -1 : 1; b.hand(s, { p: [p[0] - .01, p[1] - .012, p[2] + k * .085], f: b.dir(0, .1, 1), d: [0, 1, 0], pose: 'cup', anchor: 'palm' }); }
         if (t > 3.0 && t < 3.25) S.fx.puff(t, 3.0, p, { r: .2, size: .06 });
-        if (t > 3.6) for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1; h.hand(s, { p: [p[0] + .012 + .16 * (1 - E.io(seg(t, 3.6, 4.0))), p[1] + .04, p[2] + k * .125], f: h.dir(-k * .25, 0, 1), d: h.dir(-k, 0, .1), pose: 'cup', anchor: 'palm' }); }
-        else if (t < 1.1) { h.hand('R', { p: h.local(-.14, .98, .42), f: h.dir(.05, .05, 1), d: h.dir(.4, -1, 0), pose: 'point' }); A.basketSide(S, h, t, { swing: 0 }); }
+        if (t > 3.5) for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1, r = 1 - E.out(seg(t, 3.5, 3.98)); h.hand(s, { p: [p[0] + .012 + .46 * r, p[1] + .04 - .26 * r, p[2] + k * (.125 + .10 * r)], f: h.dir(-k * .25, 0, 1), d: h.dir(-k, 0, .1), pose: 'cup', anchor: 'palm' }); }
+        else if (t < 2) {
+          h.hand('R', { p: h.local(-.14, .98, .42), f: h.dir(.05, .05, 1), d: h.dir(.4, -1, 0), pose: 'point' }); const a = h.snap('R');
+          h.hand('R', { p: h.local(-.21, .60, .10), f: h.dir(0, -1, .22), d: h.dir(1, 0, .1), pose: 'relax' }).ease('R', a, E.io(seg(t, 1.05, 1.40))); A.basketSide(S, h, t, { swing: 0 });
+        }
       } else if (t < 6) {
         // กอดเนื้อ ตาเป็นประกาย
         const p = h.local(.0, .74 + .012 * Math.sin(t * 12.56), .21), o = S.prop('beef_pack').at(p).rot(.35, -PI / 2, 0); h.face('stars').body({ hy: .01 * Math.abs(Math.sin(t * 6.28)), head: [0, 0, .09 * Math.sin(t * 6.28)] });
@@ -168,7 +171,7 @@ if (t > 1.5) {
       } else if (t < 4.5) {
         // เหรียญลงถาด
         const tr = S.prop('coin_tray').at(-2.12, .742, -3.30), C = [[-.02, 2.7], [.026, 3.2], [-.004, 3.45], [.02, 3.7]];
-        const hp = [-2.12 + .015 * Math.sin(t * 6), .742 + .20 - .02 * Math.abs(Math.sin(t * 6.28)), -3.30]; h.hand('R', { p: hp, f: h.dir(.35, -.35, .9), d: h.dir(.1, -1, -.2), pose: t < 3.9 ? 'pinch' : 'open', anchor: 'tip' });
+        const aw = E.io(seg(t, 3.84, 4.28)), hp = [-2.12 + .015 * Math.sin(t * 6) + .26 * aw, .742 + .20 - .02 * Math.abs(Math.sin(t * 6.28)) + .10 * aw, -3.30 + .06 * aw]; h.hand('R', { p: hp, f: h.dir(.35, -.35, .9), d: h.dir(.1, -1, -.2), pose: ['pinch', 'relax', E.io(seg(t, 3.74, 3.96))], anchor: 'tip' });
         C.forEach(([o, q], i) => { const u = t - q; if (u < 0) return; const k = seg(u, 0, .22), y = .749 + i * .0042; S.prop('coin', 'c' + i).at(-2.12 + o * .8, lerp(.90, y, k * k) + (u > .22 ? .012 * Math.abs(Math.sin((u - .22) * 22)) * Math.exp(-(u - .22) * 11) : 0), -3.30 + (i % 2 ? .02 : -.018)).rot((1 - k) * 9, i, (1 - k) * 5); if (u > .2) S.fx.burst(t, q + .2, [-2.12, .77, -3.3], { n: 7, r: .10, size: .016, life: .5, seed: i }); });
       } else {
         // บ๊ายบาย

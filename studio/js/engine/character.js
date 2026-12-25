@@ -39,6 +39,8 @@ export function mixHand(a, b, t) {
   return { f: A.f.map((r, i) => r.map((x, j) => m(x, B.f[i][j]))), th: A.th.map((x, i) => m(x, B.th[i])), sp: m(A.sp, B.sp) };
 }
 
+const poseOf = p => Array.isArray(p) ? mixHand(p[0], p[1], p[2]) : typeof p === 'string' ? HAND[p] : p;
+
 // ---------------------------------------------------------------- สีหน้า
 export const FACE = {
   calm: { open: 1, happy: 0, gx: 0, gy: 0, pupil: 1, sparkle: 0, squint: 0, mw: .60, mo: 0, ms: .55, mr: 0, teeth: 1, tongue: 1, bu: 0, bt: 0, pl: 0, pr: 0, blush: 0 },
@@ -225,7 +227,12 @@ export class Character {
   walk(phase, amp = 1) { this.p.walk = { phase, amp }; return this; }
   /** มือไปที่จุดโลก: p จุดอุ้งมือ, f ทิศนิ้ว, d ทิศที่ฝ่ามือหันไป */
   hand(side, o) { Object.assign(this.p[side], { ik: true }, o); return this; }
-  arm(side, swing, out = .16, elbow = .22, pose) { this.p[side] = { fk: [swing, out, elbow], pose: pose ?? this.p[side].pose }; return this; }
+  /** เก็บท่ามือที่เพิ่งสั่งไว้ แล้วล้างเพื่อสั่งท่าใหม่: const a = ch.snap('R'); ch.hand('R', ท่าใหม่); ch.ease('R', a, k)  → k 0 = ท่าเดิม, 1 = ท่าใหม่ */
+  snap(side) { const a = this.p[side]; this.p[side] = { fk: [.0, .16, .22], pose: 'relax', lock: a.lock, size: a.size }; return a; }
+  /** ล็อกท่านิ้ว (และย่อมือ) ทั้งเฟรม ไม่ว่าจะสั่งมือท่าไหน เช่น ตอนใส่ถุงมือกันร้อน */
+  lockFingers(side, pose, size = 1) { this.p[side].lock = pose; this.p[side].size = size; return this; }
+  ease(side, from, k) { if (k < 1) this.p[side].mix = { from, k: clamp(k, 0, 1) }; return this; }
+  arm(side, swing, out = .16, elbow = .22, pose) { this.p[side] = { fk: [swing, out, elbow], pose: pose ?? this.p[side].pose, lock: this.p[side].lock, size: this.p[side].size }; return this; }
   /** แปลงพิกัดในตัวละคร -> โลก */
   local(x, y, z) { const p = this.p, c = Math.cos(p.ry), s = Math.sin(p.ry), k = p.scale; return new Vector3(p.x + (x * c + z * s) * k, p.y + y * k, p.z + (-x * s + z * c) * k); }
   dir(x, y, z) { const c = Math.cos(this.p.ry), s = Math.sin(this.p.ry); return new Vector3(x * c + z * s, y, -x * s + z * c); }
@@ -262,7 +269,8 @@ export class Character {
       for (const [k, o] of [['L', 0], ['R', Math.PI]]) {
         const a = phase + o, sw = Math.sin(a);
         leg[k] = [sw * .62 * amp, Math.max(0, Math.sin(a + 2.15)) * 1.05 * amp + .06, -Math.max(0, -sw) * .25 * amp + Math.max(0, sw) * .28 * amp];
-        if (!p[k].ik) p[k] = { ...p[k], fk: [-sw * .72 * amp + p[k].fk[0], p[k].fk[1], .45 * amp + p[k].fk[2]] };
+        const swing = q => q.ik ? q : { ...q, fk: [-sw * .72 * amp + q.fk[0], q.fk[1], .45 * amp + q.fk[2]] };
+        p[k] = swing(p[k]); if (p[k].mix) p[k].mix = { ...p[k].mix, from: swing(p[k].mix.from) };
       }
     }
     if (p.legs) { leg.L = p.legs.L ?? leg.L; leg.R = p.legs.R ?? leg.R; }
@@ -298,24 +306,30 @@ export class Character {
 
   #arm(side) {
     const s = side === 'L' ? 1 : -1, a = this.p[side], B = this.b, arm = B['arm_' + side], fore = B['fore_' + side], hand = B['hand_' + side], k = this.p.scale;
-    fore.position.copy(this.lp['fore_' + side]); hand.position.copy(this.lp['hand_' + side]); arm.position.copy(this.lp['arm_' + side]);
-    if (!a.ik) {
-      const [sw, out, el] = a.fk;
+    fore.position.copy(this.lp['fore_' + side]); hand.position.copy(this.lp['hand_' + side]); arm.position.copy(this.lp['arm_' + side]); hand.scale.setScalar(a.size ?? 1);
+    const loose = g => {
+      const [sw, out, el] = g.fk;
       this.#set('arm_' + side, qx(-sw).multiply(qz(-s * (Math.PI / 2 - out))));
       this.#set('fore_' + side, qy(-s * el));
-      this.#set('hand_' + side, a.wrist ? eul(...a.wrist) : _q());
-      this.#fingers(side, a.pose);
-      return;
-    }
-    // ทิศมือ
-    const F = v3(a.f ?? [0, 0, 1]).normalize(), D = v3(a.d ?? [0, -1, 0]);
-    D.addScaledVector(F, -D.dot(F)).normalize();
-    const U = D.clone().negate(), T3 = new Vector3().crossVectors(F, U);
-    const B1 = _q().setFromRotationMatrix(new Matrix4().makeBasis(F, U, T3));
+      this.#set('hand_' + side, g.wrist ? eul(...g.wrist) : _q());
+    };
+    if (!a.ik && !a.mix) { loose(a); this.#fingers(side, a.pose); return; }
     const B0 = s > 0 ? _q() : qy(Math.PI);
-    const Dh = B1.clone().multiply(B0.invert());
-    const anchor = a.anchor === 'tip' ? TIP : a.anchor === 'wrist' ? ZERO : a.anchor === 'palm' ? PALM : GRIP;
-    const W = v3(a.p).sub(anchor.clone().multiplyScalar(k).applyQuaternion(B1));
+    // เป้ามือ: q ทิศมือ, w ข้อมือ, pole ทิศศอก (ท่าปล่อยแขนก็แปลงเป็นเป้าได้ จึงผสมกับท่าอื่นได้)
+    const goal = g => {
+      if (!g.ik) {
+        loose(g); arm.updateWorldMatrix(false, true); const s0 = arm.getWorldPosition(new Vector3()), w = hand.getWorldPosition(new Vector3()), pole = fore.getWorldPosition(new Vector3()).sub(s0), n = w.clone().sub(s0).normalize(); pole.addScaledVector(n, -pole.dot(n));
+        return { q: hand.getWorldQuaternion(_q()).multiply(this.rq['hand_' + side].clone().invert()).multiply(B0), w, pole: pole.length() > .004 * k ? pole : this.dir(s * .75, -.70, -.25) };
+      }
+      const F = v3(g.f ?? [0, 0, 1]).normalize(), D = v3(g.d ?? [0, -1, 0]); D.addScaledVector(F, -D.dot(F)).normalize();
+      const N = D.clone().negate(), q = _q().setFromRotationMatrix(new Matrix4().makeBasis(F, N, new Vector3().crossVectors(F, N)));
+      const an = g.anchor === 'tip' ? TIP : g.anchor === 'wrist' ? ZERO : g.anchor === 'palm' ? PALM : GRIP;
+      return { q, w: v3(g.p).sub(an.clone().multiplyScalar(k).applyQuaternion(q)), pole: g.pole ? v3(g.pole) : this.dir(s * .75, -.70, -.25) };
+    };
+    const G = goal(a); let fing = a.pose;
+    if (a.mix) { const o = goal(a.mix.from), m = a.mix.k; G.q = o.q.slerp(G.q, m); G.w = o.w.lerp(G.w, m); G.pole = o.pole.normalize().lerp(G.pole.normalize(), m); fing = mixHand(poseOf(a.mix.from.pose), poseOf(a.pose), m); }
+    const B1 = G.q, W = G.w, U = new Vector3(0, 1, 0).applyQuaternion(B1), T3 = new Vector3(0, 0, 1).applyQuaternion(B1);
+    const Dh = B1.clone().multiply(B0.clone().invert());
     // ไหล่ขยับช่วยเอื้อม
     const S = arm.getWorldPosition(new Vector3());
     let L1 = this.L1 * k, L2 = this.L2 * k;
@@ -329,7 +343,7 @@ export class Character {
     const st = Math.max(1, d / reach);
     if (st > 1) { fore.position.multiplyScalar(st); hand.position.multiplyScalar(st); L1 *= st; L2 *= st; }
     const dir = W.clone().sub(S).normalize();
-    const pole = a.pole ? v3(a.pole) : this.dir(s * .75, -.70, -.25);
+    const pole = G.pole;
     pole.addScaledVector(dir, -pole.dot(dir)).normalize();
     const x = clamp((L1 * L1 - L2 * L2 + d * d) / (2 * d), -L1, L1), h = Math.sqrt(Math.max(L1 * L1 - x * x, 0));
     const E = S.clone().addScaledVector(dir, x).addScaledVector(pole, h);
@@ -346,11 +360,11 @@ export class Character {
     arm.quaternion.copy(arm.parent.getWorldQuaternion(_q()).invert().multiply(wa));
     fore.quaternion.copy(wa.clone().invert().multiply(wf));
     hand.quaternion.copy(wf.clone().invert().multiply(wh));
-    this.#fingers(side, a.pose);
+    this.#fingers(side, fing);
   }
 
   #fingers(side, pose) {
-    const s = side === 'L' ? 1 : -1, P = Array.isArray(pose) ? mixHand(pose[0], pose[1], pose[2]) : typeof pose === 'string' ? HAND[pose] : pose;
+    const s = side === 'L' ? 1 : -1, P = poseOf(this.p[side].lock ?? pose);
     if (!P) return;
     FN.forEach((n, i) => {
       const c = P.f[i];
