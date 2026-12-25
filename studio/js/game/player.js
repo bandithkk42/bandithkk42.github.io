@@ -60,7 +60,8 @@ export class Player {
   frame(dt, now) {
     const { app } = this, D = app.D, i = app.input.take(); if (this.on) { if (this.clock && app.snd.ctx.state !== 'running' && (this.stall = (this.stall ?? 0) + dt) > .8) { this.clock = null; this.c0 = performance.now() / 1000 - this.T; } this.T = this.clock ? this.clock() : performance.now() / 1000 - this.c0; app.snd.pump(); if (this.T >= D.duration) { this.T = D.duration - .02; this.toggle(false); } }
     const sh = this.shotAt(this.T), v = this.over[sh.id]; if (v?.id === 'free' && (i.dx || i.dy || i.zoom)) { v.orbit.yaw -= i.dx * .006; v.orbit.pitch = clamp(v.orbit.pitch + i.dy * .005, -.12, 1.35); v.orbit.dist = clamp(v.orbit.dist * (1 + i.zoom), .9, 4.2); store.set(this.key0, this.over); } else if (!this.studio && i.taps && app.input.touch) this.root.classList.toggle('bare');
-    D.frame(Math.max(0, this.T), this.on ? this.T : now); this.head.style.left = this.T / D.duration * 100 + '%'; this.tm.textContent = `${mmss(this.T)} / ${mmss(D.duration)}`;
+    const T = Math.max(0, this.T), k = this.on && !v ? `${D.key(T)}|${app.R.w}x${app.R.h}` : null; if (!k || k !== this.pic) D.frame(T, this.on ? this.T : now); this.pic = k;       // ภาพเดิม (อนิเมะ 12 ภาพ/วินาที) ไม่ต้องวาดซ้ำ
+    this.head.style.left = this.T / D.duration * 100 + '%'; this.tm.textContent = `${mmss(this.T)} / ${mmss(D.duration)}`;
     if (this.studio && this.cur !== sh.id + (v?.id ?? '')) { this.cur = sh.id + (v?.id ?? ''); const n = sh.s.cams.length; this.shotT.replaceChildren(el('b', {}, sh.s.name ?? sh.s.id), ` ช็อต ${+sh.id.split('#')[1] + 1}/${n}`); this.vb.forEach((b, j) => b.classList.toggle('on', VIEWS[j].id === (v?.id ?? 'auto'))); this.#info(); }
   }
 }

@@ -52,7 +52,8 @@ function saute(S, t) {
     // เทเห็ดสับจากชามเหลือง
     const k = E.io(seg(t, .15, .7)) * (1 - E.io(seg(t, 1.95, 2.4))), B = [PAN[0] + .150 - .035 * k, INPAN + .190, PAN[2] + .005], b = S.prop('bowl_yellow', 'by').at(B).rot(0, 0, 1.25 * k), fall = .30, N = 520, d0 = b.world(-.082, .055, 0);
     h.hand('L', { p: b.world(.088, .030, -.012), f: h.dir(-.45, .10, .80), d: h.dir(-.85, .05, -.40), pose: 'cup', anchor: 'grip', pole: h.dir(.8, -.6, -.2) }); rest(h, 'R', [-.72, TOP + .10, .24]);
-    for (let i = 0; i < N; i++) { const s = .55 + 1.35 * (i + hash(i, 1)) / N, u = (t - s) / fall, c = MUSH[i % MUSH.length], z = .0095 * (.6 + .75 * hash(i, 7)); if (u < 0) { const a = hash(i, 2) * TAU, r = Math.sqrt(hash(i, 3)) * .062, lv = .018 + .030 * (1 - i / N) * hash(i, 4), e = b.world(Math.cos(a) * r - .02 * k, lv, Math.sin(a) * r); S.fx.bit('chunk', e, [z, z * .7, z * .8], c, [i, i * 2, i * 3]); }
+    for (let i = 0; i < N; i++) { const s = .55 + 1.35 * (i + hash(i, 1)) / N, u = (t - s) / fall, c = MUSH[i % MUSH.length], z = .0095 * (.6 + .75 * hash(i, 7)); if (u < 0) { const a = hash(i, 2) * TAU, r = Math.sqrt(hash(i, 3)) * .062, lv = .018 + .030 * (1 - i / N) * hash(i, 4), ex = Math.cos(a) * r - .02 * k, ez = Math.sin(a) * r, q = Math.min(1, (.052 + (lv - .018) * .62) / Math.hypot(ex, ez)), e = b.world(ex * q, lv, ez * q);      // อยู่ในผนังชามเสมอ
+        S.fx.bit('chunk', e, [z, z * .7, z * .8], c, [i, i * 2, i * 3]); }
       else if (u < 1) { const e = [d0.x + (hash(i, 5) - .5) * .03 - .035 * u, lerp(d0.y, INPAN + .02, u * u), d0.z + (hash(i, 6) - .5) * .06]; S.fx.bit('chunk', e, [z, z * .7, z * .8], c, [i + u * 6, i * 2, i * 3 + u * 5]); } }
     const got = Math.floor(760 * seg(t, .75, 2.1)); if (got > 5) S.food.panStir(0, pan, { n: got, cook: 0, raw: MUSH, done: DUX, stir: 0, size: .0125, r: .085 + .015 * seg(t, .75, 2.1) });
   } else {

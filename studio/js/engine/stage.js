@@ -63,6 +63,10 @@ export class Stage {
     return this;
   }
 
+  /** ไฟล์โมเดลที่ตอนนี้ต้องโหลด (ใช้คิดแถบโหลด) */
+  files({ sets = [], chars = {}, models = [] }) { return [...new Set([...models, ...Object.values(chars).map(c => 'char_' + c), ...sets.flatMap(s => [SETS[s].model, ...(SETS[s].needs ?? [])])])]; }
+  /** ตัวเอกของตอน (มุมกล้องสำเร็จรูปจะตามคนนี้) */
+  get lead() { return this.leadName ?? (this.chars.chef ? 'chef' : Object.keys(this.chars)[0]); }
   loadChar(k, file) { return this.assets.character(file); }
   async loadSet(name) {
     const def = SETS[name];

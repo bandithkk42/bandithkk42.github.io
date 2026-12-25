@@ -32,7 +32,7 @@ export const LOOKS = [
   [/^vcMatte|^kraft|^paper|^label|^napkin|^carton/, { shadeK: [.64, .54, .54] }],
   [/^beef_raw/, { base: '#ffffff', shadeK: [.62, .40, .46], spec: [.85, .955, .010, 110], specN: .19, specA: [.4, 1, 1], specC: '#fff4ee' }],
   [/^beef_seared/, { base: '#ffffff', shadeK: [.56, .42, .42], spec: [.80, .972, .010, 130], specN: .18, specA: [.45, 1, 1], specC: '#ffeccd' }],
-  [/^cross/, { shadeK: [.74, .56, .56], spec: [.75, .955, .010, 130], specN: .22 }],
+  [/^cross/, { shadeK: [.74, .56, .56], spec: [.62, .978, .008, 78], specN: .20, specA: [.55, 1, 1], alb: 'void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ gA.x = smoothstep( .16,.30, tex.r-tex.g*1.25 ); }' }],      // วาวเฉพาะเนื้อ ไม่วาวที่แป้งกับเห็ด
   [/^ham/, { shadeK: [.70, .50, .52], spec: [.7, .962, .010, 95], specN: .19, specA: [.4, 1, 1] }],
   // ถุงมือผ้านวม: ตารางเย็บทแยง + ลายดอกเล็ก
   [/^sauce_pool|^liquid_sauce|^sauce/, { base: '#8f4a2b', shadeK: [.62, .50, .50], alb: `void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ float w = n2( vO.xz*95.+3. )*.6+n2( vO.xz*210. )*.4, g = n2( vO.xz*vec2( 70.,150. )+11. ); tex = vec3( .235,.070,.026 ); tex = mix( vec3( .125,.036,.016 ), tex, smoothstep( .36,.40,w ) ); tex = mix( tex, vec3( .46,.17,.06 ), smoothstep( .58,.61,w ) ); tex = mix( tex, vec3( 1.,.82,.62 ), smoothstep( .74,.76,g ) ); }` }],
@@ -49,7 +49,7 @@ export const LOOKS = [
 const look = n => (LOOKS.find(([r]) => r.test(n)) ?? [0, { shadeK: [.64, .50, .50] }])[1];
 
 /** ลายวาดใหม่แทนลายเดิม (uv เดิม) */
-export const FOODTEX = { beef_raw: 'ink_f_beef_raw', beef_seared: 'ink_f_beef_seared', pastry_raw: 'ink_f_pastry_raw', pastry_baked: 'ink_f_pastry_baked', pastry_mask: 'ink_f_mask', slabwood: 'ink_board', gingham: 'ink_gingham', claystove: 'ink_clay', dishpaint: 'ink_dish', mushcut: 'ink_mush' };
+export const FOODTEX = { beef_raw: 'ink_f_beef_raw', beef_seared: 'ink_f_beef_seared', pastry_raw: 'ink_f_pastry_raw', pastry_baked: 'ink_f_pastry_baked', pastry_mask: 'ink_f_mask', slabwood: 'ink_board', gingham: 'ink_gingham', claystove: 'ink_clay', dishpaint: 'ink_dish', mushcut: 'ink_mush', hamlog: 'ink_f_hamlog' };
 const ftex = {};
 export async function loadFoodTex(assets) { await Promise.all(Object.entries(FOODTEX).map(async ([k, f]) => { const t = await assets.texture(f + '.webp', k !== 'pastry_mask'); t.anisotropy = 8; ftex[k] = t; })); }
 const done = new Map();

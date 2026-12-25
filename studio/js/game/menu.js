@@ -21,12 +21,18 @@ export class Menu {
         big('clap', 'ห้องถ่ายทำ', 'เลือกมุมกล้อง แล้วเซฟเป็น MP4', ['studio'])));
     app.ui.append(this.root); app.snd.playMusic({ loop: ep.menuLoop ?? [40, 56], fade: .8 });
   }
-  leave() { this.root.remove(); this.app.snd.stopMusic(.4); this.app.snd.stopSfx(); }
+  /** ฉากเมนูของตอนเอง: ep.menu(S, t, wide) จัดทุกอย่างรวมกล้อง แล้วคืนตัวละครที่จะให้ทำท่าเมื่อแตะ */
+  #own(S, T, dt, beat, wide) {
+    const h = this.app.ep.menu(S, T, wide); if (this.em) { const { e } = this.em; this.em.t += dt; const t = this.em.t, k = t < 0 ? 0 : Math.min(smooth(t / .26), smooth((e.dur - t) / .26)); if (t > e.dur) this.em = null; else if (t > 0 && h) { h.tall = 1.34; e.do(S, h, t, T, k, beat); h.tall = 1; } }
+    S.finish(); this.app.R.overlay = null; S.render();
+  }
+  leave() { this.bg?.stop(); this.bg = null; this.root.remove(); this.app.snd.stopMusic(.4); this.app.snd.stopSfx(); }
   key() { }
   frame(dt, now) {
     const { app } = this, { S, R } = app, i = app.input.take(), wide = R.w / R.h > 1.05, ep = app.ep; this.t += dt; const T = now, beat = app.snd.beat(ep.bpm ?? 120), b = beat * Math.PI, w = Math.sin(b);
+    if (ep.menuSound && !this.bg && app.snd.ctx?.state === 'running') this.bg = app.snd.loop(ep.menuSound);
     if (i.taps && !this.em) { const L = EMOTES.filter(e => e.dur); const e = L[Math.floor(Math.random() * L.length)]; this.em = { e, t: 0 }; e.sfx?.forEach((n, j) => app.snd.sfx(n, { delay: j * .12, gain: .8 })); }
-    S.begin(T); S.T = T; S.lt = this.t; const kit = S.sets.kitchen; S.use(kit ? 'kitchen' : Object.keys(S.sets)[0], 'day'); if (kit) S.clock(10.2);
+    S.begin(T); S.T = T; S.lt = this.t; if (ep.menu) { this.#own(S, T, dt, beat, wide); return; } const kit = S.sets.kitchen; S.use(kit ? 'kitchen' : Object.keys(S.sets)[0], 'day'); if (kit) S.clock(10.2);
     const who = S.chars.chef ? 'chef' : Object.keys(S.chars)[0], h = S.char(who).at(0, 0, .02, 0); if (who === 'chef') h.show('hat', true).show('apron', true);
     h.face('happy').body({ hips: [0, 0, .035 * w], chest: [0, 0, -.03 * w], head: [0, 0, .05 * w], hy: .008 * Math.abs(Math.cos(b)) }); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: [m * .27, .762, .30], f: h.dir(-m * .15, -.1, 1), d: [0, -1, 0], pose: 'relax', anchor: 'palm' }); }
     if (this.em) { const { e } = this.em; this.em.t += dt; const t = this.em.t, k = t < 0 ? 0 : Math.min(smooth(t / .26), smooth((e.dur - t) / .26)); if (t > e.dur) this.em = null; else if (t > 0) e.do(S, h, t, T, k, beat); }

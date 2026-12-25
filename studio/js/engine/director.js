@@ -15,7 +15,7 @@ export class Director {
   }
   at(T) { T = clamp(T, 0, this.duration - 1e-4); return this.scenes.find(s => T < s.t1) ?? this.scenes.at(-1); }
   /** จังหวะภาพแบบอนิเมะ: ep.step / scene.step = วาดท่าใหม่ทุกกี่วินาที (1/12 = 12 ภาพต่อวินาที)  0 หรือไม่ใส่ = ลื่นเต็มที่ */
-  #step(s, t) { const q = s.step ?? this.ep.step ?? 0; return q ? Math.floor(t / q + 1e-3) * q + 1e-6 : t; }
+  #step(s, t) { const q = this.smooth ? 0 : s.step ?? this.ep.step ?? 0; return q ? Math.floor(t / q + 1e-3) * q + 1e-6 : t; }
   #local(T, s = this.at(T)) { return clamp(T, 0, this.duration - 1e-4) - s.t0 + 1e-6; }            // +1e-6: เฟรมที่ตรงรอยตัดพอดีนับเป็นช็อตใหม่ทั้งกล้องและท่าทาง
   /** ชื่อภาพของเวลา T: สองเวลาที่ได้ชื่อเดียวกันคือภาพเดียวกัน ไม่ต้องวาดซ้ำ */
   key(T) { const s = this.at(T), t = this.#local(T, s), fx = (s.in && t < s.in.dur) || (s.out && s.dur - t < s.out.dur); return `${s.id}:${(fx ? t : this.#step(s, t)).toFixed(4)}`; }

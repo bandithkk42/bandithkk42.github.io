@@ -144,7 +144,23 @@ def mask(w=1536, h=1024):
     return np.stack([sst(.0021, .0009, dd), order, noise(h, w, 9, 8, 51, 4)], -1)
 
 
-ALL = dict(beef_raw=beef_raw, beef_seared=beef_seared, pastry_raw=pastry_raw, pastry_baked=pastry_baked, mask=mask)
+def hamlog(w=1536, h=768):
+    """แฮมพันรอบก้อน: เหมือนลายใน wellington.tx_hamlog แต่กลับด้านตรงปลายแผ่น จึงไม่มีรอยต่อตรง ๆ + เส้นเนื้อแบบภาพวาด"""
+    import wellington as W
+    from lib import grid_uv, fbm, tile_p, sstep
+    U, V = grid_uv(w, h)
+    ham = W.tx_ham(1152, 576)[0]
+    x = U * 5 + .10 * np.sin(V * math.tau + 1) + (fbm(tile_p(U, V, 5, 4), 3, 4, (5, 4, 1)) - .5) * .25
+    i = np.floor(x)
+    f = x - i
+    hh, ww = ham.shape[:2]
+    q = (V * .9 + i * .37) % 2
+    q = np.where(q > 1, 2 - q, q)
+    c = ham[np.clip((1 - (f * .98 + .01)) * hh, 0, hh - 1).astype(int), np.clip(q * ww, 0, ww - 1).astype(int)]
+    return c * (.72 + .28 * sstep(0, .10, f))[..., None]
+
+
+ALL = dict(hamlog=hamlog, beef_raw=beef_raw, beef_seared=beef_seared, pastry_raw=pastry_raw, pastry_baked=pastry_baked, mask=mask)
 
 if __name__ == '__main__':
     for k in (sys.argv[1:] or ALL):

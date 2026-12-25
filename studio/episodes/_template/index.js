@@ -1,49 +1,45 @@
-// ตอนตัวอย่าง (12 วินาที): คัดลอกโฟลเดอร์นี้เป็น episodes/<ชื่อตอน>/ แล้วแก้เป็นเรื่องใหม่
-//   ดูตัวอย่างเต็ม ๆ ได้ที่ episodes/beef-wellington/
+// ตอนตัวอย่างลายเส้นอนิเมะ (12 วินาที): คัดลอกโฟลเดอร์นี้เป็น episodes/<ชื่อตอน>/ แล้วแก้เป็นเรื่องใหม่
+//   ดูตัวอย่างเต็ม ๆ ได้ที่ episodes/wellington-anime/  (ท่าหั่น ผัด โรยเกลือ ม้วน ฯลฯ หยิบมาใช้ได้เลย เหมือน sliceMushroom ข้างล่าง)
 //   กติกาเดียวที่ต้องจำ: ทุกอย่างคิดจากเวลา t เท่านั้น ห้ามจำค่าจากเฟรมก่อน (เฟรมไหนก็ถ่ายเดี่ยว ๆ ได้)
-import * as U from '../../js/engine/util.js';
-import * as A from '../../js/acting.js';
-import { K } from '../../js/sets.js';
-import { label } from '../../js/engine/overlay.js';
-const { seg, lerp, E } = U, TOP = K.TOP;      // seg(t, เริ่ม, จบ) = 0..1, E.io/E.out/E.back = ความนุ่ม
+import { U, A, seg, lerp, E, TOP, BT, slab, cook, table, eyes, front, rest } from '../../js/ink/kit.js';      // ชุดครัวกลาง: ท่ายืน จัดโต๊ะ มุมกล้อง
+import { sliceMushroom } from '../wellington-anime/veg.js';
 
 export default {
-  id: '_template', title: 'ชื่อคลิปใหม่', short: 'ตัวอย่าง', bpm: 120, music: null,      // 120 BPM: ตัดภาพทุก .5 วินาทีจะตรงจังหวะ · มีเพลงแล้วลบ music: null ออก (เกมจะใช้ music.mp3 ในโฟลเดอร์ตอน)
-  load: { sets: ['kitchen'], chars: { chef: 'chef' }, models: ['goods', 'props', 'wellington'] },
+  id: '_template', style: 'ink', title: 'ชื่อคลิปใหม่', bpm: 120, fps: 24,
+  step: 1 / 12,                 // ท่าใหม่ 12 ภาพ/วินาทีแบบอนิเมะ  ฉากที่กล้องเดินให้ใส่ step: 0 (ลื่น 24 ภาพ/วินาที)
+  music: null, loud: -18,       // เสียงธรรมชาติล้วน: ใช้เสียงชื่อ n_* กับเสียงบรรยากาศ amb_home / amb_village
+  lead: 'girl', menuSound: 'amb_home',
+  load: { sets: ['kitchen'], chars: { girl: 'girl' }, models: ['goods', 'props', 'wellington', 'ink_props'] },
   scenes: [
-    // ฉาก 1: เชฟทักทาย (กล้องหันหาเชฟ)
+    // ฉาก 1: แม่ครัวโบกมือทักทาย (กล้องหันหาแม่ครัว)
     {
-      id: 'hello', name: 'ทักทาย', dur: 4, set: 'kitchen', clock: 9.5, in: { type: 'fade', dur: .4 },
+      id: 'hello', name: 'ทักทาย', dur: 4, set: 'kitchen', in: { type: 'fade', dur: .4 },
       act(S, t) {
-        const h = S.char('chef').at(0, 0, .03, 0).face('happy'); A.groove(h, S.T);
-        for (const q of ['L', 'R']) A.restHand(h, q, [q === 'L' ? .27 : -.27, TOP + .022, .30]);      // มือซ้ายของเชฟอยู่ฝั่ง +x
-        A.during(h, 'R', t, .4, 3.0, () => A.wave(h, 'R', t));      // โบกมือช่วง .4-3 วินาที เข้า-ออกนุ่มเอง
-        S.prop('board').at(0, TOP, .48);
-        for (let i = 0; i < 3; i++) A.land(S.prop('tomato', 'tom' + i).at(-.10 + i * .10, TOP + .024 + .5 * (1 - E.in(seg(t, .2 + i * .25, .6 + i * .25))), .48), t - (.6 + i * .25));
-        S.text((x, { w, h: H }) => { const k = E.back(seg(t, .6, 1.0)) * (1 - seg(t, 3.5, 3.8)); if (k > 0) label(x, 'ชื่อคลิป', 0, -H * .30, 150, { fill: '#fff', stroke: '#c9392f', sw: 34, scale: k }); });
+        table(S, t); slab(S); S.prop('mush', 'm0').at(-.05, BT, .47).size(1.08); S.prop('mush', 'm1').at(.05, BT, .50).rot(0, 1.3, .1).size(1.0);
+        const h = cook(S, { look: null, lean: .03, face: t < 3 ? 'happy' : 'smile' }).body({ head: [-.02, 0, .05 * Math.sin(t * 2)] });
+        for (const q of ['L', 'R']) rest(h, q, [(q === 'L' ? 1 : -1) * .235, TOP + .018, .33]);      // มือซ้ายของตัวละครอยู่ฝั่ง +x
+        A.during(h, 'R', t, .5, 3.0, () => h.hand('R', { p: h.local(-.27, 1.33, .30), f: h.dir(-.10 + .24 * Math.sin(t * 9), 1, .05), d: h.dir(0, 0, 1), pose: 'open', pole: h.dir(-.8, -.6, -.2) }));      // โบกมือช่วง .5-3 วินาที เข้า-ออกนุ่มเอง
+        S.shadowBox([0, 1.05, .30], .72); S.light([-.45, 1, .62]);
       },
-      cams: [[0, (S, t, l) => S.camera([.25 - .05 * l, 1.15, 2.05], [0, 1.02, .1], 46, { aperture: .012 })]],
-      cues: [[.6, 'plop'], [.85, 'plop', { rate: 1.1 }], [1.1, 'plop', { rate: 1.2 }], [.6, 'pop'], [1.6, 'chime']],
+      cams: [[0, (S, t, l) => { S.R.look.soft = 2; return S.camera([.06 - .04 * l, 1.42, 1.98 - .03 * l], [-.03, 1.16, .1], 41, { hand: .4 }); }]],
+      cues: [[0, 'amb_home', { dur: 12.5, gain: 1 }], [.5, 'n_cloth', { gain: .5 }]],
     },
-    // ฉาก 2: หั่นมะเขือเทศ (มุมมองบุคคลที่หนึ่ง แล้วตัดไปมุมข้าง)
+    // ฉาก 2: หั่นเห็ด (มุมมองบุคคลที่หนึ่ง แล้วตัดไปมุมหันหาคนทำ)
     {
-      id: 'chop', name: 'หั่น', dur: 4, set: 'kitchen', clock: 9.6,
-      act(S, t) {
-        const h = A.cookStance(S, { look: [0, .78, .5], w: .8 }).face('focus'), [up, hit] = A.chop(t, .25), x = lerp(-.05, .06, seg(t, 0, 4)); S.prop('board').at(0, TOP, .46);
-        S.prop('tomato').at(.02, TOP + .024, .46).size(1.3); const kn = A.aimTool(S.prop('knife'), [x, TOP + .06 + .06 * up, .55], [-.16, .10 + .26 * up, -1], .215); S.grab(h, 'R', kn, 'knife', { pole: [-.7, -.4, -.4] });      // พร็อพขยับก่อน แล้วมือตามไปจับ
-        h.hand('L', { p: [.11, TOP + .075, .45], f: h.dir(-.62, -.42, .75), d: h.dir(-.55, -.65, -.15), pose: 'claw', anchor: 'palm' }); S.shake = .08 * hit; S.shadowBox([0, .85, .4], .9);
-      },
-      cams: [[0, S => S.fpv(S.chars.chef, [0, .765, .52], 54, { aperture: .010 })], [2, (S, t, l) => S.camera([-.46 + .05 * l, 1.0, 1.16], [0, .90, .36], 41, { aperture: .014 })]],
-      cues: Array.from({ length: 15 }, (_, i) => [.125 + i * .25, 'chop']),
+      id: 'chop', name: 'หั่น', dur: 4, set: 'kitchen',
+      act(S, t) { table(S, t, { near: true, hide: ['stove'] }); sliceMushroom(S, t, { period: .8, pre: 2 }); S.shadowBox([0, .9, .42], .55); },
+      cams: [[0, S => eyes(S, [.03, BT + .01, .50], 48)], [2, (S, t, l) => front(S, [.02, BT + .05, .40], { a: .25, d: .72, h: .36, fov: 34, push: .02, l })]],
+      cues: [0, 1, 2, 3].map(i => [.15 + (i + .8) * .8, 'n_chop' + (i % 3 + 1)]),
     },
-    // ฉาก 3: จบด้วยท่าดีใจ
+    // ฉาก 3: จบด้วยรอยยิ้ม
     {
-      id: 'end', name: 'จบ', dur: 4, set: 'kitchen', clock: 10, out: { type: 'iris', dur: .8 },
+      id: 'end', name: 'จบ', dur: 4, set: 'kitchen', out: { type: 'fade', dur: .8 },
       act(S, t) {
-        const h = S.char('chef').at(0, A.bounce(t, .5, .05), .03, 0).face('joy'); for (const q of ['L', 'R']) A.pump(h, q, 1); S.fx.sparkle(t, [0, 1.2, .3], .6, { n: 18, size: .05 }); S.fx.hearts(t, h.local(0, 1.35, 0), { n: 7 });
+        table(S, t); const k = E.io(seg(t, .3, .9)), h = cook(S, { look: null, lean: .03, face: t > .6 ? 'joy' : 'smile' }).body({ head: [.04 * k, 0, .08 * k] });
+        for (const q of ['L', 'R']) rest(h, q, [(q === 'L' ? 1 : -1) * .16, TOP + .018, .34]); S.shadowBox([0, 1.05, .30], .72); S.light([-.45, 1, .62]);
       },
-      cams: [[0, (S, t) => S.camera([-.2, 1.1, 1.95 - .05 * t], [0, 1.04, .1], 46, { aperture: .012 })]],
-      cues: [[0, 'boing'], [.1, 'sparkle'], [3.2, 'whoosh']],
+      cams: [[0, (S, t, l) => { S.R.look.soft = 2; return S.camera([-.12, 1.38, 1.30 - .03 * l], [0, 1.30, .1], 36, { hand: .4 }); }]],
+      cues: [[.5, 'n_sigh', { gain: .7 }]],
     },
   ],
 };

@@ -3,6 +3,8 @@ const DB = d => 10 ** (d / 20), MUSIC = DB(-3), BASE = 'assets/audio/';
 
 export class Sound {
   constructor() { this.ctx = null; this.buf = {}; this.meta = null; this.music = null; this.live = new Set(); this.vol = { music: 1, sfx: 1 }; this.muted = false; }
+  /** ตอนเสียงธรรมชาติ: เสียงการ์ตูนของปุ่มและท่าทางเปลี่ยนเป็นเสียงจริงเบา ๆ */
+  natural() { this.map = { step: 'n_step1', clap: 'n_slap', pop: 'n_tick', chime: 'n_tick', ting: 'n_tick', ding: 'n_tick', tick: 'n_tick', boing: 'n_cloth', sparkle: 'n_leaf', whoosh: 'n_cloth', coin: 'n_tick' }; this.trim = 1.6; }
   /** ต้องเรียกตอนผู้ใช้แตะจอครั้งแรก (กติกาของเบราว์เซอร์) */
   async unlock() {
     if (this.held) return;
@@ -38,7 +40,7 @@ export class Sound {
   }
   /** เล่นเสียงทันที */
   sfx(name, o = {}) {
-    if (!this.ctx || !this.meta) return null; const v = this.#voice(this.ctx, this.gS, { name, ...o }, this.now + (o.delay ?? 0)); if (!v) return null;
+    name = this.map?.[name] ?? name; if (!this.ctx || !this.meta) return null; const v = this.#voice(this.ctx, this.gS, { name, ...o }, this.now + (o.delay ?? 0)); if (!v) return null;
     const h = { stop: (f = .12) => { v.g.gain.cancelScheduledValues(this.now); v.g.gain.setTargetAtTime(0, this.now, f / 3); v.s.stop(this.now + f * 2); } }; this.live.add(h); v.s.onended = () => this.live.delete(h); return h;
   }
   /** เสียงวน (ทอด คน เลื่อย) เปิด-ปิดตามที่ผู้เล่นทำ */
@@ -71,7 +73,7 @@ export class Sound {
   // ---------------------------------------------------------- ผสมลงไฟล์
   async mix(cues, from, to, rate = 48000) {
     const C = new OfflineAudioContext(2, Math.ceil((to - from) * rate), rate), lim = C.createDynamicsCompressor(), g = C.createGain(), gm = C.createGain(); lim.threshold.value = -8; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .12;
-    gm.gain.value = MUSIC * this.vol.music; g.gain.value = this.vol.sfx; const bus = C.createGain(); bus.gain.value = 1.25; gm.connect(bus); g.connect(bus); bus.connect(lim); lim.connect(C.destination);
+    gm.gain.value = MUSIC * this.vol.music; g.gain.value = this.vol.sfx; const bus = C.createGain(); bus.gain.value = this.trim ?? 1.25; gm.connect(bus); g.connect(bus); bus.connect(lim); lim.connect(C.destination);
     if (this.music) { const s = C.createBufferSource(); s.buffer = this.music; s.connect(gm); s.start(0, from); }
     for (const c of cues) { if (c.t >= to) break; const m = this.meta[c.name]; if (!m) continue; const L = (m.loop || c.dur !== undefined ? c.dur ?? m.dur : m.dur / (c.rate ?? 1)); if (c.t + L <= from) continue; this.#voice(C, g, c, Math.max(0, c.t - from), Math.max(0, from - c.t)); }
     return C.startRendering();

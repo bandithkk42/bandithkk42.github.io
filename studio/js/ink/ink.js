@@ -22,7 +22,8 @@ export class InkPass {
       float E( ivec2 p, ivec2 d, vec4 r0, vec4 n0, float z0 ){
         ivec2 q = p+d; vec4 r1 = T( tR, q ), n1 = T( tN, q ); float z1 = Z( q ); float w = z0 < z1 ? r0.a : r1.a;
         vec3 dr = abs( r0.rgb-r1.rgb ); vec2 ds = abs( n0.zw-n1.zw ); float e = step( .04, max( dr.x, max( dr.y, dr.z ) ) ); e = max( e, smoothstep( .10, .22, max( ds.x, ds.y ) ) );
-        float dz = abs( z1-z0 ), sl = min( abs( z0-Z( p-d ) ), abs( Z( q+d )-z1 ) ); e = max( e, smoothstep( 1., 2.2, ( dz-1.6*sl )/( uK.x*min( z0, z1 ) ) ) );
+        float dz = abs( z1-z0 ), sl = min( abs( z0-Z( p-d ) ), abs( Z( q+d )-z1 ) ); float fl = step( length( n0.xy-.5 )+length( n1.xy-.5 ), .02 );      // เขตที่วัสดุสั่งไม่ให้มีเส้นยับ (ข้อมือ ข้อศอก): ต้องลึกต่างกันมากจริง ๆ ถึงจะขีด
+        e = max( e, smoothstep( 1., 2.2, ( dz-1.6*sl )/( uK.x*min( z0, z1 )*( 1.+4.*fl ) ) ) );
         e = max( e, uK.z*smoothstep( uK.y, uK.y*1.9, length( n0.xy-n1.xy ) ) );
         return e*w; }
       // ร่องลึก (ผิวสองข้างหันเข้าหากัน) เช่น ซอกนิ้ว รอยพับ

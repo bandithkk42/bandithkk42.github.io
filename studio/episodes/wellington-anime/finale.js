@@ -2,7 +2,7 @@
 import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, stove, front, eyes, rest, pinch, STOVE, PAN, INPAN, pool, OIL, BUTTER, V } from './common.js';
 import { WASH } from './pastry.js';
 
-const OV = [-1.99, .806, 1.02], SX = -1.24, MID = [1.25, .95, .55];
+const OV = [-1.99, .806, 1.02], SX = -1.24, MID = [1.06, .72, .30];
 /** เวลลิงตันบนถาด b = ความสุก 0-1 */
 export function welly(S, p, b, ry = 0) { const tr = S.prop('tray').at(p[0], p[1], p[2]).rot(0, ry, 0), w = S.food.cook('well', 'tex_baked', { ...WASH, coat: 1, score: 1, cook: b, morph: b, mid: MID }, { mask: 'tex_mask' }).at(0, .0045, 0); tr.o.add(w.o); return tr; }
 /** สวมถุงมือถือถาดสองข้าง: k = ระยะจับจากกลางถาดตามแกน long/short */

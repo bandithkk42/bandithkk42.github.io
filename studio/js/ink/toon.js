@@ -84,6 +84,7 @@ in vec3 vO;
 uniform vec4 uClip;
 #endif
 in vec3 vN, vW, vV; in vec2 vU; in vec4 vP, vR, vS;
+float gSheen = 1., gGloss = 0.;
 uniform vec3 uBase, uShade, uDeep, uRid, uSun, uKey, uDark, uSunC, uAmbC, uBlush, uSpecC, uEmit; uniform float uTh, uSoft, uLineW, uCls, uAoK, uOp, uTime; uniform vec4 uSpec, uShadowK, uGobo; uniform float uSpecN; uniform vec3 uSpecA;
 uniform sampler2DShadow uShadow;
 #ifdef MAP
@@ -111,9 +112,9 @@ float h2( vec2 p ){ return fract( sin( dot( p, vec2( 127.1,311.7 ) ) )*43758.545
 float n2( vec2 p ){ vec2 i = floor( p ), f = p-i; f = f*f*( 3.-2.*f ); return mix( mix( h2( i ), h2( i+vec2( 1,0 ) ), f.x ), mix( h2( i+vec2( 0,1 ) ), h2( i+vec2( 1,1 ) ), f.x ), f.y ); }
 float h3( vec3 p ){ return fract( sin( dot( p, vec3( 127.1,311.7,74.7 ) ) )*43758.5453 ); }
 float n3( vec3 p ){ vec3 i = floor( p ), f = p-i; f = f*f*( 3.-2.*f ); return mix( mix( mix( h3( i ), h3( i+vec3( 1,0,0 ) ), f.x ), mix( h3( i+vec3( 0,1,0 ) ), h3( i+vec3( 1,1,0 ) ), f.x ), f.y ), mix( mix( h3( i+vec3( 0,0,1 ) ), h3( i+vec3( 1,0,1 ) ), f.x ), mix( h3( i+vec3( 0,1,1 ) ), h3( i+vec3( 1,1,1 ) ), f.x ), f.y ), f.z ); }
-float shadowAt(){
+float shadowAt( float bk ){
   vec3 c = vS.xyz/vS.w; if( any( lessThan( c.xy, vec2( .002 ) ) ) || any( greaterThan( c.xy, vec2( .998 ) ) ) || c.z > 1. ) return 1.;
-  c.z -= uShadowK.z; vec2 r = vec2( uShadowK.x*uShadowK.y );
+  c.z -= uShadowK.z*bk; vec2 r = vec2( uShadowK.x*uShadowK.y );
   float s = texture( uShadow, vec3( c.xy+r*vec2( -.7,-.25 ), c.z ) )+texture( uShadow, vec3( c.xy+r*vec2( .25,-.7 ), c.z ) )+texture( uShadow, vec3( c.xy+r*vec2( .7,.25 ), c.z ) )+texture( uShadow, vec3( c.xy+r*vec2( -.25,.7 ), c.z ) );
   vec2 e = smoothstep( vec2( .002 ), vec2( .03 ), c.xy )*smoothstep( vec2( .002 ), vec2( .03 ), 1.-c.xy ); return mix( 1., smoothstep( SHADOW_LO, SHADOW_HI, s*.25 ), e.x*e.y );
 }
@@ -131,9 +132,15 @@ float sunIn( vec3 p ){
 #include_user
 void main(){
 #ifdef CLIP
-  if( dot( uClip.xyz, vO ) > uClip.w ) discard;
+  if( dot( uClip.xyz, CLIP_P ) > uClip.w ) discard;
 #endif
   vec3 n = normalize( vN ); if( !gl_FrontFacing ) n = -n;
+#ifdef WRIST
+  float wk = smoothstep( .012, .048, abs( abs( vO.x )-WRIST ) );      // รอบข้อมือ: ผิวยับตอนงอมาก ไม่ให้เกิดเส้นหมึกในเนื้อ (เส้นขอบนอกยังอยู่) และไล่เงาให้นุ่ม
+  float nk = wk*smoothstep( .055, .090, abs( abs( vO.x )-ELBOW ) );       // ข้อศอกก็ไม่ให้มีเส้นยับ แต่เงายังคม
+#else
+  const float wk = 1., nk = 1.;
+#endif
   vec3 tex = vec3( 1. ); float al = uOp;
 #ifdef MAP
   { vec4 t = texture( uMap, vU ); tex = t.rgb; al *= t.a; }
@@ -149,7 +156,7 @@ void main(){
 #else
   const vec4 gA = vec4( 1., 0., 0., 0. );
 #endif
-  vec3 V = normalize( -vV ); float nl = dot( n, uSun ), sh = shadowAt(); vec3 c; vec4 reg = vec4( uRid, uLineW*vR.a ); vec2 sub = vR.xy;
+  vec3 V = normalize( -vV ); float nl = dot( n, uSun ), sh = shadowAt( 1.+( 1.-nk )*8. ); vec3 c; vec4 reg = vec4( uRid, uLineW*vR.a ); vec2 sub = vR.xy;
 #if defined( LM ) || defined( VL )
   #ifdef VL
   vec3 L = vL*vL*4.;
@@ -165,7 +172,7 @@ void main(){
   userLm( c, reg, sub, n, sh );
   #endif
 #else
-  float lit = smoothstep( uTh-uSoft, uTh+uSoft, nl+( vP.g-1. )*uAoK ); lit = min( lit, sh );
+  float sf = mix( .16, uSoft, wk ), lit = smoothstep( uTh-sf, uTh+sf, nl+( vP.g-1. )*uAoK ); lit = min( lit, sh );
   vec3 a = uBase*tex, b = uShade*tex;
   #ifdef BLUSH
   a = mix( a, a*uBlush, vP.r ); b = mix( b, b*uBlush, vP.r*.6 );
@@ -175,10 +182,10 @@ void main(){
   #endif
   c = mix( b*uDark, a*uKey, lit );
   #ifdef SPEC
-  { vec3 h = normalize( uSun+V ); float s = max( dot( n, h ), 0. ), k = mix( .14, 1., lit )*gA.x;
+  { vec3 h = normalize( uSun+V ); float s = max( dot( n, h ), 0. )+gGloss, k = mix( .14, 1., lit )*gA.x;
     if( uSpec.w > .01 ){ vec3 q = vO*uSpec.w*uSpecA; float a = n3( q )*.6+n3( q*2.3+7. )*.4-.5, b = n3( q*1.7+31. )*.62+n3( q*4.1+3. )*.38-.5;      // แสงวาวแบบวาด: แผ่นจาง + ประกายขาวเป็นหย่อม
       float sh1 = smoothstep( uSpec.y-.085, uSpec.y-.065, s+a*uSpecN*.9 ), gl = smoothstep( uSpec.y-uSpec.z, uSpec.y+uSpec.z, s+b*uSpecN*1.5-.012 );
-      c = mix( c, min( c*1.22+uSpecC*.10, vec3( 1. ) ), sh1*k*uSpec.x*.75 ); c = mix( c, uSpecC, gl*k*uSpec.x ); }
+      c = mix( c, min( c*1.22+uSpecC*.10, vec3( 1. ) ), sh1*k*uSpec.x*.75*gSheen ); c = mix( c, uSpecC, gl*k*uSpec.x ); }
     else c = mix( c, uSpecC, smoothstep( uSpec.y-uSpec.z, uSpec.y+uSpec.z, s )*uSpec.x*k ); }
   #endif
   #ifdef USER
@@ -186,9 +193,9 @@ void main(){
   #endif
 #endif
   c += uEmit*tex;
-  oC = vec4( pow( clamp( c, 0., 1. ), vec3( 1./2.2 ) ), uCls ); oR = reg; oN = vec4( n.xy*.5+.5, sub );
+  oC = vec4( pow( clamp( c, 0., 1. ), vec3( 1./2.2 ) ), uCls ); oR = reg; oN = vec4( n.xy*.5*nk+.5, sub );
 #ifdef GLASS
-  oC.a = al; oR.a = GLASS_LINE; oN = vec4( n.xy*.5+.5, sub );
+  oC.a = al; oR.a = GLASS_LINE*reg.a; oN = vec4( n.xy*.5*nk+.5, sub );
 #endif
 }`;
 
@@ -199,13 +206,13 @@ export const newRegion = () => regionCode((rid = (rid + 37) % 1000));
 
 const col = c => c instanceof Color ? c.clone() : Array.isArray(c) ? new Color(c[0], c[1], c[2]) : new Color(c);
 
-/** สร้างวัสดุ  o: { base, shade | shadeK, map, th, soft, line, bg, spec:[แรง,ขอบ,นุ่ม,ความถี่ลายวาว (1/ม.)], specC, blush, matcap, matK, lm, uv1, emit, cut, glass, side, user(โค้ด GLSL), uniforms, lift } */
+/** สร้างวัสดุ  o: { base, shade | shadeK, map, th, soft, line, bg, spec:[แรง,ขอบ,นุ่ม,ความถี่ลายวาว (1/ม.)], specC, blush, matcap, matK, lm, uv1, emit, cut, glass, side, user(โค้ด GLSL), uniforms, lift, wrist, elbow(ระยะ |x| ของข้อมือกับข้อศอกในท่าตั้งต้น) } */
 export function toon(o = {}) {
   const base = col(o.base ?? '#ffffff'), k = o.shadeK ?? [.60, .50, .52], shade = o.shade ? col(o.shade) : new Color(base.r * k[0], base.g * k[1], base.b * k[2]);
   const d = { SHADOW_LO: (o.shLo ?? .32).toFixed(3), SHADOW_HI: (o.shHi ?? .68).toFixed(3) };
   if (o.map) d.MAP = ''; if (o.cut) d.CUT = ''; if (o.spec) d.SPEC = ''; if (o.blush) d.BLUSH = ''; if (o.matcap) d.MATCAP = ''; if (o.lm) { d.LM = ''; d.UV1 = ''; } if (o.vl) d.VL = ''; if (o.lm2) d.LM2 = ''; if (o.uv1) d.UV1 = '';
   if (o.glass !== undefined) { d.GLASS = ''; d.GLASS_LINE = (o.glassLine ?? 1).toFixed(2); }
-  if (o.alb) d.USER_ALB = ''; if (o.clip) d.CLIP = '';
+  if (o.wrist) { d.WRIST = o.wrist.toFixed(4); d.ELBOW = (o.elbow ?? 0).toFixed(4); } if (o.alb) d.USER_ALB = ''; if (o.clip) { d.CLIP = ''; d.CLIP_P = o.clip === 2 ? 'abs( vO )' : 'vO'; }
   if (o.user) d[o.lm || o.vl ? 'USER_LM' : 'USER'] = '';
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('#include_user', (o.alb ?? '') + '\n' + (o.user ?? '')), defines: d, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vcol,

@@ -1,7 +1,6 @@
 // เดินในฉาก: ใช้ทั้งโหมดเล่น (เก็บของในตลาด) และโหมดอิสระ (เดิน + ท่าทาง + อัดคลิป)
 import * as U from '../engine/util.js';
 import * as A from '../acting.js';
-import { SETS } from '../sets.js';
 import { useView, dragOrbit } from './cams.js';
 const { clamp, lerp, seg, smooth, E, TAU } = U, PI = Math.PI;
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + d * k; };
@@ -30,11 +29,11 @@ function lane(L, d) {
 }
 
 export class Roam {
-  constructor(app, { set = 'market', mood = 'day', who = 'chef', outfit = null, start, walkers = [], vendors = [], basket = null } = {}) {
+  constructor(app, { set = 'market', mood = 'day', who = app.S.lead, outfit = null, start, walkers = [], vendors = [], basket = null } = {}) {
     Object.assign(this, { app, who, outfit, walkers, vendors, basket }); this.setPlace(set, mood, start);
     this.phase = 0; this.v = 0; this.amp = 0; this.view = 'third'; this.pitch = .17; this.dist = 3.1; this.orbit = { yaw: 0, pitch: .12, dist: 2.2 }; this.emote = null; this.goal = null; this.wd = walkers.map((_, i) => i * 4.7);
   }
-  setPlace(set, mood, start) { this.set = set; this.mood = mood; this.def = SETS[set]; const s = start ?? this.def.walk.start; this.x = s[0]; this.z = s[1]; this.ry = this.yaw = s[2]; this.cam = null; }
+  setPlace(set, mood, start) { this.set = set; this.mood = mood; this.def = this.app.S.sets[set].def; const s = start ?? this.def.walk.start; this.x = s[0]; this.z = s[1]; this.ry = this.yaw = s[2]; this.cam = null; }
   play(id) { const e = EMOTES.find(q => q.id === id); if (this.emote?.e === e && e.loop) { this.emote.out ??= 0; return; } this.emote = { e, t: 0, last: -1 }; this.goal = null; e.sfx?.forEach((n, i) => this.app.snd.sfx(n, { delay: i * .12, gain: .8 })); }
   /** เดินไปจุดนี้เอง */
   goTo(x, z, look, done) { this.goal = { x, z, look, done }; }
@@ -61,7 +60,7 @@ export class Roam {
     S.use(this.set, this.mood); const h = this.hero = S.char(this.who).at(this.x, 0, this.z, this.ry); if (this.outfit) for (const k in this.outfit) h.show(k, this.outfit[k]);
     if (this.amp > .02) h.walk(this.phase, this.amp); h.face(this.v > 2 ? 'joy' : this.v > .1 ? 'happy' : 'smile');
     if (this.basket) this.bag = this.basket(S, h, T);
-    const e = this.emote; if (e) { const k = Math.min(smooth(e.t / .26), e.e.dur ? smooth((e.e.dur - e.t) / .26) : 1, e.out !== undefined ? 1 - smooth(e.out / .3) : 1), beat = this.app.snd.beat(); e.e.do(S, h, e.t, T, k, beat); if (e.e.clap && Math.floor(beat) !== e.last) { e.last = Math.floor(beat); if (e.t > .2) this.app.snd.sfx('clap', { gain: .7 }); } }
+    const e = this.emote; if (e) { const k = Math.min(smooth(e.t / .26), e.e.dur ? smooth((e.e.dur - e.t) / .26) : 1, e.out !== undefined ? 1 - smooth(e.out / .3) : 1), beat = this.app.snd.beat(); if (S.isInk) h.tall = 1.34; e.e.do(S, h, e.t, T, k, beat); if (S.isInk) h.tall = 1; if (e.e.clap && Math.floor(beat) !== e.last) { e.last = Math.floor(beat); if (e.t > .2) this.app.snd.sfx('clap', { gain: .7 }); } }
     for (const v of this.vendors) { const q = S.char(v.char).at(...v.at, v.ry).face('smile').body({ seed: v.seed ?? 1 }), d = Math.hypot(v.at[0] - this.x, v.at[2] - this.z); if (d < 2.6) { q.lookAt(h.local(0, 1.2, 0), .8).face(v.happy > 0 ? 'joy' : 'happy'); if (v.happy > 0) A.during(q, 'R', 1.6 - v.happy, 0, 1.6, () => A.wave(q, 'R', T, 1)); } }
     this.walkers.forEach((q, j) => { const [x, z, a] = lane(q, this.wd[j]), c = S.char(q.char).at(x, 0, z, a).face('smile'); c.walk(this.wd[j] / A.stepLen(.72) * PI, .72 * clamp((q.v ?? .6) / .5, 0, 1)); if (q.near) c.lookAt(h.local(0, 1.2, 0), .7).face('happy'); });
     S.shadowBox([this.x, 1, this.z], this.set === 'market' ? 4.2 : 1.9); return h;

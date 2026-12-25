@@ -18,7 +18,7 @@ function searState(t) {
 }
 export function searing(S, t, h) {
   const q = searState(t), hv = 1 - E.in(seg(t, .45, HIT)); stove(S, t);
-  const c = [PC[0], PC[1] + BR + .030 * q.hop + .17 * hv, PC[2] - .05 * hv], b = S.food.cook('beef_raw', 'beef_seared', { sides: q.sides, ends: q.ends }, { sides: true }); A.rollAt(b, c, q.a, { yaw: .10, s: BS });
+  const c = [PC[0], PC[1] + BR + .030 * q.hop + .17 * hv, PC[2] - .05 * hv], b = S.food.cook('beef_raw', 'beef_seared', { sides: q.sides, ends: q.ends, gloss: t > 5.3 ? .030 : 0 }, { sides: true }); A.rollAt(b, c, q.a, { yaw: .10, s: BS });
   pool(S, 'oil', [PC[0], PC[1] - .001, PC[2]], .215, .215, OIL);
   if (t > HIT) { S.fx.sizzle(t, [c[0], PC[1] + .002, c[2]], .105, 1 + .8 * A.thump(t, HIT, 1, 2.5), { h: .045 + .05 * A.thump(t, HIT, 1, 3) }); S.fx.steam(t, [c[0], c[1] + .03, c[2]], { n: 12, r: .08, rise: .34, size: .032, alpha: .20 * seg(t, HIT, HIT + .5) }); }
   // เนยละลาย ไทม์ กระเทียม
@@ -73,7 +73,7 @@ export const beef = [
     act(S, t) {
       const sm = t >= 7.2, h = cook(S, { x: -.44, z: .05, look: sm ? null : [PC[0], PC[1] + .04, PC[2]], lean: sm ? .22 : .12, face: 'down' }); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); searing(S, t, h);
       if (t < 5.35) rest(h, 'L', [-.20, TOP + .018, .36]); else if (t < 7.2) { rest(h, 'L', [-.20, TOP + .018, .36]); if (t >= 5.7) rest(h, 'R', [-.72, TOP + .10, .20]); }
-      if (sm) { const u = t - 7.2, s = pulse(u, .25, 1.35, .3), w = Math.sin(u * 5); h.body({ head: [.10 - .16 * s, -.05, 0], neck: [.10, 0, 0] }).face(u < 1.3 ? 'smell' : 'smile'); h.hand('L', { p: [-.40 + .04 * w, 1.13 + .02 * w, .40], f: h.dir(-.72, .42 + .18 * w, -.12), d: h.dir(-.2, .25, -1), pose: 'relax', anchor: 'palm', pole: h.dir(.8, -.5, .1) }); rest(h, 'R', [-.74, TOP + .018, .34]); }
+      if (sm) { const u = t - 7.2, s = pulse(u, .25, 1.35, .3), w = Math.sin(u * 5); h.body({ head: [.10 - .16 * s, -.05, 0], neck: [.10, 0, 0] }).face(u < 1.3 ? 'smell' : 'smile'); h.hand('L', { p: [-.40 + .04 * w, 1.13 + .02 * w, .36], f: h.dir(-.72, .30 + .16 * w, .35), d: h.dir(-.35, .15, -1), pose: 'relax', anchor: 'palm', pole: h.dir(.8, -.5, .1) }); rest(h, 'R', [-.74, TOP + .018, .34]); }
       S.shadowBox([-.45, 1.0, .40], .68); S.light([-.35, 1, .66]);
     },
     cams: [

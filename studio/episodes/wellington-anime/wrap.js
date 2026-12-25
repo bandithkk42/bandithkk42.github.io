@@ -3,7 +3,7 @@ import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI,
 
 const R0 = { x0: 0, y0: TOP + .0005, z0: .30, R: .0545, T: .0062 }, CY = R0.y0 + R0.T + R0.R, FLAT = { ...R0, s: -1 };
 const HK = .36, HT = .45;                                      // วางแฮมแถวละ HK วินาที เริ่มที่ HT
-const hams = (S, t, roll) => { const it = []; for (let r = 0; r < 6; r++) for (let c = 0; c < 2; c++) { const i = r * 2 + c; it.push({ x: (c - .5) * .112 + (r % 2 - .5) * .012, d: .035 + r * .052, h: .0006 + .0007 * (r % 3) + .0004 * c, ry: (((i * 7) % 5) - 2) * .03, drop: t === null ? 1 : seg(t, HT + r * HK, HT + .20 + r * HK) }); } S.food.slices('ham_slice', it, roll); };
+const hams = (S, t, roll) => { const it = []; for (let r = 0; r < 6; r++) for (let c = 0; c < 2; c++) { const i = r * 2 + c; it.push({ x: (c - .5) * .112 + (r % 2 - .5) * .012, d: .035 + r * .052, h: .0004, tile: [.0014, .0032], ry: (((i * 7) % 5) - 2) * .03, drop: t === null ? 1 : seg(t, HT + r * HK, HT + .20 + r * HK) }); } S.food.slices('ham_slice', it, roll); };
 const base = (S, t, sb = [0, .95, .48]) => { table(S, t); S.shadowBox(sb, .66); S.light([-.45, 1, .62]); };
 const PASTE = { w: .235, d: .300, colors: ['#4a2714', '#6f4122', '#96613a'] };
 
@@ -47,7 +47,7 @@ export const wrap = [
   {
     id: 'twist', name: 'บิดปลายฟิล์มให้แน่น', dur: 2.75, set: 'kitchen',
     act(S, t) {
-      base(S, t); const sp = E.io(seg(t, .1, 2.5)) * TAU * 2.5, C = .0535, y = TOP + C + .002, z = .47, g = S.prop('filmlog').at(0, y - Math.cos(sp) * C, z - Math.sin(sp) * C).rot(sp, 0, 0), h = cook(S, { look: [0, y, z], face: 'down' });
+      base(S, t); const sp = E.io(seg(t, .1, 2.5)) * TAU * 2.5, C = .0535, y = TOP + C + .002, z = .47, g = S.food.trim(S.prop('filmlog').at(0, y - Math.cos(sp) * C, z - Math.sin(sp) * C).rot(sp, 0, 0), .127), h = cook(S, { look: [0, y, z], face: 'down' });
       for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1, u = (t * 1.25 + (k > 0 ? .5 : 0)) % 1, a = (u < .72 ? u / .72 : 1 - (u - .72) / .28) - .5, op = u > .72 ? .5 : 0; h.hand(q, { p: [k * .152, y + .004 + .010 * Math.sin(a * 2), z - .002], f: h.dir(-k * .62, -.10 - .85 * a, .78), d: h.dir(-k * .35, -.86, .30 - .4 * a), pose: ['grip', 'hold', op], anchor: 'grip', pole: h.dir(k * .9, -.35, -.3) }); }
       S.shadowBox([0, .95, .42], .62);
     },

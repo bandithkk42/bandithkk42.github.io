@@ -17,6 +17,7 @@ const morning = {
 /** ตำแหน่งในตลาด: หน้าเคาน์เตอร์ x=±CX สูง CY, คนขายยืนที่ x=±SX */
 export const IM = { CX: 1.30, CY: .78, SX: 2.42 };
 export const INKSETS = {
-  market: { model: 'ink_market', moods: { day: morning } },
-  kitchen: { model: 'ink_kitchen', moods: { day, late: { ...day, sunC: [1.35, .80, .42], amb: [1.02, .92, .80], key: [1.0, .955, .88], winD: [1.6, .55, .05] } } },
+  // walk = เขตเดินในโหมดเดินเล่น [x น้อย, x มาก, z น้อย, z มาก] + ของที่ขวาง, cam = เขตกล้อง
+  market: { th: 'ตลาด', times: { day: 'เช้า' }, walk: { box: [-.92, .92, -6.4, 5.2], block: [], start: [0, -4.2, 0] }, cam: [-1.20, 1.20, -8.2, 7.6], model: 'ink_market', moods: { day: morning } },
+  kitchen: { th: 'ครัวไม้', times: { day: 'เช้า', late: 'บ่ายแก่' }, walk: { box: [-1.95, 1.95, -1.05, 2.75], block: [[-1.0, 1.0, .16, 1.14], [-2.4, -1.35, -.70, 1.70]], start: [-.2, 1.9, 0] }, cam: [-2.22, 2.22, -1.30, 3.10], model: 'ink_kitchen', moods: { day, late: { ...day, sunC: [1.35, .80, .42], amb: [1.02, .92, .80], key: [1.0, .955, .88], winD: [1.6, .55, .05] } } },
 };

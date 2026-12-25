@@ -8,7 +8,7 @@ import { smoothNode } from './goods.js';
 const U = v => ({ value: v });
 /** ดิบ -> สุก, ทาเคลือบ, กรีดลาย, โรยแป้ง (ขอบรอยต่อคมแบบวาด) */
 const COOK = `
-uniform sampler2D tB, tMask; uniform vec4 uSides, uMid; uniform float uEnds, uCook, uCoat, uScore, uDust; uniform vec3 uCoatC, uCoatP;
+uniform sampler2D tB, tMask; uniform vec4 uSides, uMid; uniform float uEnds, uCook, uCoat, uScore, uDust, uGloss; uniform vec3 uCoatC, uCoatP;
 float gCoat;
 void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){
   vec2 q = vU;
@@ -17,11 +17,14 @@ void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){
   #endif
   float nn = n2( q*vec2( 46.,30. ) )*.55+n2( q*vec2( 130.,84. ) )*.45, s = uCook;
   #ifdef COOK_SIDES
-  float an = q.y*4.; vec4 w = abs( vec4( an, an-1., an-2., an-3. ) ); w = min( w, 4.-w ); w = 1.-smoothstep( .42, .74, w+( nn-.5 )*.25 );
+  float an = q.y*4.; vec4 w = abs( vec4( an, an-1., an-2., an-3. ) ); w = min( w, 4.-w ); w = 1.-smoothstep( .57, .74, w+( nn-.5 )*.17 );
   vec4 ss = uSides*w; s = max( s, max( max( ss.x, ss.y ), max( ss.z, ss.w ) ) ); s = max( s, uEnds*smoothstep( .075, .02, min( q.x, 1.-q.x )+( nn-.5 )*.03 ) );
   #endif
   vec3 raw = tex, md = mix( raw, vec3( dot( raw, vec3( .45,.45,.10 ) ) )*uMid.rgb*1.6, uMid.a ), bk = texture( tB, vU ).rgb*CV;
-  float on = step( .0005, s ), k1 = smoothstep( 0., .42, s+( nn-.5 )*.22*on ), k2 = smoothstep( .40, .86, s+( nn-.5 )*.50*on )*on;
+  float on = step( .0005, s ), k1 = smoothstep( 0., .42, s+( nn-.5 )*.22*on ), k2 = smoothstep( .47, .77, s+( nn-.5 )*.50*on )*on;
+  #ifdef COOK_SIDES
+  k1 = smoothstep( .14, .22, s+( nn-.5 )*.22*on )*on; k2 = smoothstep( .54, .64, s+( nn-.5 )*.40*on )*on; gSheen = mix( 1., .30, k2 ); gGloss = uGloss*k2;      // จี่แล้ว: ขอบคมแบบวาด ไม่มีแผ่นเงาจาง ๆ คลุม
+  #endif
   tex = mix( mix( raw, md, k1*on ), bk, k2 );
   #ifdef COOK_MASK
   vec4 mk = texture( tMask, vU ); float sk = mk.r*smoothstep( mk.g-.007, mk.g+.007, uScore*1.02 )*step( .001, uScore ); tex *= mix( vec3( 1. ), mix( vec3( .66,.46,.28 ), vec3( 1. ), k2 ), smoothstep( .35,.55, sk ) );
@@ -29,15 +32,15 @@ void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){
   float st = n2( vec2( q.x*7., q.y*52. ) )*.6+n2( vec2( q.x*17., q.y*118. ) )*.4, cx = q.x+( n2( q*vec2( 5.,22. ) )-.5 )*.17; gCoat = smoothstep( .008, -.008, cx-( uCoat*1.24-.12 ) )*step( .001, uCoat );
   tex = mix( tex, mix( uCoatC, tex*uCoatC*1.25, uCoatP.z )*mix( .84, 1.12, smoothstep( .42,.58, st ) ), gCoat*uCoatP.x );
   tex = mix( tex, vec3( .93,.90,.84 ), uDust*smoothstep( .48,.60,n2( q*vec2( 19.,13. ) )*.6+nn*.4 ) );
-  gA.x = mix( mix( SPA, SPB, k2 ), 1., gCoat );
+  gA.x = mix( mix( SPA, SPB, k2 ), 1., gCoat ); gSheen = mix( gSheen, 1., gCoat );
 }`;
 
 function cookMaterial(src, to, { sides = false, mask = null } = {}) {
   const o = src.userData.toon, b = to.userData.toon, vc = src.vertexColors, F = v => v.toFixed(2);
   const m = toon({ ...o, name: src.name + '_cook', shadeK: o.shadeK, spec: [.80, .962, .012, 60], specN: .16, alb: COOK.replace('*CV', vc ? '*vC' : '').replace('SPA', F(o.spec?.[0] ?? .15)).replace('SPB', F(b.spec?.[0] ?? .15)),
-    uniforms: { tB: U(b.map), tMask: U(mask), uSides: U(new THREE.Vector4()), uEnds: U(0), uCook: U(0), uCoat: U(0), uCoatC: U(new THREE.Vector3()), uCoatP: U(new THREE.Vector3(1, .3, 0)), uScore: U(0), uMid: U(new THREE.Vector4()), uDust: U(0) } });
+    uniforms: { tB: U(b.map), tMask: U(mask), uSides: U(new THREE.Vector4()), uEnds: U(0), uCook: U(0), uCoat: U(0), uCoatC: U(new THREE.Vector3()), uCoatP: U(new THREE.Vector3(1, .3, 0)), uScore: U(0), uMid: U(new THREE.Vector4()), uDust: U(0), uGloss: U(0) } });
   if (sides) m.defines.COOK_SIDES = ''; if (mask) m.defines.COOK_MASK = ''; const u = m.uniforms;
-  m.userData.set = q => { const c = { ...COOK0(), coatC: [.80, .50, .08], ...q }; u.uSides.value.set(...c.sides); u.uEnds.value = c.ends; u.uCook.value = c.cook; u.uCoat.value = c.coat; u.uCoatC.value.set(...c.coatC); u.uCoatP.value.set(c.coatO, c.coatR, c.coatMul ?? 0); u.uScore.value = c.score; u.uMid.value.set(...c.mid, c.midK); u.uDust.value = c.dust; };
+  m.userData.set = q => { const c = { ...COOK0(), coatC: [.80, .50, .08], ...q }; u.uSides.value.set(...c.sides); u.uEnds.value = c.ends; u.uCook.value = c.cook; u.uCoat.value = c.coat; u.uCoatC.value.set(...c.coatC); u.uCoatP.value.set(c.coatO, c.coatR, c.coatMul ?? 0); u.uScore.value = c.score; u.uMid.value.set(...c.mid, c.midK); u.uDust.value = c.dust; u.uGloss.value = c.gloss ?? 0; };
   m.userData.set({}); return m;
 }
 
@@ -67,28 +70,39 @@ export class InkFood extends Food {
     prop.o.updateWorldMatrix(true, true); const N = new THREE.Vector3(...arr(n)).normalize(), P = new THREE.Vector3(...arr(p));
     for (const q of prop.cutM) { const e = q.matrixWorld.elements, x = N.x * e[0] + N.y * e[1] + N.z * e[2], y = N.x * e[4] + N.y * e[5] + N.z * e[6], z = N.x * e[8] + N.y * e[9] + N.z * e[10], d = N.dot(P) - (N.x * e[12] + N.y * e[13] + N.z * e[14]); for (const m of [q.material].flat()) m.uniforms.uClip.value.set(x, y, z, d); } return prop;
   }
+  /** ซ่อนสองปลายของชิ้นส่วน (|x| ในพิกัดโมเดล > r) เช่น ปลายฟิล์มที่ถูกกำอยู่ในมือ เส้นฟิล์มจะได้ไม่ทับนิ้ว  part = ชื่อวัสดุ */
+  trim(prop, r, part = /film/) {
+    if (!prop.trimM) { prop.trimM = []; prop.o.traverse(q => { if (!q.isMesh || !part.test(q.material.name)) return; const t = q.material.userData.toon; q.material = toon({ ...t, name: q.material.name + '_trim', clip: 2, uniforms: { ...(t.uniforms ?? {}), uClip: U(new THREE.Vector4(1, 0, 0, 99)) } }); prop.trimM.push(q); }); const r0 = prop.onReset; prop.onReset = pp => { r0?.(pp); for (const q of prop.trimM) q.material.uniforms.uClip.value.w = 99; }; }
+    for (const q of prop.trimM) q.material.uniforms.uClip.value.w = r; return prop;
+  }
   sheet(geo, mat) { const s = new Sheet(this.S, geo, mat); s.m.castShadow = !mat.transparent; tag(s.m); return s; }
   slices(name, items, roll, { drop = .22 } = {}) {
     const L = this.once('slices_' + name, () => []), src = this.mesh(name);
     items.forEach((q, i) => { if (q.drop !== undefined && q.drop <= 0) return; const s = L[i] ??= this.sheet(src.geometry, src.material), c = Math.cos(q.ry ?? 0), n = Math.sin(q.ry ?? 0), k = q.drop ?? 1, up = drop * (1 - E.in(k)), fl = 1 - k;
-      s.set((x, y, z) => { const X = x * c + z * n, D = -x * n + z * c; return [q.x + X * (q.sx ?? 1), q.d + D * (q.sz ?? 1), (q.h ?? 0) + y * (.30 + .70 * fl) + up + fl * (.02 * Math.sin(X * 40 + fl * 9) + .3 * X * fl)]; }, roll); });
+      s.set((x, y, z) => { const X = x * c + z * n, D = -x * n + z * c; return [q.x + X * (q.sx ?? 1), q.d + D * (q.sz ?? 1), (q.h ?? 0) + (q.tile ? q.tile[0] * (.5 - X / .135) + q.tile[1] * (.5 - D / .083) + (y + .002) * (.18 + .82 * fl) : y * (.30 + .70 * fl)) + up + fl * (.02 * Math.sin(X * 40 + fl * 9) + .3 * X * fl)]; }, roll); });      // tile = เอียงซ้อนแบบกระเบื้อง แผ่นไม่ทะลุกัน
   }
-  spread({ w = .25, d = .32, h = .0052, base = .0040, k = 1, seed = 1, colors = ['#4a3020', '#6d4a30', '#8f6846'], uv = 1 }, roll) {
+  spread({ w = .25, d = .32, h = .0046, base = .0050, k = 1, seed = 1, colors = ['#4a3020', '#6d4a30', '#8f6846'], uv = 1 }, roll) {
     const s = this.once('spread', () => { const g = gridGeo(58, 74), P = g.attributes.position; g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([...Array(P.count)].flatMap((_, i) => [P.getX(i) * uv, P.getZ(i) * uv * 1.25])), 2));
       return this.sheet(g, toon({ name: 'spread', base: '#ffffff', shadeK: [.62, .50, .50], side: THREE.DoubleSide, line: .7, uniforms: { uCA: U(new THREE.Color(colors[0])), uCB: U(new THREE.Color(colors[1])), uCC: U(new THREE.Color(colors[2])) },
         alb: `uniform vec3 uCA, uCB, uCC;
           // เม็ดสับละเอียด: แบ่งช่องแบบไม่เท่ากัน แต่ละเม็ดมีสีของตัวเอง ขอบเข้ม ประกายชื้นจุดเล็ก
           vec4 crumb( vec2 p ){ vec2 i = floor( p ), f = fract( p ), bi = i; float d1 = 9., d2 = 9.; vec2 bd = vec2( 0. ); for( int y=-1;y<=1;y++ ) for( int x=-1;x<=1;x++ ){ vec2 g = vec2( float( x ), float( y ) ), o = vec2( h2( i+g ), h2( i+g+37.7 ) )*.82+.09, r = g+o-f; float d = dot( r, r ); if( d < d1 ){ d2 = d1; d1 = d; bi = i+g; bd = r; } else if( d < d2 ) d2 = d; } return vec4( sqrt( d2 )-sqrt( d1 ), h2( bi+11.3 ), bd ); }
-          void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ vec4 a = crumb( vU*vec2( 178.,142. )+1.6*n2( vU*40. ) ), b = crumb( vU*vec2( 330.,264. )+9. );
+          void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ vec2 q = vU*vec2( 52.,50. ); q += .55*vec2( n2( q*.8 ), n2( q*.8+17. ) ); vec4 a = crumb( q ), b = crumb( q*2.1+9. );
             tex = mix( uCA, uCB, step( .30, a.y ) ); tex = mix( tex, uCC, step( .66, a.y ) ); tex = mix( tex, uCC*1.45, step( .90, a.y ) ); tex = mix( tex, vec3( .085,.135,.03 ), step( .955, a.y ) );
-            tex *= mix( .82, 1.10, step( .5, b.y ) ); tex *= mix( .42, 1., smoothstep( .03,.16, a.x ) ); tex *= mix( .90, 1.12, smoothstep( .1,-.3, a.w ) );
-            tex = mix( tex, vec3( .82,.66,.48 ), smoothstep( .16,.10, length( a.zw-vec2( -.14,.12 ) ) )*step( .52, fract( a.y*7.3 ) )*.75 ); }` })); });
+            tex *= mix( .90, 1.06, step( .5, b.y ) ); tex *= mix( .70, 1., step( -.10, a.w-a.z*.5 ) );      // แสงสองโทนบนเม็ดสับ
+            tex = mix( tex, uCA*.34, 1.-smoothstep( .05,.115, a.x ) );                                     // ช่องระหว่างเม็ดเป็นเส้นเข้ม
+            tex = mix( tex, vec3( .82,.66,.48 ), smoothstep( .13,.10, length( a.zw-vec2( -.13,.15 ) ) )*step( .62, fract( a.y*7.3 ) )*.8 ); }` })); });
     if (k <= 0) return;
-    s.set((x, y, z, i) => { const e = Math.min(.5 - Math.abs(x), .5 - Math.abs(z)) - .012 + .030 * noise((x - z) * 13 + 5, seed + 4) * noise((x + z) * 17, seed + 5), n = noise(x * 31 + 7, seed) * noise(z * 37 + 3, seed + 1), rr = Math.hypot(x, z * 1.05) + .05 * noise(Math.atan2(z, x) * 2.2 + 9, seed), on = smooth((lerp(.10, .80, k) - rr) / .06), pile = (1 - k) ** 2 * .020 * smooth((.20 - rr) / .16);
-      return [x * w, (z + .5) * d + (roll.pad ?? 0), base - .0016 + (h * (.86 + .5 * (hash(i, 3) - .5) + n * .35) + pile) * smooth(e / .035) * on]; }, roll);
+    s.set((x, y, z, i) => {
+      const rc = .045, qx = Math.abs(x) * w - (w / 2 - rc), qz = Math.abs(z) * d - (d / 2 - rc), sd = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - rc;
+      const e = -sd - .005 + .006 * noise((x - z) * 11 + 5, seed + 4) + .004 * noise((x + z) * 19 + 2, seed + 5), n = noise(x * 31 + 7, seed) * noise(z * 37 + 3, seed + 1), rr = Math.hypot(x, z * 1.05) + .05 * noise(Math.abs(Math.atan2(z, x)) * 2.2 + 9, seed);
+      const m = Math.min(smooth(e / .012), smooth((lerp(.10, .84, k) - rr) / .06)), pile = (1 - k) ** 2 * .020 * smooth((.20 - rr) / .16);
+      let X = x * w, Z = z * d; if (e < 0) { const cr = qx > 0 && qz > 0, L = cr ? Math.hypot(qx, qz) : 1, gx = cr ? qx / L : qx > qz ? 1 : 0, gz = cr ? qz / L : qx > qz ? 0 : 1; X += gx * e * Math.sign(x); Z += gz * e * Math.sign(z); }      // จุดนอกขอบถูกดึงกลับมาที่ขอบ
+      return [X, Z + d / 2 + (roll.pad ?? 0), lerp(Z + d / 2 + (roll.pad ?? 0) < (roll.s ?? -1) ? .0044 : .0010, base, smooth(m * 1.7)) + (h * (.86 + .5 * (hash(i, 3) - .5) + n * .35) + pile) * m];       // ขอบมุดลงใต้ผิวแฮม เห็นเป็นขอบเห็ดไม่เรียบ
+    }, roll);
   }
   film({ w = .46, d = .44, k = 1 }, roll) {
-    const s = this.once('film', () => { const q = this.sheet(gridGeo(40, 64), toon({ name: 'film', base: '#e9f3f6', shade: '#c7d6de', glass: .16, glassLine: .55, side: THREE.DoubleSide, user: 'void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){ }', spec: [1, .90, .01, 9], specN: .5 })); q.m.renderOrder = 7; q.m.castShadow = false; return q; });
+    const s = this.once('film', () => { const q = this.sheet(gridGeo(40, 64), toon({ name: 'film', base: '#e9f3f6', shade: '#c7d6de', glass: .16, glassLine: .55, side: THREE.DoubleSide, user: 'void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){ vec2 e = min( vU, 1.-vU ); reg.a *= 1.-smoothstep( .004, .02, min( e.x, e.y ) ); }', spec: [1, .90, .01, 9], specN: .5 })); q.m.renderOrder = 7; q.m.castShadow = false; return q; });
     s.set((x, y, z) => [x * w * lerp(.2, 1, E.out(k)), (z + .5) * d * lerp(.05, 1, E.out(k)) + (roll.pad ?? 0) - (roll.pre ?? .06), .0003 + .0009 * noise(x * 14 + 5, 3) ** 2 + .02 * (1 - k) * Math.abs(Math.sin(z * 20))], roll);
   }
   dough({ w = .36, d = .36, th = .0045, x = 0, z = 0, wave = 1 }, roll = {}) {

@@ -30,7 +30,8 @@ export class InkStage extends Stage {
   makeFood() { return new InkFood(this); }
 
   async load(o, onStep) { await super.load({ ...o, models: [] }, onStep); await loadFoodTex(this.assets); const M = await Promise.all((o.models ?? []).map(m => this.assets.model(m).then(g => { onStep?.(); return g; }))); for (const g of M) inkify(g.scene); return this; }
-  async loadChar(k, file) { const spec = CAST[file] ?? CAST[k]; const g = await this.assets.model(spec.model); return new InkChar(g, k, dressFor(spec)); }
+  files({ sets = [], chars = {}, models = [] }) { return [...new Set([...models, ...Object.entries(chars).map(([k, c]) => (CAST[c] ?? CAST[k]).model), ...sets.map(s => INKSETS[s].model)])]; }
+  async loadChar(k, file) { const spec = CAST[file] ?? CAST[k]; const g = await this.assets.model(spec.model); const c = new InkChar(g, k, dressFor(spec)); c.th = spec.th; return c; }
   async loadSet(name) {
     const def = INKSETS[name], g = await this.assets.model(def.model), set = { def, name, group: new THREE.Group(), nodes: {}, dress: new THREE.Group() }; set.group.add(g.scene, set.dress);
     g.scene.traverse(o => { if (o.name && !(o.name in set.nodes)) set.nodes[o.name] = { n: o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), v: o.visible }; });
