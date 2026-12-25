@@ -35,7 +35,7 @@ class App {
     const ep = this.ep = (await import(`../../episodes/${pick.id}/index.js`)).default; this.R = new Renderer(this.canvas, { quality: matchMedia('(pointer:coarse)').matches ? 'low' : 'high' }); const as = new Assets('assets/', this.R.gl); this.S = new Stage(this.R, as);
     // แถบโหลด: นับตามขนาดไฟล์โมเดลที่ได้รับจริง (80%) + จำนวนชิ้นที่จัดเสร็จ (20%)
     const size = await fetch('assets/models/sizes.json').then(r => r.json()).catch(() => ({})), L = ep.load, got = {}, need = [...new Set([...L.models, ...Object.values(L.chars).map(c => 'char_' + c), ...L.sets.flatMap(s => [SETS[s].model, ...(SETS[s].needs ?? [])])])], all = need.reduce((s, k) => s + (size[k] ?? 0), 0), N = L.models.length + Object.keys(L.chars).length + L.sets.length + 2; let n = 0;
-    const show = () => { const b = Math.min(all, need.reduce((s, k) => s + Math.min(got[k] ?? 0, size[k] ?? 0), 0)), k = all ? b / all : 0; bar.style.width = k * 80 + n / N * 20 + '%'; txt.textContent = k < 1 && b ? `กำลังโหลด ${(b / 1e6).toFixed(0)} จาก ${(all / 1e6).toFixed(0)} MB` : 'กำลังจัดฉาก…'; }, step = () => { n++; show(); }; as.onBytes = (k, v) => { got[k] = v; show(); };
+    const show = () => { if (this.failed) return; const b = Math.min(all, need.reduce((s, k) => s + Math.min(got[k] ?? 0, size[k] ?? 0), 0)), k = all ? b / all : 0; bar.style.width = k * 80 + n / N * 20 + '%'; txt.textContent = k < 1 && b ? `กำลังโหลด ${(b / 1e6).toFixed(0)} จาก ${(all / 1e6).toFixed(0)} MB` : 'กำลังจัดฉาก…'; }, step = () => { n++; show(); }; as.onBytes = (k, v) => { got[k] = v; show(); };
     await Promise.all([this.S.load(ep.load, step), this.snd.load().then(step), (ep.music === null ? Promise.resolve() : this.snd.loadMusic(`episodes/${ep.id}/${ep.music ?? 'music.mp3'}`)).then(step)]);
     this.D = new Director(this.S, ep); this.cues = this.D.cues(); this.S.beforeRender = S => this.#cheap(S); this.icons = ep.play?.shop ? makeIcons(this.S, ep.play.shop.items) : {}; this.layout(true); console.info('โหลดเสร็จ', Math.round(performance.now() - t0), 'ms');
     const start = url.get('mode'); this.last = performance.now(); requestAnimationFrame(() => this.#loop()); $('#load').classList.add('done'); if (start) { this.go(start); return; }
@@ -84,4 +84,4 @@ class App {
   }
 }
 const app = window.app = new App();
-app.boot().catch(e => { console.error(e); $('#load p').textContent = 'เปิดเกมไม่สำเร็จ: ' + e.message; });
+app.boot().catch(e => { console.error(e); app.failed = true; $('#load p').replaceChildren(/WebGL/i.test(e.message) ? 'เครื่องนี้เปิดภาพ 3 มิติไม่ได้ ลองใช้ Chrome หรือ Edge รุ่นใหม่' : 'โหลดเกมไม่ครบ ตรวจอินเทอร์เน็ตแล้วลองใหม่', el('br'), el('button.btn.red', { onclick: () => location.reload(), style: 'margin-top:18px' }, 'ลองใหม่')); });
