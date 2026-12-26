@@ -21,7 +21,7 @@ export class Director {
     this.camOverride = null;
   }
   setEpisode(ep) {
-    this.ep = ep; this.elb = this.tch = null; ep.setup?.(this.stage); let t = 0;
+    this.ep = ep; this.elb = this.tch = this.hr = null; ep.setup?.(this.stage); let t = 0;
     this.scenes = ep.scenes.map((s, i) => { const p = pace(s.dur, s.speed ?? ep.speed), o = { ...s, i, pace: p, t0: t, t1: t + p.len }; t += p.len; return o; });
     this.duration = t;
   }
@@ -63,15 +63,26 @@ export class Director {
     for (const w of who) { const [k, d] = w.split(' '), v = (j, x) => (at(j)[k]?.[d] ?? Z)[x], R = Z.map((_, x) => { let p = 0, g = 0; for (let j = lo; j <= hi; j++) { const m = [v(j - 2, x), v(j - 1, x), v(j, x), v(j + 1, x), v(j + 2, x)].sort((e, f) => e - f)[2], y = Math.exp(-.5 * ((u - j) / sig) ** 2); p += y * m; g += y; } return p / g; }); (out[k] ??= {})[d] = R; }
     return out;
   }
+  /** ผมยาวพลิ้ว (js/ink/hair.js): ผมจำได้ว่าเมื่อกี้หัวขยับไปทางไหน จึงคิดเรียงทีละ 1/30 วินาทีตั้งแต่ก่อนช็อตเริ่ม 2.5 วินาที (ใช้ท่าจริงของช่วงนั้น; ก่อนต้นฉาก = ห้อยนิ่ง หรือ scene.pre = ให้ act รับเวลาติดลบได้กี่วินาทีของคลิป)
+   *  แล้วจำไว้ทั้งช็อต  ผลขึ้นกับเวลาอย่างเดียว ข้ามไปเวลาไหนก็ได้ภาพเดิม */
+  #hair(s, q) {
+    const S = this.stage; if (!S.drives || !Object.values(S.chars).some(c => c.mane)) return null; const i = this.#cut(s, s.pace.act(q)), a = s.pace.clip(s.cams[i][0]), b = s.cams[i + 1] ? s.pace.clip(s.cams[i + 1][0]) : s.pace.len, n = Math.max(1, Math.round((b - a) * 30)), h = (b - a) / n, u = clamp((q - a) / h, 0, n), lo = s.pre ? -s.pre : 1e-5, id = s.i + '#' + i, mem = (this.hr ??= new Map());
+    let M = mem.get(id); if (M) mem.delete(id); else M = { X: [], j: Math.max(-Math.round(2.5 / h), Math.ceil((lo - a) / h)) - 1, st: {}, d: {} }; mem.set(id, M); while (mem.size > 8) mem.delete(mem.keys().next().value);
+    for (const to = Math.min(n, Math.floor(u) + 1); M.j < to;) {
+      const j = ++M.j, c = clamp(a + j * h, lo, b - 1e-5); let d; S.dry = true; try { this.#pose(s, c, s.t0 + c, s.t0 + c, this.#elbows(s, c)); d = S.drives(); } finally { S.dry = false; }
+      const X = {}; for (const k in d) { const m = S.chars[k].mane; M.st[k] = M.d[k] && M.st[k] ? m.advance(M.st[k], M.d[k], d[k], h) : m.settle(d[k]); if (j >= 0) X[k] = m.local(M.st[k], d[k]); } M.d = d; if (j >= 0) M.X[j] = X;
+    }
+    const j = Math.min(Math.floor(u), n - 1), f = u - j, A = M.X[j], B = M.X[j + 1] ?? A, out = {}; for (const k in A) { const p = A[k], r = B[k] ?? p, o = out[k] = new Float32Array(p.length); for (let x = 0; x < o.length; x++) o[x] = p[x] + (r[x] - p[x]) * f; } return out;
+  }
   /** วาดเวลา T (วินาทีของคลิป)  live = นาฬิกาจริง ใช้ตอนเกมหยุดเวลาเรื่องไว้แต่ตัวละครยังหายใจ/กะพริบตา */
   frame(T, live = T) {
-    const s = this.at(T), c = this.#local(T, s), q = this.#step(s, c), S = this.stage, elb = this.#elbows(s, q), tch = this.#touches(s, q);      // c = วินาทีในคลิปนับจากต้นฉาก
+    const s = this.at(T), c = this.#local(T, s), q = this.#step(s, c), S = this.stage, elb = this.#elbows(s, q), tch = this.#touches(s, q), hr = this.#hair(s, q);      // c = วินาทีในคลิปนับจากต้นฉาก
     this.shot = `${s.id}#${this.#pose(s, q, live === T ? s.t0 + q : this.#step(s, live), T, elb, this.camOverride)}`; const t = S.lt;
     // ทรานซิชันหัว-ท้าย
     const L = S.R.look, I = s.in, O = s.out, left = s.pace.len - c;
     if (I && c < I.dur) this.#trans(L, I, 1 - smooth(c / I.dur));
     if (O && left < O.dur) this.#trans(L, O, 1 - smooth(left / O.dur));
-    S.glide = tch; S.finish(); S.glide = null;
+    S.glide = tch; S.manes = hr; S.finish(); S.glide = S.manes = null;
     S.R.overlay = this.ov.draw(S.ov, T, t, S);
     S.render();
     return s;

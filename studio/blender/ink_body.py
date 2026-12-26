@@ -242,12 +242,14 @@ def make(name, q, rig, m, off=(0, 0, 0)):
     o = mesh_obj(name, (q['P'] + V(*off)) * MM, q['F'], [m], uvs=q['uv'][q['F'].ravel()])
     attr(o, '_REGION', q['R'])
     attr(o, '_PAINT', q['A'])
+    if 'H' in q:                     # ผมยาว: เส้นนำที่จุดนี้เกาะ
+        attr(o, '_HAIR', q['H'])
     skin(o, rig, q['W'])
     set_normals(o, q['N'])
     return o
 
 
-def face_part(kind):
+def face_part(kind, cloth=None):
     """หัว+คอ+หู พร้อมพิกัดแปะหน้าวาด   kind = โครงหน้าใน ink_head.KINDS"""
     HD.use(kind)
     f, s = (lambda P: HD.skin_sdf(P)), (lambda P: HD.skin_sdf(P, 0.))
@@ -269,10 +271,15 @@ def face_part(kind):
     n = len(v)
     ao_ = np.clip(cavity(s, v, grad(s, v, 2.), (8, 16, 30)) * 1.3, 0, 1)
     ao_ = np.where(hd < 1.5, 1, ao_)
+    ao_ = ao_ + (1 - ao_) * H.sstep(24, 9, CL.collar(v + HO))              # ผิวตรงขอบคอเสื้อถูกดันเข้าใน: ไม่ลงเงาซอก ไม่งั้นเป็นจุดแดงเล็ก ๆ บนไหปลาร้า
     nk = loft(v, HD.neck_table(), 2)
     wh = np.maximum(H.sstep(-3, 9, nk - hd), H.sstep(-74, -30, v[:, 2]))
-    wn = (1 - wh) * H.sstep(-172, -132, v[:, 2])
+    wn = (1 - wh) * H.sstep(-166, -124, v[:, 2]) * (1 - H.sstep(40, 62, np.abs(v[:, 0])))              # โคนคอที่ผายไปหาบ่าไปกับอก หันคอแล้วผิวไม่ทะลุเสื้อ
     W = H.smooth_weights({'head': wh, 'neck': wn, 'chest': np.clip(1 - wh - wn, 0, 1)}, t, n, 14)
+    if cloth is not None:                      # ผิวใต้เสื้อขยับไปกับเสื้อตรงนั้นเป๊ะ จึงไม่โผล่ทะลุตอนไหล่แกว่ง
+        from scipy.spatial import cKDTree
+        i, b = cKDTree(cloth['P']).query(v + HO)[1], H.sstep(-1, -8, CL.collar(v + HO))
+        W = {k: W.get(k, np.zeros(n)) * (1 - b) + cloth['W'].get(k, np.zeros(len(cloth['P'])))[i] * b for k in {*W, *cloth['W']}}
     R = np.tile([.5, .5, 0, 1.], (n, 1))
     R[:, 0] -= .36 * (1 - W['head'])                     # คอคนละรหัสกับหน้า ไล่ทีละนิดใต้คาง: เส้นกรามจึงเต็มเส้นเสมอ
     parts = [dict(P=v, N=N, F=t, uv=uv, R=R, A=np.c_[np.zeros(n), ao_, np.zeros(n), off], W=W)]
@@ -305,33 +312,25 @@ def girl():
     reset()
     HO = HD.HEAD
     HD.use('girl')
-    bones = []
-    for s, S in ((1, '_L'), (-1, '_R')):
-        m = V(s, 1, 1)
-        J = [(p * m + HO) * MM for p in HR.LK]
-        for i in range(3):
-            bones.append((f'lk{i + 1}{S}', J[i], J[i + 1], f'lk{i}{S}' if i else 'head'))
-    J = [(p + HO) * MM for p in HR.PT]
-    for i in range(4):
-        bones.append((f'pt{i + 1}', J[i], J[i + 1], f'pt{i}' if i else 'head'))
-    rig = build_rig(bones)
+    rig = build_rig([])
     D = memo('arm84', ['ink_hand.py', 'sdf.py'], arm_data)
     print('แขน', round(time.time() - t0, 1), 's')
     sk, nl = mat('skin', '#f8cbaa'), mat('nail', '#f2b0a8')
     for s in 'LR':
         make_arm(D, s, rig, sk, nl)
-    make('face', memo('face_girl', ['ink_head.py', 'ink_cloth.py', 'sdf.py'], face_part, 'girl'), rig, sk, HO)
-    make('hair', merge(HR.girl_hair(decimated)), rig, mat('hair', '#33201f'), HO)
-    make('scrunchie', HR.scrunchie(), rig, mat('band', '#c8343c'), HO)
+    tee = memo('tee', ['ink_cloth.py', 'sdf.py'], lambda: CL.tee(decimated))
+    make('face', memo('face_girl', ['ink_head.py', 'ink_cloth.py', 'sdf.py'], face_part, 'girl', tee), rig, sk, HO)
+    import ink_mane as MN
+    M = MN.mane()
+    make('hair', MN.merge_mane(M), rig, mat('hair', '#33201f'), HO)
     print('หัว', round(time.time() - t0, 1), 's')
-    make('tee', memo('tee', ['ink_cloth.py', 'sdf.py'], lambda: CL.tee(decimated)), rig, mat('tee', '#ffffff'))
+    make('tee', tee, rig, mat('tee', '#ffffff'))
     make('skirt', memo('skirt', ['ink_cloth.py', 'sdf.py'], lambda: CL.skirt(decimated)), rig, mat('skirt', '#d9b9a8'))
     make('legs', CL.legs(decimated), rig, sk)
     make('sandal', CL.sandal(decimated), rig, mat('sandal', '#7a4a30'))
     r = json.loads(rig['rig'])
     g = lambda v: [round(float(v[0]), 4), round(float(v[2]), 4), round(float(-v[1]), 4)]
-    r['hang'] = [['lk1_L', .55, 0], ['lk2_L', .85, .4], ['lk3_L', .92, .8], ['lk1_R', .55, 1.4], ['lk2_R', .85, 1.8], ['lk3_R', .92, 2.2], ['pt1', .12, 3], ['pt2', .55, 3.4], ['pt3', .80, 3.8], ['pt4', .90, 4.2]]
-    r['hangDir'] = {n: g(nrm(np.array(t) - np.array(h))) for n, h, t, _ in bones}
+    r['mane'] = M.export(lambda P: [x for p in P for x in g((p + HO) * MM)], lambda U: [x for u in U for x in g(u)])      # เส้นนำของผม (เกมคำนวณการแกว่ง)
     base = np.array(SPINE['head'][0])
     r['mouth'] = g((V(0, -80, HD.K['mouth']) + HO) * MM - base)
     r['eye'] = g((V(0, -60, 0) + HO) * MM - base)

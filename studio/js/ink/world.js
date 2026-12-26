@@ -25,10 +25,16 @@ export async function dressSet(root, base) {
   });
   await Promise.all(jobs); return mats;
 }
-/** ฉากที่ไม่มีโมเดล: พื้นกับฉากหลังสีเดียวกัน (def.floor = สีที่เห็นบนจอ) มองไม่เห็นรอยต่อ เห็นแต่เงาใต้เท้า */
+/** ฉากที่ไม่มีโมเดล: พื้นกับฉากหลังสีเดียวกัน (def.floor = สีที่เห็นบนจอ) มองไม่เห็นรอยต่อ เห็นแต่เงาใต้เท้า  def.marks = เส้นขวางบนพื้นทุกกี่เมตร จะได้เห็นว่าเดินไปข้างหน้า */
 export function plainSet(def) {
-  const M = Object.values(def.moods)[0], lin = def.floor.map((x, i) => x ** 2.2 / M.key[i]), mat = (shade, side) => toon({ name: 'bg_paper', base: lin, shade, form: [0, 0, 0, 1], bg: true, line: 0, side }), g = new THREE.Group();
-  for (const [geo, m] of [[new THREE.CircleGeometry(15, 48).rotateX(-Math.PI / 2).translate(0, -.008, 0), mat(lin.map((x, i) => x * [.70, .68, .72][i]))], [new THREE.SphereGeometry(15, 32, 16), mat(lin.map((x, i) => x * M.key[i] / M.dark[i]), THREE.BackSide)]]) { const o = tag(new THREE.Mesh(geo, m)); o.frustumCulled = false; g.add(o); }
+  const M = Object.values(def.moods)[0], lin = def.floor.map((x, i) => x ** 2.2 / M.key[i]), mat = (shade, side, k = 1) => toon({ name: 'bg_paper', base: lin.map(x => x * k), shade: shade.map(x => x * k), form: [0, 0, 0, 1], bg: true, line: 0, side }), g = new THREE.Group();
+  const dark = lin.map((x, i) => x * [.70, .68, .72][i]), put = (geo, m) => { const o = tag(new THREE.Mesh(geo, m)); o.frustumCulled = false; g.add(o); return o; };
+  put(new THREE.CircleGeometry(15, 48).rotateX(-Math.PI / 2).translate(0, -.008, 0), mat(dark)); put(new THREE.SphereGeometry(15, 32, 16), mat(lin.map((x, i) => x * M.key[i] / M.dark[i]), THREE.BackSide));
+  if (def.marks) {
+    const P = [], I = [], bar = (x0, x1, z0, z1) => { const n = P.length / 3; P.push(x0, -.004, z0, x1, -.004, z0, x1, -.004, z1, x0, -.004, z1); I.push(n, n + 2, n + 1, n, n + 3, n + 2); }, w = .62, e = .009, L = 7;
+    for (let z = -L; z <= L + 1e-6; z += def.marks) bar(-w, w, z - e, z + e); for (const x of [-w, w]) bar(x - e, x + e, -L, L);
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setIndex(I); q.computeVertexNormals(); put(q, mat(dark, undefined, .80));
+  }
   return g;
 }
 /** ตั้งช่องให้แดดส่องเข้า: หน้าต่าง [{x|z: ตำแหน่งผนัง, r:[u0,u1,y0,y1], bar, soft}] หรือช่องฟ้าระหว่างกันสาด {y: สูง, r:[x0,x1,z0,z1]} */

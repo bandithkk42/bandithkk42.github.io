@@ -2,7 +2,7 @@
 <script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/addons/"}}</script>
 <body style="margin:0;background:#222"><canvas id="c" style="width:270px"></canvas>
 <script type="module">
-// หน้าถ่ายคลิปแบบไร้จอ ใช้คู่กับ tools/render_clip.mjs
+// หน้าถ่ายคลิปแบบไร้จอ ใช้คู่กับ tools/render_clip.mjs และ tools/film_pc.mjs
 try {
   const q = new URLSearchParams(location.search), W = +q.get('w'), H = +q.get('h'), fps = +q.get('fps');
   const { Renderer } = await import('./js/engine/core.js'), { openStage } = await import('./js/engine/open.js'), { Director } = await import('./js/engine/director.js');
@@ -20,6 +20,15 @@ try {
     }
     return (performance.now() - t0) / (b - a);
   };
+  /** ถ่ายเป็น MP4 ในเบราว์เซอร์เลย แล้วส่งไฟล์กลับไปให้ tools/film_pc.mjs (เครื่องที่มีการ์ดจอ) */
+  window.film = async (from, to, mbps) => {
+    const { exportClip } = await import('./js/game/export.js'), { Sound } = await import('./js/game/audio.js'), snd = new Sound(), t0 = performance.now();
+    if (ep.music === null) snd.natural(); else await snd.loadMusic(`episodes/${ep.id}/${ep.music ?? 'music.mp3'}`);
+    const c = await exportClip({ R, D, snd, ep, cues: INFO.cues, q: { fx: 2 } }, { W, H, fps, from, to: Math.min(to, D.duration), mbps, onProgress: (k, n) => { window.SHOT = [k, n]; } }), s = (performance.now() - t0) / 1000;
+    const r = await fetch('/__film', { method: 'POST', body: c.blob }); if (!r.ok) throw new Error('ส่งไฟล์ไม่สำเร็จ'); return { s, n: window.SHOT[1], codec: c.codec, mb: c.blob.size / 1e6 };
+  };
+  /** ภาพนิ่ง ณ เวลา t เป็น PNG */
+  window.still = t => { D.frame(t); return R.canvas.toDataURL("image/png"); };
   window.READY = true;
 } catch (e) { console.error(e.stack); window.FAILED = e.stack; }
 </script>

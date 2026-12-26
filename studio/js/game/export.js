@@ -17,9 +17,9 @@ export function saveBox(app, blob, name, title) {
 const tick = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
 
 /** ถ่ายช่วง from-to ของตอน ทีละเฟรม คืน { blob, ext } */
-export async function exportClip(app, { W, H, fps = 30, from = 0, to, onProgress = () => { }, signal }) {
+export async function exportClip(app, { W, H, fps = 30, from = 0, to, mbps, onProgress = () => { }, signal }) {
   if (!('VideoEncoder' in window)) throw new Error('เบราว์เซอร์นี้ถ่ายไฟล์ไม่ได้ ลองใช้ Chrome หรือ Edge รุ่นใหม่');
-  const M = await import('../../lib/mediabunny/mediabunny.min.mjs'), rate = Math.round(W * H * fps * .17), { R, D, snd } = app;
+  const M = await import('../../lib/mediabunny/mediabunny.min.mjs'), rate = Math.round(mbps ? mbps * 1e6 : W * H * fps * .17), { R, D, snd } = app;
   const vc = await M.getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width: W, height: H, bitrate: rate }); if (!vc) throw new Error('เครื่องนี้เข้ารหัสวิดีโอขนาดนี้ไม่ได้ ลองเลือก 720p');
   const ac = await M.getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48000, bitrate: 192000 });
   const out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }), vs = new M.CanvasSource(R.canvas, { codec: vc, bitrate: rate, keyFrameInterval: 2 }); out.addVideoTrack(vs, { frameRate: fps });
@@ -30,7 +30,7 @@ export async function exportClip(app, { W, H, fps = 30, from = 0, to, onProgress
     for (let i = 0; i < n; i++) { if (signal?.aborted) { await out.cancel(); throw new DOMException('ยกเลิก', 'AbortError'); } D.frame(from + i / fps); await vs.add(i / fps, 1 / fps); if (i % 5 === 0) { onProgress(i, n); await tick(); } }
     vs.close(); onProgress(n, n); await out.finalize();
   } finally { app.q.fx = hq; }
-  return { blob: new Blob([out.target.buffer], { type: 'video/mp4' }), ext: 'mp4' };
+  return { blob: new Blob([out.target.buffer], { type: 'video/mp4' }), ext: 'mp4', codec: vc };
 }
 
 /** อัดภาพ+เสียงสดจากเกม */

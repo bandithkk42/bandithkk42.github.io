@@ -19,6 +19,7 @@ export const inkU = {
   uWinN: { value: 0 }, uWin: { value: [new Vector4(), new Vector4(), new Vector4()] }, uWinK: { value: [new Vector4(), new Vector4(), new Vector4()] },   // ช่องหน้าต่างที่แดดส่องเข้า: (u0,u1,v0,v1), (แกน 0=x 1=z, ตำแหน่ง, กว้างกรอบกลาง, นุ่ม)
   uShAmb: { value: .60 },                                // เงาของตกบนฉาก (คูณแสงอบ)
   uTime: { value: 0 },
+  uPix: { value: .001 },                                 // ขนาดหนึ่งพิกเซลของภาพที่ระยะ 1 เมตร (ผมเส้นเล็กไม่บางกว่าหนึ่งพิกเซล จึงไม่ขาดเป็นจุด)
 };
 
 const VERT = RND + /* glsl */`
@@ -34,6 +35,9 @@ in vec4 _light; out vec3 vL;
 #endif
 #if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
 out vec3 vC;
+#endif
+#ifdef STRAND
+in vec3 _tang; out vec3 vTg; uniform float uPix;
 #endif
 out vec3 vO;
 out vec3 vN, vW, vV; out vec2 vU; out vec4 vP, vR; out vec4 vS;
@@ -77,12 +81,22 @@ void main(){
 #ifdef PEN
   if( _paint.z > .75 ) mv.xyz *= 1.-PEN/max( length( mv.xyz ), .05 );      // เส้นวาดบนผิว: เลื่อนเข้าหากล้องนิดเดียว ไม่จมหายเป็นช่วง ๆ ใต้ผิวที่โค้ง
 #endif
+#ifdef STRAND
+  vTg = normalMatrix*_tang; { float w = STRAND*uPix*max( -mv.z, .05 )-_region.z*.032*length( modelMatrix[1].xyz ); if( w > 0. ) mv.xy += vN.xy/max( length( vN.xy ), .35 )*w; }      // _region.z = ครึ่งความกว้างของปอยตรงนี้ / 32 มม.
+#endif
   vV = mv.xyz; gl_Position = projectionMatrix*mv;
+#ifdef STRAND
+  vS = uShadowM*vec4( vW+nW*.032, 1. );      // ปอยที่ลงมาจากใต้โดมผม ไม่โดนเงาขอบโดมพาดเป็นเส้น
+#else
   vS = uShadowM*vec4( vW+nW*uShadowK.w, 1. );
+#endif
 }`;
 
 const FRAG = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2DShadow;
+#ifdef STRAND
+in vec3 vTg; uniform float uPix;
+#endif
 ${RND}layout( location = 0 ) out vec4 oC; layout( location = 1 ) out vec4 oR; layout( location = 2 ) out vec4 oN;
 in vec3 vO;
 #ifdef CLIP
@@ -162,10 +176,14 @@ void main(){
   #ifdef RIM
   float nk = smoothstep( RIM.x, RIM.y, min( min( vU.x, 1.-vU.x ), min( vU.y, 1.-vU.y ) ) );      // ขอบแผ่นบาง ๆ: เหลือเส้นขอบนอกเส้นเดียว ไม่มีเส้นซ้อนชิดกัน
   #else
+  #ifdef STRAND
+  const float nk = .10;      // ผม: ไม่มีเส้นหมึกจากรอยนูนของปอย (เส้นผมวาดในสีเอง) เหลือเส้นขอบกับช่องที่ซ้อนห่างกันจริง
+  #else
   #ifdef PLAIN
   const float nk = 0.;      // ไม่มีเส้นรอยพับในเนื้อชิ้น มีแต่เส้นขอบนอก (ขอบจานบาง ๆ: เส้นไม่ขาดเป็นหยัก)
   #else
   const float nk = 1.;
+  #endif
   #endif
   #endif
   #endif
@@ -245,6 +263,9 @@ void main(){
   userCel( c, reg, sub, n, lit, sh, V );
   #endif
 #endif
+#ifdef STRAND
+  reg.a = max( reg.a, .82*smoothstep( .50, .22, dot( n, V ) )*max( smoothstep( .08, .20, vR.z ), 1.-smoothstep( .10, .30, vR.a ) ) );      // ขอบรูปทรงของหัว: เส้นหนาเท่ากันตลอด ถึงตรงนั้นเป็นโคนปอยที่ปกติไม่มีเส้น
+#endif
   c += uEmit*tex;
   oC = vec4( pow( clamp( c, 0., 1. ), vec3( 1./2.2 ) ), uCls ); oR = reg; oN = vec4( n.xy*.5*nk+.5, sub );
 #ifdef GLASS
@@ -261,13 +282,13 @@ const col = c => c instanceof Color ? c.clone() : Array.isArray(c) ? new Color(c
 
 /** น้ำหนักแสงของทุกวัสดุที่ไม่ได้ตั้งเอง: [ไล่เข้าหาเงา, สว่างขึ้นด้านรับแสง, เงาลึกลง, ช่วงไล่] */
 export const FORM = [.22, .03, .45, .85];
-/** สร้างวัสดุ  o: { form: น้ำหนักแสง (ดู FORM), deep: สีคูณในเงาลึก [r,g,b], base, shade | shadeK, map, th, soft, line, bg, spec:[แรง,ขอบ,นุ่ม,ความถี่ลายวาว (1/ม.)], specC, blush, matcap, matK, lm, uv1, emit, cut, glass, side, user(โค้ด GLSL), uniforms, lift, wrist, elbow(ระยะ |x| ของข้อมือกับข้อศอกในท่าตั้งต้น), pit([|x|, y] ของรักแร้เสื้อ), pen(เมตร: เส้นวาดบนผิวลอยเข้าหากล้องเท่านี้), faceTh(เลื่อนขอบเงาบนหน้า), spot(รัศมีเมตร: ลบจุดแสงที่เล็กกว่านี้) } */
+/** สร้างวัสดุ  o: { form: น้ำหนักแสง (ดู FORM), deep: สีคูณในเงาลึก [r,g,b], base, shade | shadeK, map, th, soft, line, bg, spec:[แรง,ขอบ,นุ่ม,ความถี่ลายวาว (1/ม.)], specC, blush, matcap, matK, lm, uv1, emit, cut, glass, side, user(โค้ด GLSL), uniforms, lift, wrist, elbow(ระยะ |x| ของข้อมือกับข้อศอกในท่าตั้งต้น), pit([|x|, y] ของรักแร้เสื้อ), pen(เมตร: เส้นวาดบนผิวลอยเข้าหากล้องเท่านี้), faceTh(เลื่อนขอบเงาบนหน้า), spot(รัศมีเมตร: ลบจุดแสงที่เล็กกว่านี้), strand(ผมยาวเป็นเส้น: ครึ่งความกว้างต่ำสุดของปอยเป็นพิกเซล ต้องมี _tang) } */
 export function toon(o = {}) {
   const base = col(o.base ?? '#ffffff'), k = o.shadeK ?? [.60, .50, .52], shade = o.shade ? col(o.shade) : new Color(base.r * k[0], base.g * k[1], base.b * k[2]);
   const d = { SHADOW_LO: (o.shLo ?? .32).toFixed(3), SHADOW_HI: (o.shHi ?? .68).toFixed(3) };
   if (o.map) d.MAP = ''; if (o.cut) d.CUT = ''; if (o.spec) d.SPEC = ''; if (o.blush) d.BLUSH = ''; if (o.matcap) d.MATCAP = ''; if (o.lm) { d.LM = ''; d.UV1 = ''; } if (o.vl) d.VL = ''; if (o.lm2) d.LM2 = ''; if (o.uv1) d.UV1 = '';
   if (o.glass !== undefined) { d.GLASS = ''; d.GLASS_LINE = (o.glassLine ?? 1).toFixed(2); }
-  if (o.wrist) { d.WRIST = o.wrist.toFixed(4); d.ELBOW = (o.elbow ?? 0).toFixed(4); } if (o.spot) d.SPOT = o.spot.toFixed(4); if (o.pit) d.PIT = `vec2( ${o.pit.map(v => v.toFixed(4))} )`; if (o.pen) d.PEN = o.pen.toFixed(5); if (o.faceTh) d.FACE_TH = o.faceTh.toFixed(3); if (o.body) d.BODY = ''; if (o.plain) d.PLAIN = ''; if (o.rim) d.RIM = `vec2( ${o.rim.map(v => v.toFixed(4))} )`; if (o.alb) d.USER_ALB = ''; if (o.clip) { d.CLIP = ''; d.CLIP_P = o.clip === 2 ? 'abs( vO )' : 'vO'; }
+  if (o.wrist) { d.WRIST = o.wrist.toFixed(4); d.ELBOW = (o.elbow ?? 0).toFixed(4); } if (o.spot) d.SPOT = o.spot.toFixed(4); if (o.pit) d.PIT = `vec2( ${o.pit.map(v => v.toFixed(4))} )`; if (o.pen) d.PEN = o.pen.toFixed(5); if (o.faceTh) d.FACE_TH = o.faceTh.toFixed(3); if (o.body) d.BODY = ''; if (o.plain) d.PLAIN = ''; if (o.strand) d.STRAND = o.strand.toFixed(3); if (o.rim) d.RIM = `vec2( ${o.rim.map(v => v.toFixed(4))} )`; if (o.alb) d.USER_ALB = ''; if (o.clip) { d.CLIP = ''; d.CLIP_P = o.clip === 2 ? 'abs( vO )' : 'vO'; }
   if (o.user) d[o.lm || o.vl ? 'USER_LM' : 'USER'] = '';
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('#include_user', (o.alb ?? '') + '\n' + (o.user ?? '')), defines: d, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vcol,
@@ -279,7 +300,7 @@ export function toon(o = {}) {
   });
   if (o.glass !== undefined) Object.assign(m, { transparent: true, depthWrite: o.glassDepth ?? false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   if (o.offset) { m.polygonOffset = true; m.polygonOffsetFactor = o.offset; m.polygonOffsetUnits = o.offset; }
-  m.defaultAttributeValues = { ...m.defaultAttributeValues, _region: [0, 0, 0, 1], _paint: [0, 1, 0, 1], uv: [0, 0], uv1: [0, 0], color: [1, 1, 1], _light: [.5, .5, .5, 1] };
+  m.defaultAttributeValues = { ...m.defaultAttributeValues, _region: [0, 0, 0, 1], _paint: [0, 1, 0, 1], uv: [0, 0], uv1: [0, 0], color: [1, 1, 1], _light: [.5, .5, .5, 1], _tang: [0, -1, 0] };
   m.name = o.name ?? 'toon'; m.userData.toon = o; return m;
 }
 

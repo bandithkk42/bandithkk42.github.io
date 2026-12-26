@@ -12,6 +12,7 @@ import { InkFX } from './fx.js';
 import { InkFood } from './food.js';
 import { INKGRIPS } from './grips.js';
 import { Skin, Deck, conform, lowest, gapAlong } from './touch.js';
+import { makeWind } from './hair.js';
 
 const { Vector3, Quaternion } = THREE;
 /** ไฟปั้นทรงเสื้อผ้า แขน มือ [ข้าง, บน, หน้า, แรง]: เฉียดผิวจากข้างบนเยื้องข้างเสมอไม่ว่ากล้องอยู่ไหน (ข้าง = ข้างเดียวกับแสงหลักของช็อต) */
@@ -47,7 +48,7 @@ export class InkStage extends Stage {
   }
 
   begin(t) {
-    super.begin(t); Object.assign(this.R.look, defaults()); this.cam.near = .03; this.cam.far = 40; this.winOn = null;
+    super.begin(t); Object.assign(this.R.look, defaults()); this.cam.near = .03; this.cam.far = 40; this.winOn = null; this.air = null;
   }
   use(name, mood = 'day', mood2, k = 0) {
     const s = this.set = this.sets[name]; s.group.visible = true; s.dirty = true;
@@ -65,6 +66,10 @@ export class InkStage extends Stage {
   /** สีแสงของช็อตนี้ (หน้าเตาอบ ไฟถ่าน พลบค่ำ): key = ด้านสว่าง dark = ด้านเงา */
   tone(key, dark) { inkU.uKey.value.setRGB(...key); inkU.uDark.value.setRGB(...dark); return this; }
   dim(k) { inkU.uAmbC.value.multiplyScalar(k); return this; }
+  /** ลมที่พัดผมยาว: v = ความเร็วลม [x, y, z] เมตร/วินาที (1 แผ่ว, 2.5 ผมปลิว, 4 แรง) เปลี่ยนตามเวลาได้  o = { gust กระโชก 0-1, wave เป็นลอน 0-1 }  ไม่สั่ง = ลมประจำฉาก (js/ink/sets.js: wind) หรืออากาศนิ่ง */
+  wind(v, o) { this.air = makeWind(v, o); return this; }
+  /** ท่าทางของคนผมยาวตอนนี้ (หลังวางท่าแล้ว ยังไม่วาด) ให้ผู้กำกับเอาไปคิดการพลิ้ว: { ชื่อ: ข้อมูลของ Mane.drive } */
+  drives() { const o = {}, L = Object.keys(this.chars).filter(k => this.chars[k].mane && this.chars[k].visible); if (!L.length) return o; for (const k of L) this.chars[k].apply(); const W = this.air ?? makeWind(this.set?.def.wind); for (const k of L) o[k] = this.chars[k].mane.drive(W, this.t); return o; }
 
   /** มุมมองบุคคลที่หนึ่ง: กล้องอยู่ตรงตา มองไปที่ look */
   fpv(ch, look, fov = 58, { up = 0, back = 0, side = 0, roll = 0, bob = 1, arms = true } = {}) {
@@ -115,6 +120,7 @@ export class InkStage extends Stage {
       for (const n in c.m) for (const o of c.m[n]) o.layers.set(f && /^(face|hair|scrunchie|hat|head)/.test(n) ? 1 : 0);
     }
     this.scene.updateMatrixWorld(true); this.skins = new Map(); if (!this.loose && !this.glide) this.#touchAll();
+    for (const k in this.chars) { const c = this.chars[k]; if (!c.mane || !c.visible) continue; const X = this.manes?.[k]; if (X) c.mane.draw(X); else c.mane.live(this.air ?? makeWind(this.set?.def.wind), this.t); }      // ผมพลิ้ว: ผู้กำกับคิดไว้ให้แล้ว หรือเดินตามเวลาจริง
     const m = this.mood, { c, r } = this.sb, D = new Vector3(...m.sunD).normalize(), s = this.L.sun, C0 = new Vector3(...c); s.target.position.copy(C0); s.position.copy(C0).addScaledVector(D, 4);
     const sc = s.shadow.camera; sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.near = .5; sc.far = 8; sc.updateProjectionMatrix(); s.updateMatrixWorld(); s.target.updateMatrixWorld();
     this.fx.flush(); this.scene.updateMatrixWorld(true); this.cam.updateMatrixWorld(true);

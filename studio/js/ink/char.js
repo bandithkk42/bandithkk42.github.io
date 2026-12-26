@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { HANDS, mixHands } from './hands.js';
 import { handBalls } from './touch.js';
+import { Mane } from './hair.js';
 
 const { Vector3, Quaternion, Euler, Matrix4 } = THREE;
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
@@ -45,6 +46,7 @@ export class InkChar {
     this.sockets = { L: new THREE.Group(), R: new THREE.Group(), head: new THREE.Group() };
     for (const s of ['L', 'R']) { const B0 = s === 'L' ? Q() : qa(Y, Math.PI), k = this.sockets[s]; this.b['hand_' + s].add(k); k.quaternion.copy(this.rq['hand_' + s].clone().invert().multiply(B0)); k.position.copy(ANCHOR.grip.clone().applyQuaternion(k.quaternion)); }
     this.b.head.add(this.sockets.head); this.sockets.head.quaternion.copy(this.rq.head.clone().invert());
+    if (rig.mane) this.mane = new Mane(this);      // ผมยาวที่พลิ้วเอง (js/ink/hair.js)
     this.reset(0); this.apply();
   }
   /** ตั้งสัดส่วนเฉพาะตัวใหม่ (เรียกซ้ำได้ คิดจากท่าตั้งต้นทุกครั้ง): { head, neck, sh, shy } */
@@ -90,29 +92,45 @@ export class InkChar {
   apply() {
     const p = this.p, t = this.t, B = this.b; this.root.visible = this.visible; if (!this.visible) return this;
     this.root.position.set(p.x, p.y, p.z); this.root.rotation.set(0, p.ry, 0); this.root.scale.setScalar(p.scale);
-    const br = Math.sin(t * 1.7 + p.seed) * p.breathe, fo = p.follow ? this.#follow(p) : null; let { hx, hy, hz } = p; const hips = [...p.hips], spine = [...p.spine], chest = [...p.chest], leg = { L: [0, 0, 0], R: [0, 0, 0] }, side = { L: { ...p.L }, R: { ...p.R } };
+    const br = Math.sin(t * 1.7 + p.seed) * p.breathe, fo = p.follow ? this.#follow(p) : null; let { hx, hy, hz } = p; const hips = [...p.hips], spine = [...p.spine], chest = [...p.chest], leg = { L: [0, 0, 0], R: [0, 0, 0] }, side = { L: { ...p.L }, R: { ...p.R } }; let walkHead = null;
     if (fo) { spine[1] += fo.yaw * .4; chest[1] += fo.yaw * .6; chest[0] += fo.pit; }
-    if (p.walk) {
-      const { phase, amp } = p.walk, s = Math.sin(phase), c = Math.cos(phase);
-      hy += (Math.abs(c) - .75) * .030 * amp; hx += s * .012 * amp; hips[2] += -c * .035 * amp; hips[1] += s * .10 * amp; chest[1] += -s * .16 * amp;
-      for (const [k, o] of [['L', 0], ['R', Math.PI]]) { const a = phase + o, sw = Math.sin(a); leg[k] = [sw * .46 * amp, Math.max(0, Math.sin(a + 2.15)) * .95 * amp + .05, -Math.max(0, -sw) * .22 * amp + Math.max(0, sw) * .20 * amp]; const f = q => q.ik ? q : { ...q, fk: [-sw * .42 * amp + q.fk[0], q.fk[1], .22 * amp + q.fk[2]] }; side[k] = f(side[k]); if (side[k].mix) side[k].mix = { ...side[k].mix, from: f(side[k].mix.from) }; }
+    const gait = p.walk && !p.legs && !p.sit ? { k: clamp(p.walk.amp / .85, 0, 1), SL: .86 * Math.sin(.62 * p.walk.amp), u: (p.walk.phase - 1.79) / (2 * Math.PI) } : null;      // SL = ระยะก้าว (ตรงกับ stepLen ใน js/acting.js เท้าจึงไม่ลื่น), u = รอบของขาซ้าย 0 = ส้นแตะพื้น
+    if (gait) {
+      const { k, SL, u } = gait, w = (q, f = 1) => Math.cos(2 * Math.PI * f * (u - q)), d = Math.min(1.4, (SL / .5) ** 2);      // สะโพก: ต่ำสุดตอนสองเท้าอยู่บนพื้น ย้ายน้ำหนักไปหาขาที่ยืน หมุนตามขาหน้า เอียงลงข้างที่ก้าว  ไหล่หมุนสวน หัวนิ่งกว่าตัว
+      const yaw = -.10 * w(.02), roll = .045 * w(.24), tw = .085 * w(.05); hx += .017 * k * w(.31); hy += -.006 * k - (.026 + .018 * w(.05, 2)) * d; hz += .008 * k * w(.12, 2); hips[0] += .035 * k; hips[1] += yaw * k; hips[2] += roll * k;
+      spine[0] += -.02 * k; spine[1] += (tw - yaw) * .45 * k; spine[2] += -roll * .75 * k; chest[1] += (tw - yaw) * .55 * k; chest[2] += -roll * .55 * k; walkHead = [.012 * k * w(.12, 2) - .012 * k, -tw * .80 * k, roll * .45 * k];
+      for (const [s, o] of [['L', 0], ['R', .5]]) { const c = Math.cos(2 * Math.PI * (u + o - .03)), e = Math.cos(2 * Math.PI * (u + o - .10)), f = q => q.ik ? q : { ...q, fk: [q.fk[0] + (-.05 - .29 * c) * k, q.fk[1] + (.015 + .012 * c) * k, q.fk[2] + (.09 - .11 * e) * k], pose: q.pose === 'relax' ? ['relax', 'hold', .30 * k] : q.pose }; side[s] = f(side[s]); if (side[s].mix) side[s].mix = { ...side[s].mix, from: f(side[s].mix.from) }; }
     }
     if (p.legs) { leg.L = p.legs.L ?? leg.L; leg.R = p.legs.R ?? leg.R; }
     if (p.sit) for (const s of ['L', 'R']) leg[s] = [1.45 * p.sit, 1.42 * p.sit, .05 * p.sit];
     this.#off('hips', new Vector3(hx, hy, hz)); this.#set('hips', eul(...hips)); this.#set('spine', eul(...spine)); this.#set('chest', eul(chest[0] - br * .007, chest[1], chest[2]));
-    for (const s of ['L', 'R']) { const [h, k, f] = leg[s]; this.#set('leg_' + s, qa(X, -h)); this.#set('shin_' + s, qa(X, k)); this.#set('foot_' + s, qa(X, -f + (p.walk || p.sit ? 0 : h - k))); this.#set('clav_' + s, qa(Z, (s === 'L' ? 1 : -1) * (br * .006 + (fo?.[s] ?? 0)))); }
-    let hr = p.head, nr = p.neck, gx = 0, gy = 0; const turn = () => { this.#set('neck', eul(...nr)); this.#set('head', eul(...hr)); }; turn(); this.root.updateMatrixWorld(true);
+    for (const s of ['L', 'R']) { const [h, k, f] = leg[s]; this.#set('leg_' + s, qa(X, -h)); this.#set('shin_' + s, qa(X, k)); this.#set('foot_' + s, qa(X, -f + (p.sit ? 0 : h - k))); this.#set('clav_' + s, qa(Z, (s === 'L' ? 1 : -1) * (br * .006 + (fo?.[s] ?? 0)))); }
+    if (gait) this.#stride(p, gait);
+    let hr = p.head, nr = p.neck, gx = 0, gy = 0; if (walkHead) { nr = nr.map((v, i) => v + walkHead[i] * .6); hr = hr.map((v, i) => v + walkHead[i] * .4); } const h0 = hr, n0 = nr, turn = () => { this.#set('neck', eul(...nr)); this.#set('head', eul(...hr)); }; turn(); this.root.updateMatrixWorld(true);
     if (p.look) {
       const q = B.chest.getWorldQuaternion(Q()).multiply(this.rq.chest.clone().invert()).invert();
       for (let i = 0; i < 3; i++) {      // เริ่มจากคอตรงทุกครั้งแล้วค่อยเล็งซ้ำ ผลไม่ขึ้นกับเฟรมก่อน กล้องมุมบุคคลที่หนึ่งจึงไม่กระตุกตอนตัดช็อต
         const d = p.look.clone().sub(B.head.getWorldPosition(new Vector3()).add(new Vector3(0, .09 * p.scale, 0))).applyQuaternion(q), w = p.lookW, yaw = clamp(Math.atan2(d.x, d.z), -1.2, 1.2), pit = clamp(-Math.atan2(d.y, Math.hypot(d.x, d.z)), -.7, .85);
-        hr = [p.head[0] + pit * .50 * w, p.head[1] + yaw * .60 * w, p.head[2]]; nr = [p.neck[0] + pit * .28 * w, p.neck[1] + yaw * .28 * w, p.neck[2]]; gx = clamp(yaw * .45, -.6, .6) * w; gy = clamp(-pit * .75, -.8, .6) * w;
+        hr = [h0[0] + pit * .50 * w, h0[1] + yaw * .60 * w, h0[2]]; nr = [n0[0] + pit * .28 * w, n0[1] + yaw * .28 * w, n0[2]]; gx = clamp(yaw * .45, -.6, .6) * w; gy = clamp(-pit * .75, -.8, .6) * w;
         turn(); B.neck.updateMatrixWorld(true);
       }
     }
     this.gaze = [gx, gy];
     for (const s of ['L', 'R']) this.#arm(s, side[s]);
     this.#hair(); this.root.updateMatrixWorld(true); return this;
+  }
+
+  /** ขาตอนเดิน: เท้าวางนิ่งบนพื้น (ส้นลงก่อน - เต็มเท้า - ปลายเท้าส่ง) เข่างอเองตามระยะสะโพกถึงข้อเท้า */
+  #stride(p, { u, SL, k }) {
+    const B = this.b, r = this.rp, sc = p.scale, yaw = qa(Y, p.ry), X1 = X.clone(); B.hips.updateWorldMatrix(true, false);
+    for (const [S, s, o] of [['L', 1, 0], ['R', -1, .5]]) {
+      const g = stride(u + o, SL, k, r['foot_' + S].y / .085), leg = B['leg_' + S], shin = B['shin_' + S], foot = B['foot_' + S]; leg.updateWorldMatrix(false, false);
+      const H = leg.getWorldPosition(new Vector3()), W = new Vector3(s * lerp(Math.abs(r['foot_' + S].x), .054, k), g.y, g.z).multiplyScalar(sc).applyQuaternion(yaw).add(new Vector3(p.x, p.y, p.z)), out = qa(Y, p.ry + s * .07 * k);
+      const L1 = r['leg_' + S].distanceTo(r['shin_' + S]) * sc, L2 = r['shin_' + S].distanceTo(r['foot_' + S]) * sc, to = W.clone().sub(H), far = to.length() / (L1 + L2), ext = far > .955 ? .955 + .04 * (1 - Math.exp((.955 - far) / .04)) : far, d = ext * (L1 + L2); to.normalize(); (this.legs ??= {})[S] = far;      // เข่าเหยียดเกือบสุดอย่างนุ่ม ๆ ไม่ดีดตรงทันที
+      const x = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - x * x)), fw = new Vector3(0, 0, 1).applyQuaternion(out); fw.addScaledVector(to, -fw.dot(to)).normalize(); const K = H.clone().addScaledVector(to, x).addScaledVector(fw, h), A = H.clone().addScaledVector(to, d);
+      const turn = (n, a, b, P, Q1) => { const d0 = r[b + S].clone().sub(r[a + S]).normalize(), d1 = Q1.clone().sub(P).normalize(), M = (d, ax) => { const y = d.clone().negate(), x = ax.clone().addScaledVector(y, -ax.dot(y)).normalize(); return new Matrix4().makeBasis(x, y, new Vector3().crossVectors(x, y)); }; this.#world(n + S, Q().setFromRotationMatrix(M(d1, X1.clone().applyQuaternion(out)).multiply(M(d0, X1).invert()))); };
+      turn('leg_', 'leg_', 'shin_', H, K); shin.updateWorldMatrix(false, false); turn('shin_', 'shin_', 'foot_', K, A); foot.updateWorldMatrix(false, false); this.#world('foot_' + S, out.clone().multiply(qa(X, -g.a)));
+    }
   }
 
   /** body({ follow: 1 }): ลำตัวหัน/โน้มตามมือที่ทำงานนิดเดียว ไหล่ขึ้นลงตามมือ ท่าจึงไม่แข็ง  (คิดจากท่าของเฟรมนี้อย่างเดียว) */
@@ -209,6 +227,15 @@ export class InkChar {
     // นิ้วโป้ง: op หุบใต้ฝ่ามือ, ad ชิดนิ้วชี้, แล้วงอสองข้อ
     const [op, ad, m, ip] = P.th; this.#set('thumb1_' + side, qa(new Vector3(1, 0, 0), op).multiply(qa(Y, s * ad))); this.#set('thumb2_' + side, qa(A.thumb2, m)); this.#set('thumb3_' + side, qa(A.thumb3, ip));
   }
+}
+/** เส้นโค้งเรียบผ่านจุด [[x, y], ...] ไม่เลยจุดสูงต่ำ */
+const curve = K => { const n = K.length, d = K.slice(1).map((q, i) => (q[1] - K[i][1]) / (q[0] - K[i][0])), m = K.map((_, i) => i === 0 || i === n - 1 ? 0 : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i])); return x => { let i = 0; while (i < n - 2 && x > K[i + 1][0]) i++; const h = K[i + 1][0] - K[i][0], t = clamp((x - K[i][0]) / h, 0, 1), a = t * t * t - 2 * t * t + t, b = t * t * t - t * t, c = 3 * t * t - 2 * t * t * t; return K[i][1] * (1 - c) + K[i + 1][1] * c + (a * m[i] + b * m[i + 1]) * h; }; };
+const PITCH = curve([[0, .30], [.075, 0], [.34, 0], [.50, -.26], [.62, -.84], [.70, -.92], [.84, -.10], [.94, .26], [1, .30]]), DUTY = .62;
+/** เท้าหนึ่งข้างในรอบเดิน: u 0 = ส้นแตะพื้น, .62 = ปลายเท้าพ้นพื้น, 1 = ก้าวใหม่ -> ข้อเท้าเทียบกับตัว (y สูงจากพื้น, z หน้า) และมุมเท้า a (+ = ปลายเชิด)  ช่วงอยู่บนพื้น จุดที่แตะไม่ขยับเทียบกับโลก */
+function stride(u, SL, k, f) {
+  u -= Math.floor(u); const HY = .090 * f, HEEL = -.043 * f, BALL = .112 * f, z0 = SL * DUTY + .012, ang = v => PITCH(v) * k, low = a => a >= 0 ? HY * Math.cos(a) - HEEL * Math.sin(a) : HY * Math.cos(a) - BALL * Math.sin(a);
+  const stand = v => { const a = ang(v), c = a >= 0 ? HEEL : BALL; return z0 + c - 2 * SL * v - (c * Math.cos(a) + HY * Math.sin(a)); }, a = ang(u); if (u < DUTY) return { y: low(a), z: stand(u), a };
+  const e = 1e-3, w = 1 - DUTY, x = (u - DUTY) / w, A = stand(DUTY), C = stand(0), da = (A - stand(DUTY - e)) / e * w, dc = (stand(e) - C) / e * w, x2 = x * x, x3 = x2 * x; return { y: low(a) + .030 * k * 16 * x2 * (1 - x) ** 2, z: A * (2 * x3 - 3 * x2 + 1) + C * (3 * x2 - 2 * x3) + da * (x3 - 2 * x2 + x) + dc * (x3 - x2), a };
 }
 /** ข้อมือเทียบกับแขนล่าง (เรเดียน): tw บิด, wf งอเข้าหาฝ่ามือ + / แอ่น -, wl เบนไปทางนิ้วก้อย + / โป้ง - */
 function wrist(rel, s) {
