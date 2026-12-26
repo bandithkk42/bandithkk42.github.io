@@ -13,28 +13,28 @@ const PASTE = { w: .235, d: .300, colors: ['#4a2714', '#6f4122', '#96613a'] };
 
 export const wrap = [
   {
-    id: 'ham', name: 'ปูพาร์มาแฮม', dur: 3.25, set: 'kitchen',
+    id: 'ham', name: 'ปูพาร์มาแฮม', dur: 3.25, speed: 1.35, set: 'kitchen',
     act(S, t) {
-      base(S, t); const h = cook(S, { look: [0, TOP, .50], face: 'down' }); S.food.film({ w: .46, d: .46, k: 1 }, FLAT); hams(S, t, FLAT);
-      const { j, held, o } = layAt(t), q = ham(LAY + j), c = Math.cos(q.ry), n = Math.sin(q.ry), op = held ? 0 : smooth(seg(t, LT[j], LT[j] + .16));
-      for (const g of ['L', 'R']) { const m = g === 'L' ? 1 : -1, x = m * .054, z = -.006; h.hand(g, { p: [q.x + x * c + z * n + o[0] + m * .010 * op, TOP + .0085 + o[1], R0.z0 + q.d - x * n + z * c + o[2]], f: h.dir(-m * .30, -.46, 1), d: h.dir(-m * .10, -1, -.46), pose: ['nip', 'relax', .55 * op], anchor: 'nip', pole: h.dir(m * .8, -.5, -.3) }); }
+      const { j, held, o } = layAt(t), q = ham(LAY + j), far = smooth(seg(R0.z0 + q.d + o[2], .34, .60)), h = cook(S, { z: .05 + .07 * far, lean: .12 + .16 * far, look: [0, TOP, .50], face: 'down' });      // เอื้อมไกลก็โน้มตัวตาม แขนไม่ยืด
+      base(S, t); S.food.film({ w: .46, d: .46, k: 1 }, FLAT); hams(S, t, FLAT); const c = Math.cos(q.ry), n = Math.sin(q.ry), op = held ? 0 : smooth(seg(t, LT[j], LT[j] + .16));
+      for (const g of ['L', 'R']) { const m = g === 'L' ? 1 : -1, x = m * .054, z = -.006; h.hand(g, { p: [q.x + x * c + z * n + o[0] + m * .010 * op, TOP + .0085 + o[1], R0.z0 + q.d - x * n + z * c + o[2]], f: h.dir(-m * .75, .30, .65), d: h.dir(-m * .20, -1, .15), pose: ['nip', 'relax', .55 * op], anchor: 'nip', pole: h.dir(m * .9, -.3, -.3) }); }      // มือเข้าจากด้านข้าง ข้อมือกระดกเบา ๆ เห็นนิ้วเรียงกัน
     },
     cams: [[0, (S, t) => eyes(S, [0, TOP + .01, .475], 47)]],
     cues: [[0, 'n_film', { gain: .5 }], ...LT.map((x, i) => [x - .02, 'n_slap', { rate: 1 + .05 * (i % 3) }])],
   },
   {
-    id: 'spread', name: 'ปาดเห็ดลงบนแฮม', dur: 3.5, set: 'kitchen',
+    id: 'spread', name: 'ปาดเห็ดลงบนแฮม', dur: 3.5, speed: 1.5, set: 'kitchen',
     act(S, t) {
       base(S, t); const h = cook(S, { x: -.03, look: [0, TOP, .50], face: 'down' }); S.food.film({ w: .46, d: .46, k: 1 }, FLAT); hams(S, null, FLAT); const k = lerp(.16, 1, smooth(seg(t, .2, 3.1))); S.food.spread({ ...PASTE, k }, { ...FLAT, pad: .030 });
-      const a = t * 5.6, w = lerp(.02, .092, k), tip = [w * Math.sin(a), TOP + .0135, .30 + .030 + .150 + lerp(0, .110, k) * Math.sin(a * .5)], sp = A.aimTool(S.prop('spatula'), tip, [-.50, .66, -.56], .185, -.25 * Math.cos(a)); S.grab(h, 'R', sp, 'spatula', { pole: h.dir(-.8, -.5, -.3) }); rest(h, 'L', [.262, TOP + .018, .40]);
+      const a = t * 5.6, w = lerp(.02, .092, k), tip = [w * Math.sin(a), TOP + .0135, .30 + .030 + .150 + lerp(0, .110, k) * Math.sin(a * .5)], sp = A.aimTool(S.prop('spatula'), tip, [-.64, .50, -.58], .185, -.25 * Math.cos(a)); S.grab(h, 'R', sp, 'spatula', { pole: h.dir(-.8, -.5, -.3) }); rest(h, 'L', [.262, TOP + .018, .40]);
     },
     cams: [[0, (S, t, l) => front(S, [0, TOP + .045, .46], { a: .18, d: .88, h: .50, fov: 35, push: .08, l: l / 3.5 })]],
     cues: [.28, .84, 1.40, 1.96, 2.52, 3.08].map((x, i) => [x, 'n_smear', { rate: .94 + .05 * (i % 3) }]),
   },
   {
-    id: 'roll', name: 'วางเนื้อ แล้วม้วน', dur: 6, step: 0, set: 'kitchen',
+    id: 'roll', name: 'วางเนื้อ แล้วม้วน', dur: 6, speed: [[0, 1.35], [1.75, 1.4], [3.75, 1.45]], set: 'kitchen',
     act(S, t) {
-      const F = S.food, s = kf(t, [[1.9, .045], [2.3, .070], [4.9, .410]]), roll = { ...R0, s: t >= .75 ? s : -1 }; base(S, t); const ln = seg(s, .07, .410), h = cook(S, { z: .05 + .05 * ln, lean: .12 + .20 * ln, look: [0, TOP + .03, R0.z0 + s], face: t > 3 ? 'calm' : 'down' });
+      const F = S.food, s = kf(t, [[1.9, .045], [2.3, .070], [4.9, .410]]), roll = { ...R0, s: t >= .75 ? s : -1 }; base(S, t); const ln = seg(s, .07, .410), h = cook(S, { z: .05 + .08 * ln, lean: .12 + .22 * ln, look: [0, TOP + .03, R0.z0 + s], face: t > 3 ? 'calm' : 'down' });
       F.film({ w: .46, d: .46, k: 1 }, roll); hams(S, null, roll); F.spread({ ...PASTE, k: 1 }, { ...roll, pad: .030 });
       const dn = E.in(seg(t, .15, .75)), c = [0, CY + .17 * (1 - dn), R0.z0 + s - .05 * (1 - dn)], b = F.cook('beef_raw', 'beef_seared', { sides: [.96, .96, .96, .96], ends: .9, coat: 1, coatC: [.60, .315, .032] }, { sides: true }); A.rollAt(b, c, (s - .045) / R0.R, {}); if (t > .75 && t < 1.3) b.size(1, 1 - .05 * A.thump(t, .75, 1, 9), 1);
       const st = Math.sin(t * 5.4) * .006 * seg(t, 2, 2.4);
@@ -49,10 +49,10 @@ export const wrap = [
     cues: [[.74, 'n_pat', { rate: .82 }], [.74, 'n_thud', { gain: .35 }], [1.95, 'n_film', { gain: .7 }], [2.3, 'n_press', { gain: .9 }], [3.1, 'n_press', { gain: .9, rate: 1.05 }], [3.25, 'n_film', { gain: .6, rate: 1.05 }], [3.9, 'n_press', { gain: .9, rate: .96 }], [4.45, 'n_film', { gain: .75, rate: .95 }]],
   },
   {
-    id: 'twist', name: 'บิดปลายฟิล์มให้แน่น', dur: 2.75, set: 'kitchen',
+    id: 'twist', name: 'บิดปลายฟิล์มให้แน่น', dur: 2.75, speed: 1.35, set: 'kitchen',
     act(S, t) {
       base(S, t); const sp = E.io(seg(t, .1, 2.5)) * TAU * 2.5, C = .0535, y = TOP + C + .002, z = .47, g = S.food.trim(S.prop('filmlog').at(0, y - Math.cos(sp) * C, z - Math.sin(sp) * C).rot(sp, 0, 0), .127), h = cook(S, { look: [0, y, z], face: 'down' });
-      for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1, u = (t * 1.25 + (k > 0 ? .5 : 0)) % 1, a = (u < .72 ? u / .72 : 1 - (u - .72) / .28) - .5, op = u > .72 ? .5 : 0; h.hand(q, { p: [k * .152, y + .004 + .010 * Math.sin(a * 2), z - .002], f: h.dir(-k * .62, -.10 - .85 * a, .78), d: h.dir(-k * .35, -.86, .30 - .4 * a), pose: ['grip', 'hold', op], anchor: 'grip', pole: h.dir(k * .9, -.35, -.3) }); }
+      for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1, u = (t * 1.25 + (k > 0 ? .5 : 0)) % 1, a = (u < .72 ? u / .72 : 1 - (u - .72) / .28) - .5, op = u > .72 ? .5 : 0; h.hand(q, { p: [k * .152, y + .004 + .010 * Math.sin(a * 2), z - .002], f: h.dir(-k * .40, -.50 - .60 * a, .74), d: h.dir(-k * .34, -.78, -.14 - .4 * a), pose: ['grip', 'hold', op], anchor: 'grip', pole: h.dir(k, .10, -.1) }); }
       S.shadowBox([0, .95, .42], .62);
     },
     cams: [[0, (S, t, l) => front(S, [0, TOP + .125, .42], { a: .10, d: 1.12, h: .44, fov: 36, push: .10, l: l / 2.75 })]],

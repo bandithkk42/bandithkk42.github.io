@@ -77,3 +77,24 @@ export function checkHands(D, { step = .17, from = 0, to = D.duration, min = 5 }
   } finally { S.render = render; D.ov.draw = draw; D.smooth = false; }
   return Object.values(found).sort((a, b) => b.mm - a.mm);
 }
+
+/** ข้อมือที่บิดหรือหักเกินคน (ตัวละครลายเส้น) = ต้นเหตุของ "มือบิดเบี้ยว"  ดูเฉพาะมือที่อยู่ในภาพ
+ *  คืน [{ at: 'ฉาก#ช็อต ใคร.ข้าง', part, deg, t }] ของจุดที่เกินที่สุด (t = วินาทีในคลิป)  part: บิด = หมุนท่อนแขน (คนทำได้ราว 90) งอ = พับขึ้นลง (-55..60) เบน = เอียงซ้ายขวา (32) ยืด = แขนเอื้อมไม่ถึง
+ *  แก้ที่ทิศมือ (f, d) ทิศอุปกรณ์ หรือให้ตัวเอนเข้าไปใกล้ ไม่ใช่ที่นิ้ว  เกินนิดเดียวแค่แวบเดียวระหว่างเคลื่อนไหวไม่เป็นไร */
+export function checkWrists(D, { step = 1 / 6, from = 0, to = D.duration, twist = 92, bend = [-55, 60], side = 32 } = {}) {
+  const S = D.stage, render = S.render, draw = D.ov.draw, V = THREE.Vector3, found = {}, deg = x => x * 180 / Math.PI; S.render = () => { }; D.ov.draw = () => null; D.smooth = true;
+  try {
+    for (let t = from + .001; t < to; t += step) {
+      D.frame(t);
+      for (const k in S.chars) {
+        const c = S.chars[k]; if (!c.visible || !c.dbg) continue;
+        for (const s of ['L', 'R']) {
+          if (!c.p[s].ik || !c.dbg[s]) continue; const p = new V().applyMatrix4(c.b['hand_' + s].matrixWorld), z = p.clone().applyMatrix4(S.cam.matrixWorldInverse).z; p.project(S.cam); if (z > -.05 || Math.abs(p.x) > 1.2 || Math.abs(p.y) > 1.2) continue;
+          const d = c.dbg[s], at = D.shot + ' ' + k + '.' + s, put = (part, v, over) => { if (over <= 0) return; const key = at + part; if (!(found[key]?.over >= over)) found[key] = { at, part, deg: Math.round(v), t: +t.toFixed(2), over }; };
+          const tw = deg(d.tw), wf = deg(d.wf), wl = deg(d.wl); put('บิด', tw, Math.abs(tw) - twist); put('งอ', wf, Math.max(wf - bend[1], bend[0] - wf)); put('เบน', wl, Math.abs(wl) - side); put('ยืด', d.st * 100, (d.st - 1.001) * 300);
+        }
+      }
+    }
+  } finally { S.render = render; D.ov.draw = draw; D.smooth = false; }
+  return Object.values(found).sort((a, b) => b.over - a.over).map(({ over, ...o }) => o);
+}

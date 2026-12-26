@@ -9,7 +9,7 @@ const sizeOf = (id, q) => { const r = ASPECTS.find(a => a.id === id).r, s = { 72
 export class Player {
   constructor(app, studio) { this.app = app; this.studio = studio; }
   enter() {
-    const { app } = this, D = app.D; this.T = 0; this.on = false; this.shots = []; for (const s of D.scenes) s.cams.forEach((c, i) => this.shots.push({ id: `${s.id}#${i}`, t0: s.t0 + c[0], t1: s.t0 + (s.cams[i + 1]?.[0] ?? s.dur), s }));
+    const { app } = this, D = app.D; this.T = 0; this.on = false; this.shots = []; for (const s of D.scenes) s.cams.forEach((c, i) => this.shots.push({ id: `${s.id}#${i}`, t0: D.when(s, c[0]), t1: D.when(s, s.cams[i + 1]?.[0] ?? s.dur), s }));
     this.key0 = 'cams:' + app.ep.id; this.over = this.studio ? store.get(this.key0) : {}; D.camOverride = null; this.#dom(); app.setFit(app.prefs.aspect ?? '9:16', this.studio ? 'studio' : 'watch'); this.#hook(); if (!this.studio) this.toggle(true);
   }
   leave() { this.stop(); this.root.remove(); this.app.D.camOverride = null; }
@@ -27,7 +27,7 @@ export class Player {
   #dom() {
     const { app } = this, D = app.D, a = this.root = el('div.player' + (this.studio ? '.studio' : '')); app.ui.append(a);
     this.pb = el('button.pb', { onclick: () => this.toggle(), 'aria-label': 'เล่น/หยุด' }, icon('play', 26)); this.tm = el('div.tm');
-    this.line = el('div.line', {}, ...D.scenes.map((s, i) => el('div.sc', { style: `flex:${s.dur} 0 0;--c:${['#ff8a5c', '#ffc93c', '#5cc8a8', '#7fb4ff', '#c79bf2'][i % 5]}`, title: s.name ?? s.id }, el('span', {}, s.name ?? ''))), this.head = el('div.head'), this.marks = el('div.marks'));
+    this.line = el('div.line', {}, ...D.scenes.map((s, i) => el('div.sc', { style: `flex:${s.t1 - s.t0} 0 0;--c:${['#ff8a5c', '#ffc93c', '#5cc8a8', '#7fb4ff', '#c79bf2'][i % 5]}`, title: s.name ?? s.id }, el('span', {}, s.name ?? ''))), this.head = el('div.head'), this.marks = el('div.marks'));
     const at = e => { const r = this.line.getBoundingClientRect(); this.seek((e.clientX - r.left) / r.width * D.duration); }; let d = false, was = false; this.line.addEventListener('pointerdown', e => { d = true; was = this.on; this.toggle(false); this.line.setPointerCapture(e.pointerId); at(e); }); this.line.addEventListener('pointermove', e => d && at(e)); this.line.addEventListener('pointerup', () => { d = false; if (was) this.toggle(true); });
     const asp = el('div.seg', {}, ...ASPECTS.map(q => el('button' + (q.id === (app.prefs.aspect ?? '9:16') ? '.on' : ''), { title: q.sub, onclick: e => { app.setPref('aspect', q.id); app.setFit(q.id, this.studio ? 'studio' : 'watch'); [...asp.children].forEach(b => b.classList.toggle('on', b === e.currentTarget)); this.#sizes?.(); } }, q.th)));
     const top = el('div.hud-top', {}, ibtn('home', 'กลับเมนู', () => app.go('menu')), el('div.chip.big', {}, this.studio ? 'ห้องถ่ายทำ' : app.ep.title), el('div.sp'), this.studio ? null : asp, app.soundButton(), ibtn('full', 'เต็มจอ', () => app.fullscreen()));

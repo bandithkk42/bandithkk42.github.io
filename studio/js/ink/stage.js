@@ -64,7 +64,7 @@ export class InkStage extends Stage {
 
   /** มุมมองบุคคลที่หนึ่ง: กล้องอยู่ตรงตา มองไปที่ look */
   fpv(ch, look, fov = 58, { up = 0, back = 0, side = 0, roll = 0, bob = 1, arms = true } = {}) {
-    this.fpvOn = ch; this.fpvArms = arms; const t = this.t, e = ch.eye(.012 - back, .015 + up), T = look.isVector3 ? look.toArray() : look, w = (f, s) => Math.sin(t * f + s) * .6 + Math.sin(t * f * 2.3 + s * 2.7) * .4;
+    this.fpvOn = ch; this.fpvArms = arms; ch.p.follow = 0; const t = this.t, e = ch.eye(.012 - back, .015 + up), T = look.isVector3 ? look.toArray() : look, w = (f, s) => Math.sin(t * f + s) * .6 + Math.sin(t * f * 2.3 + s * 2.7) * .4;
     if (side) e.add(ch.dir(side, 0, 0)); e.x += w(.55, 1) * .004 * bob; e.y += w(.7, 2) * .003 * bob;
     this.cam.position.copy(e); this.cam.lookAt(T[0] + w(.5, 3) * .004 * bob, T[1], T[2] + w(.6, 4) * .004 * bob); if (roll) this.cam.rotateZ(roll); this.lens(fov); return this;
   }

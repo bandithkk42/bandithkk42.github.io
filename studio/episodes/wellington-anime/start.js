@@ -1,5 +1,5 @@
 // กลับถึงครัว: วางตะกร้า เรียงวัตถุดิบ
-import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, front, eyes, rest, pinch } from './common.js';
+import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, front, eyes, rest, pinch, HANDS } from './common.js';
 
 /** ตะกร้าจ่ายตลาด  has = ของที่ซื้อมาแล้ว: b ขนมปัง a หน่อไม้ฝรั่ง l ผักกาด m เห็ด t มะเขือเทศ h สมุนไพร p ห่อเนื้อ */
 export function basket(S, key = 'bk', has = 'balmthp') {
@@ -16,7 +16,7 @@ const ITEMS = [   // ชื่อ, x, z, หมุน, ขนาด, ตะแ�
 ];
 export const start = [
   {
-    id: 'home', name: 'กลับถึงครัว', dur: 3.5, set: 'kitchen',
+    id: 'home', name: 'กลับถึงครัว', dur: 3.5, speed: 1.25, set: 'kitchen',
     act(S, t) {
       table(S, t, { hide: ['stove', 'salt', 'pepper', 'red'] }); const dn = E.io(seg(t, .15, .95)), h = cook(S, { x: 0, z: .02, look: [0, TOP + .2, .45], w: .6, lean: .03 + .06 * dn * (1 - seg(t, 1.4, 1.9)), face: t < 1.6 ? 'smile' : 'happy' }), b = basket(S).at(0, lerp(.97, TOP, dn), .44).rot(0, .12, 0).size(.86);
       for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, w = b.world(m * .188, .085, -.02); h.hand(q, { p: w, f: h.dir(-m * .28, -.05, 1), d: h.dir(-m * .90, .20, 0), pose: 'cup', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); if (t > 1.2) { const was = h.snap(q); rest(h, q, [m * .255, TOP + .018, .34]); h.ease(q, was, E.io(seg(t, 1.2, 1.75))); } }
@@ -26,14 +26,14 @@ export const start = [
     cues: [[-.35, 'amb_home', { dur: 142.6 }], [.90, 'n_thud', { gain: .8 }], [.92, 'n_creak', { gain: .8 }], [1.35, 'n_cloth', { gain: .5 }]],
   },
   {
-    id: 'lay', name: 'เรียงวัตถุดิบ', dur: 3, set: 'kitchen',
+    id: 'lay', name: 'เรียงวัตถุดิบ', dur: 3, speed: [[0, 1.4], [1.75, 1]], set: 'kitchen',
     act(S, t) {
       table(S, t, { hide: ['stove', 'salt', 'pepper', 'red', 'garlic'] }); S.prop('slab').at(0, TOP, .515).size(1.0, .55, 1.30); const Y = TOP + .0235, h = cook(S, { look: [0, TOP, .5], face: 'down' });
       ITEMS.forEach(([k, x, z, r, s, tilt, up], i) => { const p = S.prop(k, 'it' + i).at(x, Y, z).size(s); if (tilt) { p.rot(tilt, r, 0, 'YXZ'); p.o.position.y += up; } else p.rot(0, r, 0); });
       // สองมือวางเนื้อลงเขียง แล้วถอยออกให้เห็นของครบ
       const dn = E.io(seg(t, .05, .85)), b = S.items.it0; b.at(.005, Y + .15 * (1 - dn), lerp(.30, .385, dn)).rot(-.25 * (1 - dn), .05, 0);
       for (const q of ['L', 'R']) {
-        const m = q === 'L' ? 1 : -1; S.grab(h, q, b, 'log' + q, { pole: h.dir(m * .8, -.5, -.3) });
+        const m = q === 'L' ? 1 : -1, w = b.world(m * .104, .046, .004); h.hand(q, { p: w, f: h.dir(-m * .34, -.30, 1), d: h.dir(-m * .92, -.42, 0), pose: { ...HANDS.cup, th: [.10, -.22, .12, .22] }, anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) });
         if (t > .90) { const was = h.snap(q), up = .075 * Math.sin(PI * seg(t, .92, 1.75)); was.pose = [was.pose, 'relax', smooth(seg(t, .90, 1.15))]; was.p.y += up; rest(h, q, [m * .285, TOP + .02 + up, .345]); h.ease(q, was, E.io(seg(t, 1.0, 1.75))); }      // กางนิ้ว ยกข้ามเนื้อ แล้วค่อยถอยออก
       }
       S.shadowBox([0, .92, .46], .60); S.light([-.55, 1, .62]);

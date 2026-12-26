@@ -7,7 +7,7 @@ const TS = [.35, 2.2], TP = [2.55, 4.3];
 function seasoned(S, t) {
   S.food.cook('beef_raw', 'beef_seared', {}, { sides: true }).at(0, BT, .47);
   if (t > TS[0]) S.fx.sprinkle(t, TS[0], TS[1], s => [.075 * Math.sin(s * 4.2), BT + .205, .470], { n: 420, spreadX: .030, spreadZ: .036, ground: G, fall: .30, ...SALT });
-  if (t > TP[0]) S.fx.sprinkle(t + 100, TP[0] + 100, TP[1] + 100, s => [.070 * Math.sin((s - 100) * 3.4), BT + .140, .49], { n: 330, spreadX: .030, spreadZ: .036, ground: G, ...PEP });
+  if (t > TP[0]) S.fx.sprinkle(t + 100, TP[0] + 100, TP[1] + 100, s => [-.024 + .050 * Math.sin((s - 100) * 3.4), BT + .140, .49], { n: 330, spreadX: .046, spreadZ: .036, ground: G, ...PEP });
 }
 // ------------------------------------------------------------ จี่เนื้อ
 const PC = [PAN[0], INPAN, PAN[2]], TURN = [3.1, 4.45], HIT = 1.0, BS = .90, BR = .0428 * BS;
@@ -34,11 +34,11 @@ export function searing(S, t, h) {
 }
 export const beef = [
   {
-    id: 'season', name: 'โรยเกลือ พริกไทย', dur: 6.5, set: 'kitchen',
+    id: 'season', name: 'โรยเกลือ พริกไทย', dur: 6.5, speed: 1.45, set: 'kitchen',
     act(S, t) {
       table(S, t, { hide: ['stove'] }); slab(S); seasoned(S, t); const h = cook(S, { x: t < 4.5 ? -.03 : 0, look: BC, face: t < 4.5 ? 'down' : 'calm' });
       if (t < 2.45) { const w = E.io(seg(t, 0, .35)), x = .075 * Math.sin(t * 4.2); pinch(h, 'R', [lerp(-.16, x, w), BT + .215 + .012 * Math.sin(t * 26) * w, .470]); rest(h, 'L', [.205, BT + .038, .400]); }
-      else if (t < 4.5) { const x = .070 * Math.sin(t * 3.4); pinch(h, 'R', [x, BT + .150 + .010 * Math.sin(t * 26), .490]); rest(h, 'L', [.205, BT + .038, .400]); }
+      else if (t < 4.5) { const x = -.024 + .050 * Math.sin(t * 3.4); pinch(h, 'R', [x, BT + .150 + .010 * Math.sin(t * 26), .490]); rest(h, 'L', [.205, BT + .038, .400]); }
       else { const u = t - 4.5, k = Math.abs(Math.sin(u * 5.2)), n = Math.sin(u * 2.6), q = S.items.beef_raw; for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1; h.hand(s, { p: [m * (.062 + .012 * n), BC[1] + .049 + .030 * (1 - k) ** 1.5, .455 + .012 * m * n], f: h.dir(-m * .22, -.18, 1), d: h.dir(0, -1, -.22), pose: 'press', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); } q.size(1, 1 - .035 * k ** 6, 1); }
       S.shadowBox([0, .95, .42], .62); S.light([-.45, 1, .62]);
     },
@@ -50,7 +50,7 @@ export const beef = [
     cues: [[.42, 'n_salt', { dur: 1.85 }], [2.62, 'n_salt', { dur: 1.75, rate: .8, gain: .85 }], ...[4.79, 5.395, 6.0].map((x, i) => [x, 'n_pat', { rate: 1 + .05 * (i % 2) }])],
   },
   {
-    id: 'fire', name: 'ตั้งเตาถ่าน ใส่น้ำมัน', dur: 5, set: 'kitchen',
+    id: 'fire', name: 'ตั้งเตาถ่าน ใส่น้ำมัน', dur: 5, speed: 1.35, set: 'kitchen',
     act(S, t) {
       const h = cook(S, { x: -.46, look: [STOVE[0], TOP + .15, STOVE[2]], face: 'calm' }); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); const pan = stove(S, t, { fire: 1 });
       if (t < 2.4) { const k = E.io(seg(t, .35, 1.15)), up = 1 - k; pan.at(PAN[0] - .06 * up, PAN[1] + .12 * up, PAN[2] - .06 * up).rot(.10 * up, .62 + .2 * up, .06 * up); if (t < 1.65) S.grab(h, 'R', pan, 'pan', { pole: h.dir(-.8, -.4, -.3) }); else { S.grab(h, 'R', pan, 'pan', { pole: h.dir(-.8, -.4, -.3) }); } rest(h, 'L', [-.22, TOP + .018, .36]); }
@@ -69,7 +69,7 @@ export const beef = [
     cues: [[0, 'n_fire', { dur: 5, gain: 1 }], [1.12, 'n_pan'], [3.02, 'n_pour', { dur: 1.6, gain: .75 }], [3.7, 'n_sizzle', { dur: 1.3, gain: .16 }]],
   },
   {
-    id: 'sear', name: 'จี่เนื้อ', dur: 9, set: 'kitchen',
+    id: 'sear', name: 'จี่เนื้อ', dur: 9, speed: [[0, 1.35], [2.5, 1.45], [5.3, 1.3], [7.2, 1.2]], set: 'kitchen',
     act(S, t) {
       const sm = t >= 7.2, h = cook(S, { x: -.44, z: .05, look: sm ? null : [PC[0], PC[1] + .04, PC[2]], lean: sm ? .22 : .12, face: 'down' }); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); searing(S, t, h);
       if (t < 5.35) rest(h, 'L', [-.20, TOP + .018, .36]); else if (t < 7.2) { rest(h, 'L', [-.20, TOP + .018, .36]); if (t >= 5.7) rest(h, 'R', [-.72, TOP + .10, .20]); }
@@ -85,7 +85,7 @@ export const beef = [
     cues: [[0, 'n_fire', { dur: 9, gain: .55 }], [HIT, 'n_sizzle_hit'], [HIT + .1, 'n_sizzle', { dur: 8.9 - HIT, gain: .8 }], ...TURN.map((x, i) => [x + .5, 'n_sizzle_hit', { gain: .65, rate: 1 + .06 * (i % 2) }]), [5.65, 'n_sizzle_hit', { gain: .4, rate: 1.12 }], [6.15, 'n_sizzle_hit', { gain: .35, rate: 1.18 }], [7.5, 'n_sniff', { gain: .7 }]],
   },
   {
-    id: 'mustard', name: 'ทามัสตาร์ด', dur: 4.5, set: 'kitchen',
+    id: 'mustard', name: 'ทามัสตาร์ด', dur: 4.5, speed: 1.45, set: 'kitchen',
     act(S, t) {
       const h = cook(S, { x: -.05, look: BC, face: 'down' }); table(S, t, { hide: ['stove'] }); slab(S); const k = E.lin(seg(t, .5, 4.2)), b = S.food.cook('beef_raw', 'beef_seared', { sides: [.96, .96, .96, .96], ends: .9, coat: k, coatC: [.60, .315, .032] }, { sides: true }).at(0, BT, .47);
       const r = S.prop('ramekin').at(.165, BT, .555); S.food.decal('must', r.world(0, .025, 0), { w: .068, d: .068, color: [.66, .36, .04], opacity: 1, hard: .05, k: 1.42, nz: .2 });
@@ -95,7 +95,7 @@ export const beef = [
     },
     cams: [
       [0, (S, t, l) => front(S, [.0, BT + .070, .46], { a: .16, d: .78, h: .34, fov: 35, push: .10, l: l / 2.4 })],
-      [2.4, (S, t) => eyes(S, [.02, BT + .01, .50], 44)],
+      [2.4, (S, t) => eyes(S, [.012 - .058 * E.io(seg(t, 2.6, 3.9)), BT + .01, .50], 45)],      // ตามแปรงไปทางขวา ให้เห็นมือตลอด
     ],
     cues: [.50, .90, 1.50, 2.09, 2.69, 3.29, 3.89].map((x, i) => [x, 'n_brush', { rate: .92 + .07 * (i % 2) }]),
   },

@@ -18,8 +18,8 @@ function menu(S, t, wide) {
 }
 
 export default {
-  id: 'wellington-anime', style: 'ink', title: 'บีฟเวลลิงตัน (อนิเมะ)', bpm: 120, fps: 24,
-  step: 1 / 12,                       // ท่าใหม่ 12 ภาพ/วินาทีแบบอนิเมะ (ฉากที่กล้องเดินใส่ step: 0 = ลื่น 24)
+  id: 'wellington-anime', style: 'ink', title: 'บีฟเวลลิงตัน (อนิเมะ)', bpm: 120, fps: 30,
+  step: 0, speed: 1.35,               // วาดท่าใหม่ทุกเฟรม (ลื่น 30 ภาพ/วินาที) และเร่งทุกท่า 1.35 เท่า  แต่ละฉากตั้ง speed เองได้ (ดู pace ใน js/engine/director.js)
   music: null, loud: -18,             // ไม่มีเพลง: เสียงธรรมชาติ (n_*, amb_*) ดังพอดีแบบคลิปทำอาหาร
   lead: 'girl', menu, menuSound: 'amb_home',
   load: { sets: ['kitchen', 'market'], chars: { girl: 'girl', auntie: 'auntie', uncle: 'uncle', walker1: 'walker1', walker2: 'walker2' }, models: ['goods', 'props', 'wellington', 'ink_props'] },

@@ -3,7 +3,8 @@
 import * as U from '../engine/util.js';
 import * as A from '../acting.js';
 import { IK } from './sets.js';
-export { U, A };
+import { HANDS, EDGE } from './hands.js';
+export { U, A, HANDS, EDGE };
 export const { seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU } = U;
 export const PI = Math.PI, TOP = IK.TOP, BT = TOP + .042, V = (x, y, z) => new U.THREE.Vector3(x, y, z);
 /** เขียงไม้หนากลางโต๊ะ */
@@ -11,7 +12,7 @@ export const SLAB = [0, TOP, .47];
 export const slab = (S, x = 0, z = .47, ry = 0) => S.prop('slab').at(x, TOP, z).rot(0, ry, 0);
 /** แม่ครัวยืนหลังโต๊ะ ก้มมองงาน */
 export function cook(S, { x = 0, z = .05, ry = 0, lean = .12, look = [0, BT, .47], w = .8, face = 'down', turn = 0 } = {}) {
-  const h = S.char('girl').at(x, 0, z, ry).body({ spine: [lean * .6, turn * .5, 0], chest: [lean * .5, turn * .5, 0], neck: [-lean * .3, 0, 0] }); if (look) h.lookAt(look, w); h.face(face); return h;
+  const h = S.char('girl').at(x, 0, z, ry).body({ spine: [lean * .6, turn * .5, 0], chest: [lean * .5, turn * .5, 0], neck: [-lean * .3, 0, 0], follow: 1 }); if (look) h.lookAt(look, w); h.face(face); return h;
 }
 /** เตาถ่านดินบนโต๊ะ กับก้นกระทะ */
 export const STOVE = [-.50, TOP, .52], PAN = [STOVE[0], TOP + .144, STOVE[2]], INPAN = PAN[1] + .0075;
@@ -35,8 +36,8 @@ export function table(S, t = 0, { hide = [], near = false, fire = 0, pan = false
 export const eyes = (S, look, fov = 50, { soft = 1.5, ...o } = {}) => { S.R.look.soft = soft; return S.fpv(S.chars.girl, look, fov, o); };
 /** มือวางพัก */
 export const rest = (h, side, p, { pose = 'relax', f, d } = {}) => { const k = side === 'L' ? -1 : 1; return h.hand(side, { p, f: f ?? h.dir(k * .35, -.12, 1), d: d ?? [0, -1, -.1], pose, anchor: 'palm' }); };
-/** หยิบ/โปรยด้วยปลายนิ้วสามนิ้ว ชี้ลง */
-export const pinch = (h, side, p, { pose = 'dust', f, d, pole } = {}) => { const k = side === 'L' ? -1 : 1; return h.hand(side, { p, f: f ?? h.dir(k * .30, -.86, .36), d: d ?? h.dir(k * .75, -.30, -.45), pose, anchor: 'pinch3', pole: pole ?? h.dir(-k * .9, -.25, -.2) }); };
+/** หยิบ/โปรยด้วยปลายนิ้วสามนิ้ว ชี้ลง ข้อมือห้อยสบาย ๆ เห็นหลังมือ */
+export const pinch = (h, side, p, { pose = 'dust', f, d, pole } = {}) => { const k = side === 'L' ? -1 : 1; return h.hand(side, { p, f: f ?? h.dir(k * .38, -.62, .68), d: d ?? h.dir(-k * .20, -.70, -.62), pose, anchor: 'pinch3', pole: pole ?? h.dir(-k * .9, -.25, -.2) }); };
 /** ผิวบนของก้อนเนื้อแนว X */
 export const over = (c, r = .046, half = .108, base = BT) => (x, z) => Math.abs(z - c[2]) < r && Math.abs(x - c[0]) < half ? c[1] + Math.sqrt(r * r - (z - c[2]) ** 2) : base;
 export const SALT = { kind: 'grain', color: [1, .99, .97], size: .0029 }, PEP = { kind: 'grain', color: [.075, .05, .035], size: .0030, vary: .4 };

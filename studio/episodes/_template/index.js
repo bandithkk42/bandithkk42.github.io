@@ -5,8 +5,9 @@ import { U, A, seg, lerp, E, TOP, BT, slab, cook, table, eyes, front, rest } fro
 import { sliceMushroom } from '../wellington-anime/veg.js';
 
 export default {
-  id: '_template', style: 'ink', title: 'ชื่อคลิปใหม่', bpm: 120, fps: 24,
-  step: 1 / 12,                 // ท่าใหม่ 12 ภาพ/วินาทีแบบอนิเมะ  ฉากที่กล้องเดินให้ใส่ step: 0 (ลื่น 24 ภาพ/วินาที)
+  id: '_template', style: 'ink', title: 'ชื่อคลิปใหม่', bpm: 120, fps: 30,
+  step: 0,                      // วาดท่าใหม่ทุกเฟรม = ลื่น (ใส่ 1 / 12 ถ้าอยากได้จังหวะการ์ตูน 12 ภาพ/วินาที)
+  speed: 1.3,                   // เร่งทุกท่า 1.3 เท่า เสียงเลื่อนตามให้เอง  เวลาทุกตัวข้างล่าง (dur act cams cues) ยังเขียนแบบความเร็วปกติ  ฉากไหนอยากช้า/เร็วกว่าให้ใส่ speed ในฉากนั้น
   music: null, loud: -18,       // เสียงธรรมชาติล้วน: ใช้เสียงชื่อ n_* กับเสียงบรรยากาศ amb_home / amb_village
   lead: 'girl', menuSound: 'amb_home',
   load: { sets: ['kitchen'], chars: { girl: 'girl' }, models: ['goods', 'props', 'wellington', 'ink_props'] },

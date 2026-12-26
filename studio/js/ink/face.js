@@ -27,9 +27,12 @@ function brush(g, P, th, one = 0) {
 const taper = (w, a = .18, b = .25) => t => w * Math.min(1, sst(0, a, t) + .08) * Math.min(1, 1 - sst(1 - b, 1, t) + .08);
 
 export class FaceKit {
-  /** opt: { iris, irisLo, brow, lip, lash, skinLine, blush, old (ริ้วรอย 0-1), eye (ขนาดตา), browW, stubble } */
+  /** opt (หน่วย มม. บนหน้า):
+   *  ตา    ex ey = จุดกลางตา, eye = ขนาด, eyeH = ความสูงของตา (1 = ตาโตแบบนางเอก .6 = ตาเรียวแบบผู้ชาย), iris = [ขอบบนเข้ม, กลาง, ล่างสว่าง], lashK = ขนตาหนา, crease
+   *  คิ้ว   brow, browW = หนา, browY = เลื่อนขึ้นลง, browA = หัวคิ้วสูง (+ ใจดี, - ดุ)   จมูก ny = ปลายจมูก, noseK = ขนาด   ปาก my, mouthW, lip, lipK = สีริมฝีปาก (0 = เส้นล้วน)
+   *  อายุ  old = เส้นแก้มยิ้ม 0-1, mous = หนวด 0-1, stubble = ตอเครา 0-1   ny / my ต้องตรงกับโครงหน้าใน blender/ink_head.py KINDS */
   constructor(opt = {}) {
-    this.o = { iris: ['#1a0f0e', '#33221e', '#7a5a4d'], brow: '#2a1a18', lip: '#e88f86', lipK: 1, lash: '#170c0c', crease: '#a26f58', blush: '240,128,104', old: 0, eye: 1, browW: 1, lashK: 1, ...opt };
+    this.o = { iris: ['#1a0d0b', '#43261d', '#a06c49'], brow: '#2f1e1b', lip: '#e88a80', lipK: .25, lash: '#150a0a', crease: '#b27862', blush: '244,122,104', ex: 31.8, ey: -2.4, eye: 1, eyeH: 1, browW: 1, browY: 0, browA: 0, lashK: 1, ny: -22, noseK: 1, my: -45, mouthW: 1, old: 0, mous: 0, stubble: 0, ...opt };
     this.cv = document.createElement('canvas'); this.cv.width = W; this.cv.height = H; this.g = this.cv.getContext('2d');
     this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.NoColorSpace; this.tex.premultiplyAlpha = true; this.tex.flipY = false; this.tex.anisotropy = 8; this.tex.wrapS = this.tex.wrapT = THREE.ClampToEdgeWrapping; this.key = '';
   }
@@ -39,75 +42,81 @@ export class FaceKit {
     f = full(f); const k = JSON.stringify([f, gaze, blink, yaw].map(x => typeof x === 'number' ? x.toFixed(3) : x)); if (k === this.key) return; this.key = k;
     const g = this.g, O = this.o; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(S, 0, 0, -S, FACE_UV.half * S, FACE_UV.hi * S); g.lineCap = g.lineJoin = 'round';
     const lifted = f.sm * f.b * 1.5 + f.o * .6;
-    // แก้มแดง
-    for (const s of [-1, 1]) { g.save(); g.translate(s * 43, -23 + lifted); g.scale(1, .66); const r = 19, G = g.createRadialGradient(0, 0, 1, 0, 0, r); G.addColorStop(0, `rgba(${O.blush},${.42 * f.bl})`); G.addColorStop(.55, `rgba(${O.blush},${.24 * f.bl})`); G.addColorStop(1, `rgba(${O.blush},0)`); g.fillStyle = G; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.restore(); }
+    // แก้มแดง + ขีดแก้มตอนดีใจมาก
+    for (const s of [-1, 1]) { const cy = O.ey - 21.5 + lifted; g.save(); g.translate(s * 42, cy); g.scale(1, .56); const r = 18, G = g.createRadialGradient(0, 0, 1, 0, 0, r); G.addColorStop(0, `rgba(${O.blush},${.46 * f.bl})`); G.addColorStop(.55, `rgba(${O.blush},${.27 * f.bl})`); G.addColorStop(1, `rgba(${O.blush},0)`); g.fillStyle = G; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.restore();
+      const q = sst(.9, 1, f.bl) * (1 - O.old); if (q > 0) { g.fillStyle = `rgba(${O.blush},1)`; g.globalAlpha = .62 * q; for (const i of [-1, 0, 1]) brush(g, [[s * 42 + i * 4.6 + 1.5, cy + 2.7], [s * 42 + i * 4.6, cy], [s * 42 + i * 4.6 - 1.5, cy - 2.7]], taper(1.15, .4, .4)); g.globalAlpha = 1; } }
     for (const s of [-1, 1]) this.#eye(g, s, f, gaze, blink);
-    this.#nose(g, yaw); this.#mouth(g, f); if (O.stubble) this.#stubble(g, O.stubble); if (O.old) this.#age(g, f, O.old);
+    this.#nose(g, yaw); if (O.stubble) this.#stubble(g, O.stubble); this.#mouth(g, f); if (O.mous) this.#mous(g, f, O.mous); if (O.old) this.#age(g, f, O.old);
     this.tex.needsUpdate = true;
   }
 
   #eye(g, s, f, gz, blink) {
-    const O = this.o, E = O.eye * 1.09, b = Math.max(f.b, blink), sm = f.sm, wd = f.wd; g.save(); g.translate(s * 32.4, -.4); g.scale(s * E, E);
-    const N = O.lids;      // ตาเรียวแบบคลิปตัวอย่าง: เปลือกตาคลุมขอบบนของม่านตา เห็นตาขาวน้อย
-    const up0 = N ? [[-16.4, -4.6], [-11.5, 7.4 + wd * 4], [4.5, 12.6 + wd * 5], [17.4, 1.2]] : [[-16.6, -4.2], [-12.5, 11.5 + wd * 2], [5, 18.2 + wd * 2.4], [17.2, .8]], lo0 = N ? [[-15.4, -5.4], [-9, -12.4 - wd * 2], [9, -12.8 - wd * 2], [16.4, -.4]] : [[-15.6, -5.2], [-9, -14.8 - wd], [9.5, -15 - wd], [16.4, -.6]];
-    const shut = mixC([[-16, -5.6], [-8, -11.6], [7.5, -12.2], [17.6, -3.4]], [[-16.4, -7.2], [-9, 3.2], [6, 5.6], [18, -.6]], sm);
+    const O = this.o, E = O.eye * 1.09, H_ = O.eyeH, b = Math.max(f.b, blink), sm = f.sm, wd = f.wd; g.save(); g.translate(s * O.ex, O.ey); g.scale(s * E, E);
+    // เปลือกตาบนโค้งสูงค่อนไปทางหางตา ล่างโค้งตื้นกว่า
+    const hl = .42 + .58 * H_, up0 = [[-15.4, -3.6], [-12.4, 13.6 * H_ + wd * 3], [6.6, 20.4 * H_ + wd * 4], [18, 3]], lo0 = [[-14.2, -4.8], [-9.6, -14.4 * hl - wd * 1.6], [9.2, -17 * hl - wd * 1.6], [16.8, -1.2]];
+    const shut = mixC([[-16, -5.2], [-8, -12.2 * hl], [7.5, -13.4 * hl], [18, -2.8]], [[-16.8, -7], [-9, 5.4], [7, 8.2], [18.6, -1.8]], sm);
     const up = mixC(up0, shut, sst(0, 1, b)), lo = mixC(lo0, shut, sst(.55, 1, b)), U_ = pts(up), L_ = pts(lo), open = 1 - sst(.80, .96, b);
     if (open > .01) {
-      g.save(); g.globalAlpha = open; g.beginPath(); U_.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); for (let i = L_.length - 1; i >= 0; i--) g.lineTo(...L_[i]); g.closePath(); g.fillStyle = '#fbf5f2'; g.fill(); g.clip();
-      // ม่านตา
-      const gx = (clamp(f.gx + gz[0], -1, 1) * 8.2) * s, gy = clamp(f.gy + gz[1], -1, 1) * (N ? 4 : 5.5) + (N ? -.8 + wd * .8 : .4), rx = (N ? 8.5 : 8.7) - wd * .4, ry = (N ? 9.8 : 11.6) - wd * .5; g.save(); g.translate(gx + (s > 0 ? -.6 : -.6), gy);
-      const G = g.createLinearGradient(0, ry, 0, -ry); G.addColorStop(0, O.iris[0]); G.addColorStop(.48, O.iris[1]); G.addColorStop(1, O.iris[2]); g.fillStyle = G; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill(); g.strokeStyle = O.iris[0]; g.lineWidth = 1.5; g.stroke();
-      g.fillStyle = 'rgba(12,6,6,.92)'; g.beginPath(); g.ellipse(0, .8, 3.6, 5.2, 0, 0, 7); g.fill();
-      g.fillStyle = 'rgba(255,225,205,.16)'; g.beginPath(); g.ellipse(0, -7.2, 5.4, 2.9, 0, 0, 7); g.fill();
-      // แสงในตา (ข้างเดียวกันทั้งสองตา)
-      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-2.9 * s, 5.4, 2.6, 3.5, .25 * s, 0, 7); g.fill(); g.globalAlpha = .75 * open; g.beginPath(); g.ellipse(3.2 * s, -4.6, 1.25, 1.6, 0, 0, 7); g.fill(); g.restore();
+      g.save(); g.globalAlpha = open; g.beginPath(); U_.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); for (let i = L_.length - 1; i >= 0; i--) g.lineTo(...L_[i]); g.closePath(); g.fillStyle = '#fdf8f5'; g.fill(); g.clip();
+      // ม่านตาใหญ่ ไล่สีเข้มบนสว่างล่าง ขอบเข้ม
+      const gx = clamp(f.gx + gz[0], -1, 1) * 7.4 * s, gy = clamp(f.gy + gz[1], -1, 1) * (2.6 + 2.6 * H_) + .5, rx = 10.3 - wd * .7, ry = 12.9 * (.44 + .56 * H_) - wd * .8; g.save(); g.translate(gx - .5, gy);
+      const G = g.createLinearGradient(0, ry, 0, -ry); G.addColorStop(0, O.iris[0]); G.addColorStop(.42, O.iris[1]); G.addColorStop(1, O.iris[2]); g.fillStyle = G; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill();
+      g.save(); g.clip(); g.fillStyle = 'rgba(255,214,176,.34)'; g.beginPath(); g.ellipse(0, -ry * .80, rx * .74, ry * .40, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(14,6,6,.55)'; g.beginPath(); g.ellipse(0, ry * .92, rx * 1.1, ry * .62, 0, 0, 7); g.fill(); g.restore();
+      g.strokeStyle = O.iris[0]; g.lineWidth = 1.7; g.beginPath(); g.ellipse(0, 0, rx - .5, ry - .5, 0, 0, 7); g.stroke(); g.fillStyle = 'rgba(12,5,5,.94)'; g.beginPath(); g.ellipse(0, .3, rx * .40, ry * .42, 0, 0, 7); g.fill();
+      // แสงในตา: จุดใหญ่บน จุดเล็กล่าง (ข้างเดียวกันทั้งสองตา)
+      g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-3.7 * s, ry * .44, 3.3, 3.3 + 1.1 * H_, .28 * s, 0, 7); g.fill(); g.globalAlpha = .88 * open; g.beginPath(); g.ellipse(4.0 * s, -ry * .46, 1.6, 1.9, 0, 0, 7); g.fill(); g.restore();
       // เงาเปลือกตาบนตาขาว
-      g.globalAlpha = open * (N ? .42 : .55); g.fillStyle = '#8f7f8c'; brush(g, U_, t => (N ? -3.2 : -4.4) * Math.sin(Math.PI * clamp(t, .04, .96)), 1); g.restore();
+      g.globalAlpha = open * .40; g.fillStyle = '#7c6676'; brush(g, U_, t => -4.6 * (.5 + .5 * H_) * Math.sin(Math.PI * clamp(t, .04, .96)), 1); g.restore();
     }
     g.fillStyle = O.lash;
-    // ขอบตาล่าง
-    g.globalAlpha = open * .75; brush(g, pts(lo, 10, .62, 1), taper(.95, .7, .05)); g.globalAlpha = open * .5; brush(g, pts(lo, 8, .30, .52), taper(.6)); g.globalAlpha = 1;
-    // ขนตาบน + หางตา
-    const lk = O.lashK, thick = t => (.9 + 2.7 * sst(.0, .55, t) - .7 * sst(.8, 1, t)) * lk; brush(g, U_, thick, 1);
-    const spike = (t, dx, dy, w) => { const p = bz(up, t), q = bz(up, Math.min(1, t + w)), m = bz(up, Math.max(0, t - w)); g.beginPath(); g.moveTo(...m); g.quadraticCurveTo(p[0] + dx * .55, p[1] + dy * .25, p[0] + dx, p[1] + dy); g.quadraticCurveTo(q[0] + dx * .2, q[1], q[0], q[1] - .6); g.closePath(); g.fill(); };
-    const dn = b > .5 ? -.35 + sm * .5 : 0; if (lk > .5) { spike(.965, 6.2, 1.9 + dn * 3, .10); spike(.90, 5.6, 4.6 + dn * 2, .055); spike(.80, 4.1, 5.0 + dn * 2, .035); brush(g, [[17.0, .9 + (up[3][1] - .8)], [17.9, -1.2 + (up[3][1] - .8)], [18.3, -3.4 + (up[3][1] - .8)]], taper(1.5 * open, .01, .8)); }
-    // รอยพับเปลือกตา
-    g.fillStyle = O.crease; const cr = pts(up, 14, .10, .84).map(([x, y], i) => [x - .2, y + 4.9 - 1.6 * b + (i / 14 - .5) ** 2 * -2.4]); g.globalAlpha = .85; brush(g, cr, taper(.95, .4, .5)); g.globalAlpha = 1; g.restore();
-    // คิ้ว
-    g.save(); g.translate(s * 32.4, f.by + (N ? -1.4 : .8)); g.scale(s, 1); g.fillStyle = O.brow; const a = f.ba * 6; brush(g, pts([[-16.5, 21.2 + a], [-6, 27.4 + a * .5], [9, 27.6], [21, 20.2 - a * .3]]), t => O.browW * (.5 + 2.0 * sst(0, .3, t)) * (1 - .82 * sst(.45, 1, t))); g.restore();
-  }
-
-  #nose(g, yaw) {
-    const O = this.o, a = Math.abs(yaw), s = yaw > 0 ? -1 : 1, k = sst(.12, .5, a), v = 1 - sst(.95, 1.25, a); if (v <= 0) return; g.fillStyle = '#7d4a3a'; g.globalAlpha = v * .95;
-    // มองตรง: ขีดเงาเล็ก ๆ ใต้จมูก, มองเฉียง: เส้นสันจมูกฝั่งไกล
-    const P = mixC([[4.6, -21.5], [6.6, -25.5], [5.4, -29.6], [1.6, -31.2]], [[1.6, -10], [3.4, -17], [7.6, -25.5], [2.2, -31.4]], k).map(([x, y]) => [x * s, y]); brush(g, pts(P), taper(1.15, .45, .3)); g.globalAlpha = 1;
-  }
-
-  #mouth(g, f) {
-    const O = this.o, ch = f.ch; g.save(); g.translate(0, -52.6 + ch * .4); const w = 14.2 * f.w * lerp(1, .55, f.r * Math.min(1, f.o * 2 + .4)), cl = f.s * 3.6 * (1 - f.r * .8), op = f.o * 17, tr = f.tr * 2;
-    const c0 = [-w + tr, cl], c1 = [w + tr, cl], ue = [c0, [-w * .42, -.9 + f.r * op * .42 + cl * .10], [w * .42, -.9 + f.r * op * .42 + cl * .10], c1], le = [c0, [-w * .72, -1.4 - op * 1.18], [w * .72, -1.4 - op * 1.18], c1];
-    const Ue = pts(ue), Le = pts(le), openK = sst(.03, .10, f.o), soft = (y, h, al) => { const G = g.createLinearGradient(0, y + h, 0, y - h); G.addColorStop(0, `rgba(226,128,118,${al})`); G.addColorStop(1, `rgba(232,140,130,${al * .25})`); return G; };
-    // ริมฝีปาก
-    const lip = O.lipK; g.globalAlpha = .62 * lip; g.fillStyle = O.lip; brush(g, Ue, t => (2.3 - .5 * Math.exp(-(((t - .5) / .06) ** 2))) * Math.sin(Math.PI * clamp(t, .02, .98)) ** .8, 1);
-    g.globalAlpha = .85 * lip; g.fillStyle = O.lip; brush(g, pts(le, 22, .06, .94), t => -(4.3 + f.r * .5) * Math.sin(Math.PI * t) ** 1.1, 1); g.globalAlpha = .5 * lip; g.fillStyle = '#fff2ec'; brush(g, pts(le, 12, .40, .60).map(([x, y]) => [x, y - 2.2]), taper(.9, .4, .4)); g.globalAlpha = 1;
-    if (openK > 0) {
-      g.save(); g.globalAlpha = openK; g.beginPath(); Ue.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); for (let i = Le.length - 1; i >= 0; i--) g.lineTo(...Le[i]); g.closePath(); g.fillStyle = '#5a2022'; g.fill(); g.clip();
-      g.fillStyle = '#d96f69'; g.beginPath(); g.ellipse(tr, -1.4 - op * .98, w * .78, op * .52 + 1, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(255,190,180,.35)'; g.beginPath(); g.ellipse(tr, -op * .72, w * .4, op * .10, 0, 0, 7); g.fill();
-      if (f.t > .05) { g.fillStyle = '#fdf8f3'; g.beginPath(); const th = 1.4 + op * .26 * f.t; Ue.forEach(([x, y], i) => i ? g.lineTo(x, y + .5) : g.moveTo(x, y + .5)); for (let i = Ue.length - 1; i >= 0; i--) { const t = i / (Ue.length - 1); g.lineTo(Ue[i][0], Ue[i][1] - th * Math.sin(Math.PI * clamp(t, 0, 1)) ** .5); } g.closePath(); g.fill(); } g.restore();
-      g.fillStyle = '#8a3a36'; g.globalAlpha = openK; brush(g, Le, taper(.95, .1, .1)); g.globalAlpha = 1;
+    // ขอบตาล่าง: ขีดสั้นทางหางตา
+    g.globalAlpha = open * .85; brush(g, pts(lo, 12, .60, 1), taper(1.15, .75, .04)); g.globalAlpha = open * .45; brush(g, pts(lo, 8, .34, .54), taper(.65)); g.globalAlpha = 1;
+    // ขนตาบนหนาทางหางตา + ปลายปัดออก
+    const lk = O.lashK, e = up[3], fl = b > .5 ? (sm > .5 ? -.2 : -.75) : 1, thick = t => (1.1 + 3.0 * sst(.05, .62, t) - 1.0 * sst(.84, 1, t)) * lk; brush(g, U_, thick, 1);
+    if (lk > .5) {
+      const p0 = bz(up, .86), wing = (dx, dy, w) => { g.beginPath(); g.moveTo(p0[0], p0[1] + 2.6 * lk); g.quadraticCurveTo(e[0] + dx * .35, e[1] + 2.4 + dy * .35, e[0] + dx, e[1] + dy); g.quadraticCurveTo(e[0] + dx * .30, e[1] + dy * .10, e[0] - .2, e[1] - w); g.closePath(); g.fill(); }; wing(5.0 * lk, 4.4 * fl, 1.8);
+      const spike = (t, dx, dy, w) => { const p = bz(up, t), q = bz(up, Math.min(1, t + w)), m = bz(up, Math.max(0, t - w)); g.beginPath(); g.moveTo(...m); g.quadraticCurveTo(p[0] + dx * .55, p[1] + dy * .25, p[0] + dx, p[1] + dy); g.quadraticCurveTo(q[0] + dx * .2, q[1], q[0], q[1] - .6); g.closePath(); g.fill(); };
+      const k = lk * (b > .5 ? (sm > .5 ? .55 : 0) : 1); if (k > 0) { spike(.80, 4.6 * k, 6.4 * k, .05); spike(.66, 2.6 * k, 6.0 * k, .04); }
     }
-    g.fillStyle = '#4a1f1b'; brush(g, Ue, t => 1.0 + .75 * (Math.abs(t - .5) * 2) ** 5 - .25 * Math.exp(-(((t - .5) / .2) ** 2)));
-    for (const s of [-1, 1]) brush(g, [[s * (w - .6) + tr, cl - .4], [s * (w + .8) + tr, cl + .5], [s * (w + 1.7) + tr, cl + 1.6]], taper(1.2, .01, .8));
-    g.fillStyle = '#c4836c'; const by = -1.4 - op * .92 - 8.4; g.globalAlpha = .9; brush(g, pts([[-4.6, by + .4], [-2, by - .5], [2, by - .5], [4.6, by + .4]], 10), taper(1.1, .5, .5)); g.globalAlpha = 1; g.restore();
-    if (ch > .05) { g.fillStyle = '#b87a62'; g.globalAlpha = ch * .6; brush(g, pts([[23, -44], [27, -48], [27, -54], [24, -58]], 10), taper(.9, .5, .5)); g.globalAlpha = 1; }
+    // รอยพับเปลือกตา
+    g.fillStyle = O.crease; const cr = pts(up, 14, .14, .80).map(([x, y], i) => [x - .2, y + 5.6 - 2.0 * b + (i / 14 - .5) ** 2 * -2.4]); g.globalAlpha = .80; brush(g, cr, taper(.95, .4, .5)); g.globalAlpha = 1; g.restore();
+    // คิ้วบาง โค้งรับตา
+    g.save(); g.translate(s * O.ex, O.ey + f.by + O.browY); g.scale(s, 1); g.fillStyle = O.brow; const a = (f.ba + O.browA) * 6; brush(g, pts([[-14.6, 23.6 + a], [-5.5, 29.2 + a * .5], [8.5, 29.8], [20, 23.2 - a * .3]]), t => O.browW * (.5 + 1.75 * sst(0, .3, t)) * (1 - .84 * sst(.45, 1, t))); g.restore();
   }
 
+  /** จมูกแบบอนิเมะ: มองตรงเป็นขีดเงาเล็ก ๆ มองเฉียงเป็นเส้นสันสั้น ๆ ฝั่งไกล */
+  #nose(g, yaw) {
+    const O = this.o, n = O.noseK, a = Math.abs(yaw), s = yaw > 0 ? -1 : 1, k = sst(.14, .55, a), v = 1 - sst(.90, 1.2, a); if (v <= 0) return; g.fillStyle = '#8a4f3e'; g.globalAlpha = v * .92;
+    const P = mixC([[2.0 * n, 3.6 * n], [3.1 * n, 1.2 * n], [2.6 * n, -1.4 * n], [-.4 * n, -2.2 * n]], [[1.2 * n, 11 * n], [2.6 * n, 6 * n], [5.4 * n, .6 * n], [.4 * n, -2.4 * n]], k).map(([x, y]) => [x * s, O.ny + y]); brush(g, pts(P), taper(.95 + .25 * n, .5, .35)); g.globalAlpha = 1;
+  }
+
+  /** ปากเล็ก เส้นเดียว อ้าแล้วเห็นฟันบนกับลิ้น */
+  #mouth(g, f) {
+    const O = this.o, ch = f.ch; g.save(); g.translate(0, O.my + ch * .4); const w = 10.8 * O.mouthW * f.w * lerp(1, .50, f.r * Math.min(1, f.o * 2 + .4)), cl = f.s * 2.9 * (1 - f.r * .8), op = f.o * 15.5, tr = f.tr * 2;
+    const c0 = [-w + tr, cl], c1 = [w + tr, cl], ue = [c0, [-w * .46, -.8 + f.r * op * .42 - cl * .12], [w * .46, -.8 + f.r * op * .42 - cl * .12], c1], le = [c0, [-w * .80, -1.2 - op * 1.22], [w * .80, -1.2 - op * 1.22], c1];
+    const Ue = pts(ue), Le = pts(le), openK = sst(.03, .10, f.o), lip = O.lipK;
+    if (lip > 0) { g.globalAlpha = .55 * lip; g.fillStyle = O.lip; brush(g, Ue, t => 1.7 * Math.sin(Math.PI * clamp(t, .02, .98)) ** .8, 1); g.globalAlpha = .9 * lip; brush(g, pts(le, 22, .12, .88), t => -(3.0 + f.r * .5) * Math.sin(Math.PI * t) ** 1.1, 1); g.globalAlpha = 1; }
+    if (openK > 0) {
+      g.save(); g.globalAlpha = openK; g.beginPath(); Ue.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); for (let i = Le.length - 1; i >= 0; i--) g.lineTo(...Le[i]); g.closePath(); g.fillStyle = '#7c2b2e'; g.fill(); g.clip();
+      g.fillStyle = '#ec8a82'; g.beginPath(); g.ellipse(tr, -1.4 - op * 1.02, w * .74, op * .46 + 1, 0, 0, 7); g.fill();
+      if (f.t > .05) { g.fillStyle = '#fffaf5'; g.beginPath(); const th = 1.0 + op * .22 * f.t; Ue.forEach(([x, y], i) => i ? g.lineTo(x, y + .5) : g.moveTo(x, y + .5)); for (let i = Ue.length - 1; i >= 0; i--) { const t = i / (Ue.length - 1); g.lineTo(Ue[i][0], Ue[i][1] - th * Math.sin(Math.PI * clamp(t, 0, 1)) ** .5); } g.closePath(); g.fill(); } g.restore();
+      g.fillStyle = '#7a2f2c'; g.globalAlpha = openK; brush(g, Le, taper(1.15, .08, .08)); g.globalAlpha = 1;
+    }
+    g.fillStyle = '#4f211c'; brush(g, Ue, t => (1.05 + .55 * (Math.abs(t - .5) * 2) ** 4) * lerp(1, .85, openK));
+    for (const s of [-1, 1]) brush(g, [[s * (w - .5) + tr, cl - .3], [s * (w + .7) + tr, cl + .5], [s * (w + 1.4) + tr, cl + 1.4]], taper(1.15, .01, .8));
+    g.fillStyle = '#c98a73'; const by = -1.2 - op * .94 - 6.2; g.globalAlpha = .75; brush(g, pts([[-3.2, by + .3], [-1.4, by - .4], [1.4, by - .4], [3.2, by + .3]], 10), taper(1.0, .5, .5)); g.globalAlpha = 1; g.restore();
+    if (ch > .05) { const y = O.my; g.fillStyle = '#b87a62'; g.globalAlpha = ch * .6; brush(g, pts([[20, y + 8], [24, y + 4], [24, y - 2], [21, y - 6]], 10), taper(.9, .5, .5)); g.globalAlpha = 1; }
+  }
+
+  /** หนวดบาง ๆ สองข้างเหนือปาก */
+  #mous(g, f, k) { const O = this.o, y = O.my + 7.6 + f.o * 1.6, lift = f.s * 2.2; g.fillStyle = O.brow; for (const s of [-1, 1]) brush(g, pts([[s * .9, y + 1.0], [s * 5.5, y + 2.3], [s * 10.5, y + .9 + lift * .35], [s * 15, y - 1.6 + lift]], 18), t => 2.9 * k * Math.sin(Math.PI * clamp(.10 + t * .86, 0, 1)) ** .8); }
   /** เคราสั้น ๆ รอบปากกับคาง */
   #stubble(g, k) {
-    const h = n => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5; return s - Math.floor(s); }; g.fillStyle = '#5a4038';
-    for (let i = 0; i < 300; i++) { const a = h(i) * 2 - 1, y = -34 - 40 * h(i + 500), x = a * (y > -48 ? 27 : 34), d = Math.hypot(x / 21, (y + 53) / 8.5); if (d < 1.12 || (y > -42 && Math.abs(x) < 3)) continue; const e = Math.min(1, (d - 1.12) * 2) * (1 - sst(24, 36, Math.abs(x))) * (1 - sst(-64, -76, y)); g.globalAlpha = .55 * k * e; const w = .55 + .4 * h(i + 900); g.save(); g.translate(x, y); g.rotate(a * .7 + h(i + 77) * .6 - .3); g.fillRect(-w / 2, -1.6, w, 3); g.restore(); } g.globalAlpha = 1;
+    const h = n => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5; return s - Math.floor(s); }, y0 = this.o.my; g.fillStyle = '#5a4038';
+    for (let i = 0; i < 300; i++) { const a = h(i) * 2 - 1, y = y0 + 19 - 40 * h(i + 500), x = a * (y > y0 + 5 ? 27 : 34), d = Math.hypot(x / 21, (y - y0) / 8.5); if (d < 1.12 || (y > y0 + 11 && Math.abs(x) < 3)) continue; const e = Math.min(1, (d - 1.12) * 2) * (1 - sst(24, 36, Math.abs(x))) * (1 - sst(-11, -23, y - y0)); g.globalAlpha = .55 * k * e; const w = .55 + .4 * h(i + 900); g.save(); g.translate(x, y); g.rotate(a * .7 + h(i + 77) * .6 - .3); g.fillRect(-w / 2, -1.6, w, 3); g.restore(); } g.globalAlpha = 1;
   }
-  #age(g, f, k) { g.fillStyle = '#b07a60'; g.globalAlpha = .75 * k; for (const s of [-1, 1]) { brush(g, pts([[s * 12, -31], [s * 19, -36], [s * 22, -43], [s * 22.5, -48]], 12), taper(1.1, .4, .5)); brush(g, pts([[s * 22, -13], [s * 28, -17], [s * 36, -17.5], [s * 42, -15]], 10), taper(.9, .4, .5)); for (const [y0, y1] of [[1, 5], [-2, -3], [-5, -10]]) brush(g, [[s * 53, y0], [s * 57, (y0 + y1) / 2], [s * 60.5, y1]], taper(.8, .3, .6)); } g.globalAlpha = 1; }
+  /** อายุ: เส้นแก้มยิ้มกับรอยหางตา บาง ๆ */
+  #age(g, f, k) { const O = this.o, n = O.ny, m = O.my; g.fillStyle = '#b07a60'; g.globalAlpha = .8 * k; for (const s of [-1, 1]) { brush(g, pts([[s * 13.5, n - 3], [s * 18.5, n - 7], [s * 20.5, (n + m) / 2 - 3], [s * 20, m + 4]], 12), taper(1.15, .4, .5)); for (const [y0, y1] of [[2, 6], [-3, -5]]) brush(g, [[s * (O.ex + 23), O.ey + y0], [s * (O.ex + 26), O.ey + (y0 + y1) / 2], [s * (O.ex + 29), O.ey + y1]], taper(.85, .3, .6)); } g.globalAlpha = 1; }
 }
 
 /** โค้ดเชดเดอร์แปะหน้าบนผิว */

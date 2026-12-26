@@ -37,7 +37,7 @@ export class InkChar {
     // สัดส่วนเฉพาะตัว (CAST.fit): ขนาดหัว ความยาวคอ ความกว้างไหล่ (เมตร) เลื่อนข้อต่อจากท่าตั้งต้น เนื้อกับเสื้อตามไปเอง
     const f = this.fit, mv = (n, x, y) => { const b = this.b[n]; if (!b) return; this.lp[n].add(new Vector3(x, y, 0).applyQuaternion(this.#pq(b).clone().invert())); b.position.copy(this.lp[n]); }; this.hs = f?.head ?? 1;
     if (f) { mv('head', 0, f.neck ?? 0); for (const s of ['L', 'R']) for (const n of ['arm_', 'slv_']) mv(n + s, (s === 'L' ? 1 : -1) * (f.sh ?? 0), f.shy ?? 0); this.b.head.scale.setScalar(this.hs); }
-    this.L1 = this.rp.fore_L.distanceTo(this.rp.arm_L); this.L2 = this.rp.hand_L.distanceTo(this.rp.fore_L);
+    this.sp0 = rig.sp0 ?? 0; this.L1 = this.rp.fore_L.distanceTo(this.rp.arm_L); this.L2 = this.rp.hand_L.distanceTo(this.rp.fore_L);
     // แกนข้อนิ้วของมือขวา = กลับด้าน
     this.ax = { L: {}, R: {} }; for (const k in rig.axes) { const a = rig.axes[k]; this.ax.L[k] = new Vector3(...a).normalize(); this.ax.R[k] = new Vector3(a[0], -a[1], -a[2]).normalize(); }
     this.morphs = { L: [], R: [] }; for (const s of ['L', 'R']) for (const n in this.m) for (const o of this.m[n]) if (o.morphTargetDictionary && n.endsWith('_' + s)) this.morphs[s].push(o);
@@ -82,7 +82,8 @@ export class InkChar {
   apply() {
     const p = this.p, t = this.t, B = this.b; this.root.visible = this.visible; if (!this.visible) return this;
     this.root.position.set(p.x, p.y, p.z); this.root.rotation.set(0, p.ry, 0); this.root.scale.setScalar(p.scale);
-    const br = Math.sin(t * 1.7 + p.seed) * p.breathe; let { hx, hy, hz } = p; const hips = [...p.hips], chest = [...p.chest], leg = { L: [0, 0, 0], R: [0, 0, 0] }, side = { L: { ...p.L }, R: { ...p.R } };
+    const br = Math.sin(t * 1.7 + p.seed) * p.breathe, fo = p.follow ? this.#follow(p) : null; let { hx, hy, hz } = p; const hips = [...p.hips], spine = [...p.spine], chest = [...p.chest], leg = { L: [0, 0, 0], R: [0, 0, 0] }, side = { L: { ...p.L }, R: { ...p.R } };
+    if (fo) { spine[1] += fo.yaw * .4; chest[1] += fo.yaw * .6; chest[0] += fo.pit; }
     if (p.walk) {
       const { phase, amp } = p.walk, s = Math.sin(phase), c = Math.cos(phase);
       hy += (Math.abs(c) - .75) * .030 * amp; hx += s * .012 * amp; hips[2] += -c * .035 * amp; hips[1] += s * .10 * amp; chest[1] += -s * .16 * amp;
@@ -90,8 +91,8 @@ export class InkChar {
     }
     if (p.legs) { leg.L = p.legs.L ?? leg.L; leg.R = p.legs.R ?? leg.R; }
     if (p.sit) for (const s of ['L', 'R']) leg[s] = [1.45 * p.sit, 1.42 * p.sit, .05 * p.sit];
-    this.#off('hips', new Vector3(hx, hy, hz)); this.#set('hips', eul(...hips)); this.#set('spine', eul(...p.spine)); this.#set('chest', eul(chest[0] - br * .007, chest[1], chest[2]));
-    for (const s of ['L', 'R']) { const [h, k, f] = leg[s]; this.#set('leg_' + s, qa(X, -h)); this.#set('shin_' + s, qa(X, k)); this.#set('foot_' + s, qa(X, -f + (p.walk || p.sit ? 0 : h - k))); this.#set('clav_' + s, qa(Z, (s === 'L' ? 1 : -1) * br * .006)); }
+    this.#off('hips', new Vector3(hx, hy, hz)); this.#set('hips', eul(...hips)); this.#set('spine', eul(...spine)); this.#set('chest', eul(chest[0] - br * .007, chest[1], chest[2]));
+    for (const s of ['L', 'R']) { const [h, k, f] = leg[s]; this.#set('leg_' + s, qa(X, -h)); this.#set('shin_' + s, qa(X, k)); this.#set('foot_' + s, qa(X, -f + (p.walk || p.sit ? 0 : h - k))); this.#set('clav_' + s, qa(Z, (s === 'L' ? 1 : -1) * (br * .006 + (fo?.[s] ?? 0)))); }
     let hr = p.head, nr = p.neck, gx = 0, gy = 0; const turn = () => { this.#set('neck', eul(...nr)); this.#set('head', eul(...hr)); }; turn(); this.root.updateMatrixWorld(true);
     if (p.look) {
       const q = B.chest.getWorldQuaternion(Q()).multiply(this.rq.chest.clone().invert()).invert();
@@ -104,6 +105,16 @@ export class InkChar {
     this.gaze = [gx, gy];
     for (const s of ['L', 'R']) this.#arm(s, side[s]);
     this.#hair(); this.root.updateMatrixWorld(true); return this;
+  }
+
+  /** body({ follow: 1 }): ลำตัวหัน/โน้มตามมือที่ทำงานนิดเดียว ไหล่ขึ้นลงตามมือ ท่าจึงไม่แข็ง  (คิดจากท่าของเฟรมนี้อย่างเดียว) */
+  #follow(p) {
+    const o = { yaw: 0, pit: 0, L: 0, R: 0 }, c = Math.cos(p.ry), n = Math.sin(p.ry);
+    for (const s of ['L', 'R']) {
+      const g = p[s]; if (!g.ik) continue; const P = v3(g.p); if (g.mix?.from.ik) P.copy(v3(g.mix.from.p).lerp(v3(g.p), g.mix.k)); P.x -= p.x; P.z -= p.z; P.divideScalar(p.scale);
+      o.yaw += (P.x * c - P.z * n - (s === 'L' ? .16 : -.10)) * .55; o.pit += (P.x * n + P.z * c - .38) * .22; o[s] = clamp((P.y - p.y - .98) * .45, -.03, .06) * p.follow;
+    }
+    o.yaw = clamp(o.yaw, -.12, .12) * p.follow; o.pit = clamp(o.pit, -.05, .06) * p.follow; return o;
   }
 
   /** วาดหน้าก่อนเรนเดอร์ (ต้องรู้มุมกล้อง: เส้นจมูกเปลี่ยนข้างตามมุมมอง) */
@@ -144,17 +155,23 @@ export class InkChar {
     if (need > 0) { const c0 = S.clone().sub(C).normalize(), to = W.clone().sub(C).normalize(), ang = c0.angleTo(to), dq = Q().slerp(Q().setFromUnitVectors(c0, to), Math.min(1, need / Math.max(ang, .01))); this.#world('clav_' + side, dq.multiply(clav.getWorldQuaternion(Q()).multiply(this.rq['clav_' + side].clone().invert()))); arm.updateWorldMatrix(false, false); S = arm.getWorldPosition(new Vector3()); d = W.distanceTo(S); }
     this.stretch ??= {}; const st = Math.max(1, d / reach); this.stretch[side] = st; if (st > 1) { fore.position.multiplyScalar(st); hand.position.multiplyScalar(st); L1 *= st; L2 *= st; }
     const dir = W.clone().sub(S).normalize(), pole = G.pole; pole.addScaledVector(dir, -pole.dot(dir)).normalize();
-    const x = clamp((L1 * L1 - L2 * L2 + d * d) / (2 * d), -L1, L1), h = Math.sqrt(Math.max(L1 * L1 - x * x, 0)), E = S.clone().addScaledVector(dir, x).addScaledVector(pole, h), f = W.clone().sub(E).normalize(), e = E.clone().sub(S).normalize();
+    const x = clamp((L1 * L1 - L2 * L2 + d * d) / (2 * d), -L1, L1), h = Math.sqrt(Math.max(L1 * L1 - x * x, 0)), E = new Vector3(), f = new Vector3(), e = new Vector3(), H = new Vector3(), X0 = new Vector3(s, 0, 0), H0 = new Vector3(0, -s, 0), R0 = Q().setFromRotationMatrix(new Matrix4().makeBasis(X0, H0, new Vector3().crossVectors(X0, H0))).invert(), fr = z => Q().setFromRotationMatrix(new Matrix4().makeBasis(z, H, new Vector3().crossVectors(z, H))).multiply(R0);
     // บานพับศอก: แกนตั้งฉากระนาบแขน
-    const H = new Vector3().crossVectors(e, f); if (H.lengthSq() < 1e-5) H.crossVectors(pole, e).negate(); H.normalize(); const X0 = new Vector3(s, 0, 0), H0 = new Vector3(0, -s, 0), R0 = Q().setFromRotationMatrix(new Matrix4().makeBasis(X0, H0, new Vector3().crossVectors(X0, H0))).invert(), fr = z => Q().setFromRotationMatrix(new Matrix4().makeBasis(z, H, new Vector3().crossVectors(z, H))).multiply(R0);
+    const bend = P => { E.copy(S).addScaledVector(dir, x).addScaledVector(P, h); f.copy(W).sub(E).normalize(); e.copy(E).sub(S).normalize(); H.crossVectors(e, f); if (H.lengthSq() < 1e-5) H.crossVectors(P, e).negate(); H.normalize(); };
+    if (a.elbow !== 0 && (a.ik || a.mix) && h > .02 * k) {      // ศอกขยับหาที่ที่ข้อมือไม่หัก (ถ่วงน้ำหนักทุกมุมรอบแกนไหล่-ข้อมือ จึงเลื่อนต่อเนื่องตามเวลา ไม่กระโดด)
+      const n = pole.clone(), b = new Vector3().crossVectors(dir, n), out = this.dir(s, 0, 0), c0 = [], P = new Vector3(); let lo = 1e9;
+      for (let i = 0; i < 36; i++) { const q = i * Math.PI / 18; P.copy(n).multiplyScalar(Math.cos(q)).addScaledVector(b, Math.sin(q)); bend(P); const w = wrist(fr(f).invert().multiply(Dh), s), c = strain(w) + .40 * (1 - Math.cos(q)) + over((E.y - S.y) / k + .05, .07) + over(-E.clone().sub(S).dot(out) / k, .05); c0.push([c, q]); lo = Math.min(lo, c); }
+      let cx = 0, cy = 0; for (const [c, q] of c0) { const w = Math.exp(-(c - lo) / .07); cx += w * Math.cos(q); cy += w * Math.sin(q); } const q = Math.atan2(cy, cx) * (a.elbow ?? 1); pole.copy(n).multiplyScalar(Math.cos(q)).addScaledVector(b, Math.sin(q));
+    }
+    bend(pole);
     const Da = fr(e), Df = fr(f); this.#world('arm_' + side, Da); if (B['slv_' + side]) { const c0 = clav.getWorldQuaternion(Q()).multiply(this.rq['clav_' + side].clone().invert()); this.#world('slv_' + side, Q().setFromUnitVectors(X0.clone().applyQuaternion(c0), e).multiply(c0)); } this.#world('fore_' + side, Df);
-    const rel = Df.clone().invert().multiply(Dh); if (rel.w < 0) rel.set(-rel.x, -rel.y, -rel.z, -rel.w); let tw = 2 * Math.atan2(rel.x, rel.w); if (tw > Math.PI) tw -= 2 * Math.PI; if (tw < -Math.PI) tw += 2 * Math.PI;
+    const rel = Df.clone().invert().multiply(Dh), wr = wrist(rel, s), { tw, wf, wl } = wr;
     for (const [n, m] of [['fore1_', .48], ['fore2_', .95]]) if (B[n + side]) this.#world(n + side, Df.clone().multiply(qa(X, tw * m)));
     if (st > 1) for (const n of ['fore1_', 'fore2_']) B[n + side].position.copy(this.lp[n + side]).multiplyScalar(st);
     this.#world('hand_' + side, Dh); this.#fingers(side, fing);
     // ตัวแก้ทรงข้อพับ
-    const swing = rel.clone().multiply(qa(X, tw).invert()), up = new Vector3(s, 0, 0).applyQuaternion(swing), wf = Math.asin(clamp(-new Vector3(up.x, up.y, up.z).applyQuaternion(qa(X, -tw)).y, -1, 1)), el = Math.acos(clamp(e.dot(f), -1, 1)), C2 = this.rig.corr, w = (n, ang) => clamp((1 - Math.cos(Math.max(0, ang))) / (1 - Math.cos(C2[n][1])), 0, 1.15);
-    this.dbg ??= {}; this.dbg[side] = { tw, wf, el, st };
+    const el = Math.acos(clamp(e.dot(f), -1, 1)), C2 = this.rig.corr, w = (n, ang) => clamp((1 - Math.cos(Math.max(0, ang))) / (1 - Math.cos(C2[n][1])), 0, 1.15);
+    this.dbg ??= {}; this.dbg[side] = { tw, wf, wl, el, st };
     for (const o of this.morphs[side]) for (const n in o.morphTargetDictionary) { const i = o.morphTargetDictionary[n]; if (!C2[n]) continue; o.morphTargetInfluences[i] = n === 'wristF' ? w(n, wf) : n === 'wristB' ? w(n, -wf) : n === 'elbow' ? w(n, el) : n === 'thumb3' ? w(n, fing.th[3]) : w(n, fing.f[FN.indexOf(n.slice(0, -1))][1]); }
   }
 
@@ -163,19 +180,27 @@ export class InkChar {
     P = pose(P); const o = new Vector3(), A = this.ax.L, r = this.rp, w = r.hand_L;
     for (const n of names) {
       const J = [1, 2, 3].map(k => r[`${n}${k}_L`].clone().sub(w)); J.push(new Vector3(...this.rig.tip[n])); const i = FN.indexOf(n), [op, ad, m, ip] = P.th;
-      const q = n === 'thumb' ? [qa(new Vector3(1, 0, 0), op).multiply(qa(Y, ad)), qa(A.thumb2, m), qa(A.thumb3, ip)] : [qa(Y, SPREAD[i] * P.sp).multiply(qa(A[n + 1], P.f[i][0])), qa(A[n + 2], P.f[i][1]), qa(A[n + 3], P.f[i][2])];
+      const q = n === 'thumb' ? [qa(new Vector3(1, 0, 0), op).multiply(qa(Y, ad)), qa(A.thumb2, m), qa(A.thumb3, ip)] : [qa(Y, SPREAD[i] * (P.sp + this.sp0)).multiply(qa(A[n + 1], P.f[i][0])), qa(A[n + 2], P.f[i][1]), qa(A[n + 3], P.f[i][2])];
       const R = Q(), p = J[0].clone(); for (let k = 0; k < 3; k++) { R.multiply(q[k]); p.add(J[k + 1].clone().sub(J[k]).applyQuaternion(R)); }
-      const up = new Vector3(...this.rig.up[n]).applyQuaternion(R), al = J[3].clone().sub(J[2]).normalize().applyQuaternion(R); o.add(p.addScaledVector(up, -.0062).addScaledVector(al, -.0045));
+      const up = new Vector3(...this.rig.up[n]).applyQuaternion(R), al = J[3].clone().sub(J[2]).normalize().applyQuaternion(R); o.add(p.addScaledVector(up, -.0056).addScaledVector(al, -.0045));
     }
     return o.multiplyScalar(1 / names.length);
   }
 
   #fingers(side, P) {
     const s = side === 'L' ? 1 : -1, A = this.ax[side];
-    FN.forEach((n, i) => { const c = P.f[i]; this.#set(`${n}1_${side}`, qa(Y, s * SPREAD[i] * P.sp).multiply(qa(A[n + 1], c[0]))); this.#set(`${n}2_${side}`, qa(A[n + 2], c[1])); this.#set(`${n}3_${side}`, qa(A[n + 3], c[2])); });
+    FN.forEach((n, i) => { const c = P.f[i]; this.#set(`${n}1_${side}`, qa(Y, s * SPREAD[i] * (P.sp + this.sp0)).multiply(qa(A[n + 1], c[0]))); this.#set(`${n}2_${side}`, qa(A[n + 2], c[1])); this.#set(`${n}3_${side}`, qa(A[n + 3], c[2])); });
     // นิ้วโป้ง: op หุบใต้ฝ่ามือ, ad ชิดนิ้วชี้, แล้วงอสองข้อ
     const [op, ad, m, ip] = P.th; this.#set('thumb1_' + side, qa(new Vector3(1, 0, 0), op).multiply(qa(Y, s * ad))); this.#set('thumb2_' + side, qa(A.thumb2, m)); this.#set('thumb3_' + side, qa(A.thumb3, ip));
   }
 }
+/** ข้อมือเทียบกับแขนล่าง (เรเดียน): tw บิด, wf งอเข้าหาฝ่ามือ + / แอ่น -, wl เบนไปทางนิ้วก้อย + / โป้ง - */
+function wrist(rel, s) {
+  if (rel.w < 0) rel.set(-rel.x, -rel.y, -rel.z, -rel.w); let tw = 2 * Math.atan2(rel.x, rel.w); if (tw > Math.PI) tw -= 2 * Math.PI; if (tw < -Math.PI) tw += 2 * Math.PI;
+  const un = qa(X, tw).invert(), u = new Vector3(s, 0, 0).applyQuaternion(rel.clone().multiply(un)).applyQuaternion(un); return { tw, wf: Math.asin(clamp(-u.y, -1, 1)), wl: Math.asin(clamp(-u.z, -1, 1)) };
+}
+const over = (x, w) => x > 0 ? (x / w) ** 2 : 0, DG = 180 / Math.PI;
+/** ความฝืนของข้อมือ 0 = สบาย */
+const strain = ({ tw, wf, wl }) => { tw = Math.abs(tw) * DG; wf *= DG; wl *= DG; return over(tw - 60, 26) + over(wf - 42, 22) + over(-34 - wf, 22) + 1.3 * over(wl - 18, 17) + 1.3 * over(-10 - wl, 17) + .03 * (tw / 60) ** 2 + .06 * (wf / 45) ** 2 + .10 * (wl / 25) ** 2; };
 const pose = p => Array.isArray(p) ? mixHands(pose(p[0]), pose(p[1]), p[2]) : typeof p === 'string' ? (HANDS[p] ?? HANDS.relax) : p;
 export { hash, eul, clamp, lerp, v3 };

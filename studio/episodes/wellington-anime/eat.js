@@ -19,7 +19,7 @@ const upright = (S, h, sides, dy = 0) => { for (const q of sides) { const m = q 
 const LINE = 1.12, OFF = 1.70;      // วินาทีที่เห็นรอยตัด / คำแรกขาดจากชิ้น
 export const eat = [
   {
-    id: 'serve', name: 'ยกมาเสิร์ฟ', dur: 3.5, set: 'kitchen',
+    id: 'serve', name: 'ยกมาเสิร์ฟ', dur: 3.5, speed: 1.25, set: 'kitchen',
     act(S, t) {
       const dn = E.io(seg(t, .2, 1.25)), sd = E.io(seg(t, 1.7, 2.5)), h = S.char('girl').at(X, -.15 * sd, .02 - .02 * (1 - sd)).body({ spine: [.05 + .10 * dn * (1 - sd), 0, 0], chest: [.05 + .08 * dn * (1 - sd), 0, 0], neck: [-.04, 0, 0] }).face(t < 2.3 ? 'smile' : 'happy'); h.lookAt([X, TOP + .05, .43], lerp(.75, .55, sd));
       const p = [PL[0], lerp(1.02, TOP, dn), lerp(.36, PL[2], dn)]; setting(S, t, { cut: true }); plated(S, p, FOOD); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, w = q === 'L' ? .50 : .84; h.hand(q, { p: [p[0] + m * .130 * Math.cos(w), p[1] + .014, p[2] - .130 * Math.sin(w)], f: h.dir(-m * .30, -.05, 1), d: h.dir(-m * .78, .62, 0), pose: 'hold', anchor: 'grip', pole: h.dir(m * .8, -.5, -.3) });      // w = มุมที่จับขอบจาน เยื้องไปด้านหลัง ไม่โดนมันบดกับหน่อไม้ฝรั่ง
@@ -30,7 +30,7 @@ export const eat = [
     cues: [[1.22, 'n_plate'], [1.7, 'n_cloth', { gain: .6 }], [2.35, 'n_creak', { gain: .35, rate: .8 }]],
   },
   {
-    id: 'bite', name: 'ตัดคำแรก', dur: 4.25, step: 0, set: 'kitchen',
+    id: 'bite', name: 'ตัดคำแรก', dur: 4.25, speed: 1.3, set: 'kitchen',
     act(S, t) {
       const h = sit(S).lookAt([X, TOP, .43], .8).face('down'), off = t >= LINE; setting(S, t); plated(S, PL, { ...FOOD, bitten: off ? 1 : -1 }); const sl = S.items[off ? 'pl_1b' : 'pl_1'], gp = off ? lerp(.0009, .0034, E.io(seg(t, OFF - .12, OFF + .20))) : 0, w = sl.world(.001, .076 + .5 * gp, -.042 - gp), fork = S.prop('fork'), knife = S.prop('tableknife'), q0 = sl.o.getWorldQuaternion(new Qn());
       const ey = h.eye(0, 0), e = [ey.x, ey.y, ey.z], H = [e[0] - .005, e[1] - .115, e[2] + .235], M = [e[0], e[1] - .085, e[2] + .06], stab = E.in(seg(t, .10, .36)), u1 = E.io(seg(t, 2.15, 2.85)), u2 = E.in(seg(t, 3.65, 4.25)); let c = [w.x, w.y, w.z]; c = U.mix3(c, H, u1); c = U.mix3(c, M, u2); c[1] += .005 * Math.sin(t * 4) * u1 * (1 - u2);
@@ -49,7 +49,7 @@ export const eat = [
     cues: [[.29, 'n_stab'], [.62, 'n_cut'], [1.29, 'n_cut', { rate: 1.03 }], [3.55, 'n_sniff', { gain: .4, rate: 1.15 }]],
   },
   {
-    id: 'eat', name: 'คำแรก', dur: 5, set: 'kitchen',
+    id: 'eat', name: 'คำแรก', dur: 5, speed: [[0, 1.2], [3, 1.1]], set: 'kitchen',
     act(S, t) {
       setting(S, t); plated(S, PL, { ...FOOD, bitten: 1 }); const inn = E.io(seg(t, .15, .95)), out = E.io(seg(t, 1.12, 1.65)), h = sit(S), cw = Math.sin(t * TAU * 1.45), ch = t >= 1.1 && t < 3.0;
       if (t < 1.1) h.body({ spine: [.06 + .05 * inn, 0, 0], neck: [.04 * inn, 0, 0] }).face({ b: .30, gy: -.35, gx: .55, o: .85, s: .3, w: 1.0, r: .35, bl: .7, by: 1.5 }); else if (ch) h.body({ head: [.03 + .015 * cw, .03 * Math.sin(t * 2.2), 0] }).face('chew'); else { const k = E.io(seg(t, 3.0, 3.35)); h.body({ head: [-.10 * k, 0, .07 * k], neck: [-.04 * k, 0, 0], chest: [.05 - .05 * k, 0, 0] }).face('savor'); }
@@ -65,7 +65,7 @@ export const eat = [
     cues: [[1.0, 'n_bite'], [1.44, 'n_chew1'], [2.13, 'n_chew2'], [2.80, 'n_chew1', { rate: .94, gain: .8 }], [3.35, 'n_sigh']],
   },
   {
-    id: 'end', name: 'อิ่มใจ', dur: 5, set: 'kitchen',
+    id: 'end', name: 'อิ่มใจ', dur: 5, speed: 1.1, set: 'kitchen',
     act(S, t) {
       setting(S, t); plated(S, PL, { ...FOOD, bitten: 1 }); const h = sit(S), k = E.io(seg(t, .3, 1.2)); h.body({ head: [-.02, -.10 * k, .05 * Math.sin(t * 1.4)], chest: [.03, 0, .02 * Math.sin(t * 1.4)] }).face(t < 2.4 ? 'chew' : 'joy'); upright(S, h, ['L']); S.prop('tableknife').at(KN); rest(h, 'R', [X - .288, TOP + .018, .30]); S.fx.steam(t, [PL[0], TOP + .08, PL[2]], { n: 9, r: .06, rise: .30, size: .028, alpha: .20 });
     },
