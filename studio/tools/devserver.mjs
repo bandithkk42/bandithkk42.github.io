@@ -36,3 +36,4 @@ http.createServer(async (q, s) => {
     s.writeHead(200, { 'content-type': MIME[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(s);
   } catch (e) { s.writeHead(500); s.end('ERROR ' + (e.message ?? e).slice(0, 1200) + '\n' + logs.join('\n') + '\n'); }
 }).listen(PORT, '127.0.0.1', async () => { browser = await chromium.launch(); await open(); console.log('ready'); });
+for (const q of ['SIGTERM', 'SIGINT']) process.on(q, async () => { await browser?.close().catch(() => {}); process.exit(0); });      // kill <pid> ปิดทั้งเบราว์เซอร์และเซิร์ฟเวอร์

@@ -6,8 +6,8 @@ export const FACE_UV = { half: 105, lo: -80, hi: 46, R: 75, yc: 8 };          //
 const S = 8, W = FACE_UV.half * 2 * S, H = (FACE_UV.hi - FACE_UV.lo) * S;
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), sst = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 
-/** สีหน้า: b หลับตา, sm ตายิ้ม (โค้งขึ้น), wd ตาโต, gx gy มอง, by ba คิ้วสูง/เฉียง, o ปากอ้า, w กว้าง, s ยิ้ม, t ฟัน, r ปากกลม, bl แก้มแดง, ch เคี้ยว(แก้มตุ่ย) */
-const Z = { b: 0, sm: 0, wd: 0, gx: 0, gy: 0, by: 0, ba: 0, o: 0, w: 1, s: .35, t: 1, r: 0, bl: .55, ch: 0, tr: 0 };
+/** สีหน้า: b หลับตา, sm ตายิ้ม (โค้งขึ้น), wd ตาโต, gx gy มอง, by ba คิ้วสูง/เฉียง, o ปากอ้า, w กว้าง, s ยิ้ม, t ฟัน, r ปากกลม, bl แก้มแดง, ch เคี้ยว(แก้มตุ่ย), wk ขยิบตา (1 = ตาซ้ายของตัวละคร, -1 = ขวา) */
+const Z = { b: 0, sm: 0, wd: 0, gx: 0, gy: 0, by: 0, ba: 0, o: 0, w: 1, s: .35, t: 1, r: 0, bl: .55, ch: 0, tr: 0, wk: 0 };
 export const FACES = {
   calm: {}, smile: { s: .85, w: 1.12, bl: .75, b: .06 }, happy: { o: .62, s: 1, w: 1.22, bl: .9, by: 2, wd: .1 }, joy: { b: 1, sm: 1, o: .12, s: 1.05, w: 1.2, bl: 1, by: 2.4, t: 1 }, laugh: { b: 1, sm: 1, o: .7, s: 1, w: 1.2, bl: 1, by: 3 },
   focus: { b: .22, gy: -.55, s: .22, w: .92, ba: -.25, bl: .5 }, down: { b: .34, gy: -.8, s: .45, w: 1, bl: .55 }, surprise: { wd: 1, o: .42, r: .8, w: .72, s: .1, by: 5, bl: .7, t: .3 }, wow: { wd: .8, o: .55, s: .7, w: 1.05, by: 4.5, bl: 1 },
@@ -51,7 +51,7 @@ export class FaceKit {
   }
 
   #eye(g, s, f, gz, blink) {
-    const O = this.o, E = O.eye * 1.09, H_ = O.eyeH, b = Math.max(f.b, blink), sm = f.sm, wd = f.wd; g.save(); g.translate(s * O.ex, O.ey); g.scale(s * E, E);
+    const O = this.o, E = O.eye * 1.09, H_ = O.eyeH, wk = clamp(f.wk * s, 0, 1), b = Math.max(f.b, blink, wk), sm = Math.max(f.sm, wk), wd = f.wd; g.save(); g.translate(s * O.ex, O.ey); g.scale(s * E, E);
     // เปลือกตาบนโค้งสูงค่อนไปทางหางตา ล่างโค้งตื้นกว่า
     const hl = .42 + .58 * H_, up0 = [[-15.4, -3.6], [-12.4, 13.6 * H_ + wd * 3], [6.6, 20.4 * H_ + wd * 4], [18, 3]], lo0 = [[-14.2, -4.8], [-9.6, -14.4 * hl - wd * 1.6], [9.2, -17 * hl - wd * 1.6], [16.8, -1.2]];
     const shut = mixC([[-16, -5.2], [-8, -12.2 * hl], [7.5, -13.4 * hl], [18, -2.8]], [[-16.8, -7], [-9, 5.4], [7, 8.2], [18.6, -1.8]], sm);

@@ -64,8 +64,7 @@ export class InkChar {
   ease(side, from, k) { if (k < 1) this.p[side].mix = { from, k: clamp(k, 0, 1) }; return this; }
   lockFingers(side, pose) { this.p[side].lock = pose; return this; }
   arm(side, swing, out = .10, elbow = .16, pose) { this.p[side] = { fk: [swing, out, elbow], pose: pose ?? this.p[side].pose, lock: this.p[side].lock }; return this; }
-  /** tall = ตัวคูณความสูง ใช้กับท่าทางสำเร็จรูปที่เขียนไว้สำหรับตัวการ์ตูนหัวโต (js/game/roam.js) */
-  local(x, y, z) { y *= this.tall ?? 1; const p = this.p, c = Math.cos(p.ry), s = Math.sin(p.ry), k = p.scale; return new Vector3(p.x + (x * c + z * s) * k, p.y + y * k, p.z + (-x * s + z * c) * k); }
+  local(x, y, z) { const p = this.p, c = Math.cos(p.ry), s = Math.sin(p.ry), k = p.scale; return new Vector3(p.x + (x * c + z * s) * k, p.y + y * k, p.z + (-x * s + z * c) * k); }
   dir(x, y, z) { const c = Math.cos(this.p.ry), s = Math.sin(this.p.ry); return new Vector3(x * c + z * s, y, -x * s + z * c); }
   headQ() { return this.b.head.getWorldQuaternion(Q()).multiply(this.rq.head.clone().invert()); }
   /** จุดบนหัว (เมตรจากข้อต่อคอ) -> โลก ตามท่าที่สั่งไว้แล้ว */

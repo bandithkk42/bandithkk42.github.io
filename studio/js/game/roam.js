@@ -2,10 +2,11 @@
 import * as U from '../engine/util.js';
 import * as A from '../acting.js';
 import { useView, dragOrbit } from './cams.js';
+import { EMOTES as INK, waveHand } from '../ink/emotes.js';
 const { clamp, lerp, seg, smooth, E, TAU } = U, PI = Math.PI;
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + d * k; };
 
-/** ท่าทางสำเร็จรูป (t = วินาทีตั้งแต่กด, T = นาฬิกา) ใช้ได้กับทุกตัวละคร; dur = ท่าที่จบเอง */
+/** ท่าทางสำเร็จรูป (t = วินาทีตั้งแต่กด, T = นาฬิกา) dur = ท่าที่จบเอง  do = ท่าของตัวการ์ตูน 3 มิติ (ตัวละครลายเส้นใช้ท่าใน js/ink/emotes.js ชื่อเดียวกัน) */
 export const EMOTES = [
   { id: 'wave', th: 'โบกมือ', dur: 2.4, sfx: ['pop'], do: (S, h, t, T, k) => { h.face('happy'); hand(h, 'R', k, () => A.wave(h, 'R', T, 1)); } },
   { id: 'wai', th: 'ไหว้', dur: 2.2, sfx: ['chime'], do: (S, h, t, T, k) => { const b = E.io(seg(t, .4, .8)) * (1 - E.io(seg(t, 1.4, 1.8))); h.body({ head: [.30 * b, 0, 0], chest: [.22 * b, 0, 0] }).face(b > .4 ? 'bliss' : 'smile'); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; hand(h, q, k, () => h.hand(q, { p: h.local(m * .013, .90 - .03 * b, .27), f: h.dir(-m * .06, 1, .16), d: h.dir(-m, 0, 0), pose: 'flat', anchor: 'palm' })); } } },
@@ -18,6 +19,8 @@ export const EMOTES = [
   { id: 'point', th: 'ชี้', dur: 2.2, sfx: ['pop'], do: (S, h, t, T, k) => { h.face('happy'); hand(h, 'R', k, () => h.hand('R', { p: h.local(-.18, .98, .46), f: h.dir(-.05, .06, 1), d: h.dir(.4, -1, 0), pose: 'point' })); } },
   { id: 'sleepy', th: 'ง่วง', loop: true, do: (S, h, t, T, k) => { h.face({ ...U.FACE_SLEEP }).body({ head: [(.24 + .06 * Math.sin(T * 2.4)) * k, 0, .12 * k], chest: [.09 * k, 0, 0], squash: .012 * Math.sin(T * 2.4) * k }); } },
 ];
+/** เล่นท่า e: ตัวละครลายเส้นใช้ท่าของตัวเอง (js/ink/emotes.js) */
+export const doEmote = (S, h, e, t, T, k, beat) => ((S.isInk && INK[e.id]) || e.do)(S, h, t, T, k, beat);
 /** สั่งท่ามือโดยผสมจากท่าก่อนหน้าให้นุ่ม */
 function hand(h, side, k, fn) { const was = h.snap(side); fn(); h.ease(side, was, k); }
 
@@ -60,8 +63,8 @@ export class Roam {
     S.use(this.set, this.mood); const h = this.hero = S.char(this.who).at(this.x, 0, this.z, this.ry); if (this.outfit) for (const k in this.outfit) h.show(k, this.outfit[k]);
     if (this.amp > .02) h.walk(this.phase, this.amp); h.face(this.v > 2 ? 'joy' : this.v > .1 ? 'happy' : 'smile');
     if (this.basket) this.bag = this.basket(S, h, T);
-    const e = this.emote; if (e) { const k = Math.min(smooth(e.t / .26), e.e.dur ? smooth((e.e.dur - e.t) / .26) : 1, e.out !== undefined ? 1 - smooth(e.out / .3) : 1), beat = this.app.snd.beat(); if (S.isInk) h.tall = 1.34; e.e.do(S, h, e.t, T, k, beat); if (S.isInk) h.tall = 1; if (e.e.clap && Math.floor(beat) !== e.last) { e.last = Math.floor(beat); if (e.t > .2) this.app.snd.sfx('clap', { gain: .7 }); } }
-    for (const v of this.vendors) { const q = S.char(v.char).at(...v.at, v.ry).face('smile').body({ seed: v.seed ?? 1 }), d = Math.hypot(v.at[0] - this.x, v.at[2] - this.z); if (d < 2.6) { q.lookAt(h.local(0, 1.2, 0), .8).face(v.happy > 0 ? 'joy' : 'happy'); if (v.happy > 0) A.during(q, 'R', 1.6 - v.happy, 0, 1.6, () => A.wave(q, 'R', T, 1)); } }
+    const e = this.emote; if (e) { const k = Math.min(smooth(e.t / .26), e.e.dur ? smooth((e.e.dur - e.t) / .26) : 1, e.out !== undefined ? 1 - smooth(e.out / .3) : 1), beat = this.app.snd.beat(); doEmote(S, h, e.e, e.t, T, k, beat); if (e.e.clap && Math.floor(beat) !== e.last) { e.last = Math.floor(beat); if (e.t > .2) this.app.snd.sfx('clap', { gain: .7 }); } }
+    for (const v of this.vendors) { const q = S.char(v.char).at(...v.at, v.ry).face('smile').body({ seed: v.seed ?? 1 }), d = Math.hypot(v.at[0] - this.x, v.at[2] - this.z); if (d < 2.6) { q.lookAt(h.local(0, 1.2, 0), .8).face(v.happy > 0 ? 'joy' : 'happy'); if (v.happy > 0) A.during(q, 'R', 1.6 - v.happy, 0, 1.6, () => S.isInk ? q.hand('R', waveHand(q, 'R', T)) : A.wave(q, 'R', T, 1)); } }
     this.walkers.forEach((q, j) => { const [x, z, a] = lane(q, this.wd[j]), c = S.char(q.char).at(x, 0, z, a).face('smile'); c.walk(this.wd[j] / A.stepLen(.72) * PI, .72 * clamp((q.v ?? .6) / .5, 0, 1)); if (q.near) c.lookAt(h.local(0, 1.2, 0), .7).face('happy'); });
     S.shadowBox([this.x, 1, this.z], this.set === 'market' ? 4.2 : 1.9); return h;
   }
