@@ -18,6 +18,7 @@ export class Prop {
     const o = this.o; if (o.parent !== this.home) this.home.add(o);
     o.visible = false; o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
     for (const k in this.nodes) { const r = this.nodes[k]; r.n.position.copy(r.p); r.n.quaternion.copy(r.q); r.n.scale.copy(r.s); r.n.visible = r.v; }
+    if (this.hid) { for (const n of this.hid) n.visible = true; this.hid.length = 0; }
     if (this.onReset) this.onReset(this);
   }
   at(x, y, z) { if (Array.isArray(x)) [x, y, z] = x; else if (x.isVector3) ({ x, y, z } = x); this.o.visible = true; this.o.position.set(x, y, z); return this; }
@@ -25,6 +26,8 @@ export class Prop {
   quat(q) { this.o.quaternion.copy(q); return this; }
   size(k, y, z) { this.o.scale.set(k, y ?? k, z ?? k); return this; }
   show(v = true) { this.o.visible = v; return this; }
+  /** ซ่อนชิ้นส่วนตามชื่อวัสดุ เช่น กระดาษห่อเนย: S.prop('butter').hide(/foil/) */
+  hide(re) { this.hid ??= []; this.o.traverse(n => { if (n.isMesh && n.visible && re.test([n.material].flat()[0].name)) { n.visible = false; this.hid.push(n); } }); return this; }
   node(n) { const r = this.nodes[n]; if (!r) throw new Error(`${this.name} ไม่มีชิ้นส่วน ${n}`); return r.n; }
   /** จุดในพร็อพ -> โลก */
   world(x, y, z) { this.o.updateWorldMatrix(true, false); return new Vector3(x, y, z).applyMatrix4(this.o.matrixWorld); }

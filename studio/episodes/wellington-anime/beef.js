@@ -23,13 +23,13 @@ export function searing(S, t, h) {
   if (t > HIT) { S.fx.sizzle(t, [c[0], PC[1] + .002, c[2]], .105, 1 + .8 * A.thump(t, HIT, 1, 2.5), { h: .045 + .05 * A.thump(t, HIT, 1, 3) }); S.fx.steam(t, [c[0], c[1] + .03, c[2]], { n: 12, r: .08, rise: .34, size: .032, alpha: .20 * seg(t, HIT, HIT + .5) }); }
   // เนยละลาย ไทม์ กระเทียม
   if (t > 5.3) {
-    const m = seg(t, 5.75, 8), y = PC[1] + .001; S.prop('butter').at(arc([PC[0] + .12, PC[1] + .24, PC[2] + .02], [PC[0] + .055, y, PC[2] + .078], .02, E.in(seg(t, 5.35, 5.65)))).rot(0, .5, 0).size(.44 * (1 - .60 * m), .44 * (1 - .88 * m), .44 * (1 - .60 * m));
-    if (m > 0) pool(S, 'butter', [PC[0] + lerp(.045, .004, m), PC[1] + .0002, PC[2] + lerp(.066, .006, m)], lerp(.045, .196, m), lerp(.040, .190, m), BUTTER, { opacity: .85, seed: 2 });      // ยิ่งละลายยิ่งไหลเข้ากลางกระทะ ขอบไม่ทะลุก้นกระทะ
+    const m = seg(t, 5.75, 8), y = PC[1] + .001; S.prop('butter', 'pat').hide(/foil/).at(arc([PC[0] + .12, PC[1] + .24, PC[2] + .02], [PC[0] + .055, y, PC[2] + .078], .02, E.in(seg(t, 5.35, 5.65)))).rot(0, .5, 0).size(.44 * (1 - .60 * m), .44 * (1 - .88 * m), .44 * (1 - .60 * m));
+    if (m > 0) pool(S, 'butter', [PC[0] + lerp(.045, .004, m), PC[1] + .0002, PC[2] + lerp(.066, .006, m)], lerp(.014, .196, m), lerp(.012, .190, m), BUTTER, { opacity: .85, seed: 2 });      // ยิ่งละลายยิ่งไหลเข้ากลางกระทะ ขอบไม่ทะลุก้นกระทะ
     A.hop(S.prop('garlic', 'g1'), [PC[0] - .02, PC[1] + .25, PC[2] + .02], [PC[0] - .012, PC[1], PC[2] + .083], seg(t, 5.85, 6.15), { rot: [.4, 1, .3], spin: [3, 0, 2], s: .55, h: .02 });
     for (let i = 0; i < 2; i++) A.hop(S.prop(i ? 'rosemary' : 'thyme', 'h' + i), [PC[0], PC[1] + .25, PC[2] + .02], [PC[0] - .055 + i * .015, PC[1] + .003 + i * .004, PC[2] + .066 + i * .012], seg(t, 6.2 + i * .1, 6.5 + i * .1), { rot: [0, .25 + i * .3, 0], spin: [2, 1, 0], s: .62, h: .02 });
   }
-  const g = Math.max(q.hop, 1 - E.io(seg(t, HIT, HIT + .45))), idle = 1 - g, up = t > 5.2 ? smooth(seg(t, 5.2, 5.6)) : 0, tip = [c[0] - .02 - .05 * idle, c[1] + .012 + .075 * idle + .06 * up, c[2] - .012 - .02 * idle];
-  if (t < 5.7) A.tongs(S, h, tip, [-.80, .56, -.36], lerp(.047, .030, idle), { pole: h.dir(-.7, -.5, -.4) });
+  const g = Math.max(q.hop, 1 - E.io(seg(t, HIT, HIT + .45))), idle = 1 - g, up = smooth(seg(t, 5.2, 5.6)), tip = [c[0] - .02 - .05 * idle - .10 * up, c[1] + .012 + .075 * idle + .14 * up, c[2] - .012 - .02 * idle];
+  if (t < 5.3) A.tongs(S, h, tip, [-.80, .56, -.36], lerp(.047, .030, idle), { pole: h.dir(-.7, -.5, -.4) });
   return { c, q };
 }
 export const beef = [
@@ -57,7 +57,7 @@ export const beef = [
       else {
         const til = E.io(seg(t, 2.5, 3.0)) * (1 - E.io(seg(t, 4.55, 5))), sw = .030 * Math.sin(t * 2.6), o = S.prop('oil_open').at(0, 0, 0); A.aimTool(o, [PAN[0] - .055 + sw, INPAN + lerp(.20, .145, til), PAN[2] - .02], [-.86, lerp(1.6, .30, til), -.16], .205); o.o.rotateX(PI / 2); const m = o.world(0, .212, 0);
         S.grab(h, 'R', o, 'bottle', { pole: h.dir(-.8, -.4, -.3) }); const s0 = seg(t, 2.95, 3.1), s1 = seg(t, 4.5, 4.65), at = [m.x + .035, INPAN + .001, m.z + .004]; S.food.stream('oilp', m, at, { r: .0042, color: [.98, .66, .12], k0: s1, k1: s0, dir: [.5, 0, .1], bow: .03, opacity: .92 });
-        const g = smooth(seg(t, 3.05, 4.6)); if (g > 0) pool(S, 'oil', [lerp(at[0], PAN[0], g), INPAN - .001, lerp(at[2], PAN[2], g)], .06 + .155 * g, .06 + .155 * g, OIL); rest(h, 'L', [-.22, TOP + .018, .36]);
+        const g = smooth(seg(t, 3.05, 4.6)), w = .06 * E.out(seg(t, 3.08, 3.40)) + .155 * g; if (t > 3.08) pool(S, 'oil', [lerp(at[0], PAN[0], g), INPAN - .001, lerp(at[2], PAN[2], g)], w, w, OIL); rest(h, 'L', [-.22, TOP + .018, .36]);
         S.fx.steam(t, [PAN[0], INPAN + .02, PAN[2]], { n: 6, r: .07, rise: .22, size: .024, alpha: .14 * seg(t, 3.8, 4.6) });
       }
       S.shadowBox([-.45, .98, .42], .62); S.light([-.35, 1, .66]);
@@ -72,7 +72,7 @@ export const beef = [
     id: 'sear', name: 'จี่เนื้อ', dur: 9, speed: [[0, 1.35], [2.5, 1.45], [5.3, 1.3], [7.2, 1.2]], set: 'kitchen',
     act(S, t) {
       const sm = t >= 7.2, h = cook(S, { x: -.44, z: .05, look: sm ? null : [PC[0], PC[1] + .04, PC[2]], lean: sm ? .22 : .12, face: 'down' }); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); searing(S, t, h);
-      if (t < 5.35) rest(h, 'L', [-.20, TOP + .018, .36]); else if (t < 7.2) { rest(h, 'L', [-.20, TOP + .018, .36]); if (t >= 5.7) rest(h, 'R', [-.72, TOP + .10, .20]); }
+      if (t < 7.2) rest(h, 'L', [-.20, TOP + .018, .36]); if (t >= 5.3 && t < 7.2) rest(h, 'R', [-.72, TOP + .10, .20]);      // ตัดภาพแล้ววางที่คีบ ไม่ให้ปลายแวบเข้ามาที่มุมจอ
       if (sm) { const u = t - 7.2, s = pulse(u, .25, 1.35, .3), w = Math.sin(u * 5); h.body({ head: [.10 - .16 * s, -.05, 0], neck: [.10, 0, 0] }).face(faces(u, [[0, 'smell'], [1.3, 'smile']])); h.hand('L', { p: [-.40 + .04 * w, 1.13 + .02 * w, .36], f: h.dir(-.72, .30 + .16 * w, .35), d: h.dir(-.35, .15, -1), pose: 'relax', anchor: 'palm', pole: h.dir(.8, -.5, .1) }); rest(h, 'R', [-.74, TOP + .018, .34]); }
       S.shadowBox([-.45, 1.0, .40], .68); S.light([-.35, 1, .66]);
     },
