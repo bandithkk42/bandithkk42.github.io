@@ -4,6 +4,8 @@ import { toon, tag, regionCode } from './toon.js';
 import { FaceKit, FACE_GLSL } from './face.js';
 
 const INK = 'if( vP.z > .75 ){ c = vec3( .030,.011,.010 ); return; }';
+/** เส้นวาดแบบแถบกว้างคงที่ (pen ใน blender/ink_cloth.py): k = ความทึบของหมึกที่จุดนี้ */
+const PENK = 'float penK(){ float f = max( fwidth( vU.x ), 1e-3 ), w = max( vU.y, f*.6 ); return ( 1.-smoothstep( w-f*.5, w+f*.5, abs( vU.x ) ) )*min( 1., vU.y/( f*.6 ) ); }\n';
 /** ผม: สีเรียบ เส้นผมน้อยเส้น + แถบแสงแบบปัดพู่กัน (vP.a = ความกว้างช่อ/64 มม., 1 = ผืนผมหน้าที่วาดเส้นมาเป็นรูปทรงแล้ว) */
 const HAIR = /* glsl */`uniform vec3 uHi; uniform float uHiK;
 float vn1( float x, float k ){ float i = floor( x ), f = x-i; f = f*f*( 3.-2.*f ); return mix( h2( vec2( i,k ) ), h2( vec2( i+1.,k ) ), f ); }
@@ -25,14 +27,25 @@ void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, f
     float k = u*22., id = floor( k ), q = h2( vec2( id,3. ) ), a0 = .16+.22*h2( vec2( id,7. ) ), a1 = a0+.14+.42*q, x = .25+.5*h2( vec2( id,11. ) ), fw = max( fwidth( k ), 1e-3 ); if( fw < .6 ){ float w = .036*smoothstep( a0, a0+.07, v )*( 1.-smoothstep( a1-.12, a1, v ) )/max( v*3., .35 ); s = ( 1.-smoothstep( w, w+fw*1.1, abs( k-id-x ) ) )*smoothstep( .3, 1., 2.*w/fw ); }
   }
   c = mix( c, vec3( .0075,.003,.003 ), s*.85 );
+  // ผมมีมิติ: ด้านบนสว่างอุ่นกว่าปลายผม + เส้นแสงบาง ๆ เลียบขอบด้านรับไฟ
+  float up = clamp( n.y*.5+.5, 0., 1. ), fr = 1.-max( dot( n, V ), 0. ); c *= mix( .72, 1.34, up*up )*mix( .86, 1.08, lit ); c = mix( c, uHi*.72, smoothstep( .60, .76, fr )*( 1.-smoothstep( .84, .94, fr ) )*smoothstep( .15, .55, dot( n, uSun ) )*sh*.55 );
 }`;
-/** เสื้อผ้า: ด้านในมืดกว่า + ตะเข็บ */
-const CLOTH = /* glsl */`uniform vec3 uSeam, uIn; void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){ if( vP.z > .75 ){ c = uSeam; return; } if( !gl_FrontFacing ) c = uIn; }`;
+/** เสื้อผ้า: ด้านในมืดกว่า + เส้นวาดบนผ้า (vU = ระยะจากกลางเส้นกับครึ่งความหนา มม., vP.a 1 = รอยยับ .5 = ตะเข็บ)  หนาไม่ต่ำกว่าหนึ่งพิกเซลเสมอ เส้นจึงไม่ขาดเป็นช่วงตอนกล้องไกล */
+const CLOTH = PENK + /* glsl */`uniform vec3 uSeam, uIn; void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){
+  if( vP.z > .75 ){ c = mix( c, uSeam*mix( vec3( 1. ), vec3( .22,.15,.17 ), smoothstep( .5, 1., vP.a ) ), penK() ); return; }
+  if( !gl_FrontFacing ) c = uIn; }`;
+/** น้ำหนักแสงของผิวกับผ้า (ดู FORM ใน toon.js) */
+const HAIRY = { form: [.50, .10, .60, .95], deep: [.62, .52, .56] }, SKIN = { form: [.34, .035, .55, .80], deep: [.80, .60, .56] }, WEAR = { pen: .003, form: [.50, .03, .75, .74], deep: [.74, .66, .76] };
 const C = h => new THREE.Color(h);
-/** จมูกไม่ทอดเงาลงบนหน้า (เงาหน้าแบบอนิเมะต้องสะอาด) */
+/** ตอนคิดเงา: จมูกแบนราบ และผืนหน้าหดเข้าใน 2 ซม. (หน้าไม่บังตัวเอง เงาบนหน้าจึงสะอาดแบบอนิเมะ แต่ผมยังทอดเงาลงบนหน้าได้) */
 const NOSELESS = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking });
 NOSELESS.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-  { vec2 q = ( position.xy-vec2( 0.,1.4705 ) )/vec2( .021,.030 ); transformed.z -= .030*exp( -dot( q,q ) )*step( .02, position.z ); }`); };
+  { vec2 q = ( position.xy-vec2( 0.,1.4705 ) )/vec2( .021,.030 ); transformed.z -= .030*exp( -dot( q,q ) )*step( .02, position.z );
+    transformed.xz -= normal.xz*.021*smoothstep( 1.425, 1.452, position.y )*( 1.-smoothstep( 1.55, 1.585, position.y ) )*smoothstep( -.01, .025, position.z ); }`); };
+
+const caster = code => { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.BasicDepthPacking }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + code); }; return m; };
+/** ตอนคิดเงา: ปอยผมที่ห้อยต่ำกว่าคางไม่ทอดเงาลงเสื้อ (เหลือเงาหัวกลม ๆ ก้อนเดียว ไม่เป็นริ้ว)  ตัวเสื้อหดเข้าใน 1.4 ซม. (รอยพับไม่ทอดเงาหยัก ๆ ใส่แขนเสื้อ แสงเงาบนผ้ามาจากทรงผ้าเอง) ปลายแขนเสื้อไม่หด เงาบนต้นแขนจึงอยู่ครบ */
+const TRIMMED = caster('transformed.xz *= smoothstep( 1.395, 1.425, position.y ); transformed.y = max( transformed.y, 1.425 );'), SHRUNK = caster('transformed -= normal*.014*( 1.-smoothstep( .17, .24, abs( position.x ) ) );');
 
 /** ลายผ้าโพกหัว/ผ้าขาวม้า/โสร่ง: 1 ตาราง 2 จุด (uv: รอบหัว, แนวตั้ง) */
 const PATTERN = /* glsl */`uniform vec3 uPat; uniform vec4 uPatK;
@@ -43,7 +56,7 @@ void userAlb( inout vec3 c, inout float al, inout vec4 g ){
   c = mix( c, uPat, k );
 }`;
 export const CAST = {
-  girl: { th: 'แม่ครัว', model: 'ink_girl', skin: ['#f8cbaa', '#d29a7e'], blush: '#f3a596', nail: ['#f5b8b0', '#d99089'], hair: ['#352221', '#1d1010'], hi: '#7a605c', band: ['#cf3b43', '#8f2130'], tee: ['#f7efeb', '#d9c3cb'], teeIn: '#b59aa6', skirt: ['#dcb9ae', '#ab8488'], sandal: ['#8a5637', '#4f2d20'], fit: { head: 1.13, neck: -.020, sh: -.013 }, face: { ex: 31 } },
+  girl: { th: 'แม่ครัว', model: 'ink_girl', skin: ['#f9cdac', '#e09a7b'], blush: '#f3a596', nail: ['#f5b8b0', '#d99089'], hair: ['#3b2826', '#1d1111'], hi: '#86696a', band: ['#cf3b43', '#8f2130'], tee: ['#f8f1ed', '#d6c0cb'], teeIn: '#a88d9c', skirt: ['#dcb9ae', '#ab8488'], sandal: ['#8a5637', '#4f2d20'], fit: { head: 1.13, neck: -.020, sh: -.013 }, face: { ex: 31 } },
   auntie: { th: 'ป้าแผงผัก', model: 'ink_auntie', skin: ['#f0bd97', '#c58c70'], blush: '#ef9c8a', nail: ['#e9ab98', '#bf8072'], hair: ['#4b3a36', '#2b2020'], hi: '#8d7670', band: ['#e39a3c', '#b0602c'], bandPat: { c: '#fff2d8', k: [2, 26, 4, 1.5] }, tee: ['#86b6a6', '#5a8685'], teeIn: '#5a8685', apron: ['#f6ead3', '#d0b7ae'], skirt: ['#92566a', '#5f3653'], sandal: ['#8a5637', '#4f2d20'], fit: { head: 1.10, neck: -.014 }, face: { iris: ['#1a0f0e', '#4a2f26', '#a87a5c'], brow: '#4a332c', lip: '#d27a6c', lipK: .5, old: .8, eye: .92, eyeH: .80, browY: -3.4, ny: -23, my: -47, mouthW: 1.1 } },
   uncle: { th: 'ลุงร้านเนื้อ', model: 'ink_uncle', skin: ['#dda277', '#ad7457'], blush: '#dd8a72', nail: ['#dba38a', '#ab7462'], hair: ['#2d2524', '#181212'], hi: '#6a5b5a', band: ['#f3eadc', '#c9b4ae'], bandPat: { c: '#c4434c', k: [1, 30, 5, 1] }, tee: ['#5f7f97', '#40586f'], teeIn: '#40586f', apron: ['#8a4a40', '#5a2f35'], skirt: ['#47577c', '#2f3757'], skirtPat: { c: '#9a5a62', k: [3, 1, 1, 1] }, sandal: ['#6a4632', '#3f271d'], fit: { head: 1.06, neck: -.008 }, face: { iris: ['#150d0c', '#2f1e18', '#74513e'], brow: '#1d1515', browW: 2.0, browY: -5.6, browA: .55, lipK: 0, lashK: .78, old: .8, eye: .90, eyeH: .60, ny: -27, noseK: 1.6, my: -54, mouthW: 1.25, mous: .9 } },
   // คนเดินตลาด (โมเดลเดิม สลับสีผม เสื้อ ผ้า)
@@ -55,12 +68,12 @@ const pat = (p, [b]) => { if (!p) return {}; const c = C(p.c), d = C(b); return 
 export function dressFor(spec) {
   const kit = new FaceKit(spec.face), two = ([base, shade], o = {}) => toon({ base, shade, ...o });
   const M = {
-    skin: two(spec.skin, { blush: spec.blush, name: 'skin', wrist: .638, elbow: .410, user: `void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){ ${INK} }` }),
-    face: two(spec.skin, { blush: spec.blush, name: 'face', spot: .010, user: FACE_GLSL, uniforms: { uFace: { value: kit.tex } } }),
-    nail: two(spec.nail, { spec: [.30, .955, .012, 0], name: 'nail' }), hair: two(spec.hair, { user: HAIR, uniforms: { uHi: { value: C(spec.hi) }, uHiK: { value: .9 } }, th: .02, name: 'hair' }), band: two(spec.band, { name: 'band', side: THREE.DoubleSide, ...pat(spec.bandPat, spec.band) }),
-    tee: two(spec.tee, { side: THREE.DoubleSide, pit: [.150, 1.232], user: CLOTH, uniforms: { uSeam: { value: C('#a3868f') }, uIn: { value: C(spec.teeIn) } }, name: 'tee' }), skirt: (q => two(spec.skirt, { side: THREE.DoubleSide, user: CLOTH, name: 'skirt', ...q, uniforms: { uSeam: { value: C('#7d5c60') }, uIn: { value: C(spec.skirt[1]) }, ...q.uniforms } }))(pat(spec.skirtPat, spec.skirt)), sandal: two(spec.sandal, { name: 'sandal' }),
-    ...(spec.apron ? { apron: two(spec.apron, { side: THREE.DoubleSide, user: CLOTH, uniforms: { uSeam: { value: C(spec.apron[1]).multiplyScalar(.55) }, uIn: { value: C(spec.apron[1]) } }, name: 'apron' }) } : {}),
+    skin: two(spec.skin, { ...SKIN, blush: spec.blush, name: 'skin', wrist: .638, elbow: .410, user: `void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){ ${INK} }` }),
+    face: two(spec.skin, { ...SKIN, blush: spec.blush, name: 'face', spot: .010, pen: .0009, faceTh: .20, user: PENK + FACE_GLSL, uniforms: { uFace: { value: kit.tex } } }),
+    nail: two(spec.nail, { spec: [.30, .955, .012, 0], name: 'nail' }), hair: two(spec.hair, { ...HAIRY, user: HAIR, uniforms: { uHi: { value: C(spec.hi) }, uHiK: { value: .9 } }, th: .02, name: 'hair' }), band: two(spec.band, { name: 'band', side: THREE.DoubleSide, ...pat(spec.bandPat, spec.band) }),
+    tee: two(spec.tee, { ...WEAR, side: THREE.DoubleSide, pit: [.150, 1.232], user: CLOTH, uniforms: { uSeam: { value: C(spec.tee[1]).multiplyScalar(.62) }, uIn: { value: C(spec.teeIn) } }, name: 'tee' }), skirt: (q => two(spec.skirt, { ...WEAR, side: THREE.DoubleSide, user: CLOTH, name: 'skirt', ...q, uniforms: { uSeam: { value: C('#7d5c60') }, uIn: { value: C(spec.skirt[1]) }, ...q.uniforms } }))(pat(spec.skirtPat, spec.skirt)), sandal: two(spec.sandal, { name: 'sandal' }),
+    ...(spec.apron ? { apron: two(spec.apron, { ...WEAR, side: THREE.DoubleSide, user: CLOTH, uniforms: { uSeam: { value: C(spec.apron[1]).multiplyScalar(.55) }, uIn: { value: C(spec.apron[1]) } }, name: 'apron' }) } : {}),
   };
   const pick = n => /^nails/.test(n) ? M.nail : /^limb|^legs/.test(n) ? M.skin : M[n.replace(/_.*/, '')] ?? (n === 'scrunchie' || n === 'headband' ? M.band : M.skin), code = { limb: 5, legs: 5, face: 5, nails: 5, hair: 13, scrunchie: 27, tee: 31, skirt: 44, sandal: 58, apron: 36, headband: 27 };
-  return ch => { ch.faceKit = kit; ch.mat = M; ch.fit = spec.fit; for (const n in ch.m) for (const o of ch.m[n]) { o.material = n === 'scrunchie' ? M.band : pick(n); if (n === 'face') o.customDepthMaterial = NOSELESS; tag(o, regionCode(code[n.replace(/_.*/, '')] ?? 71)); } };
+  return ch => { ch.faceKit = kit; ch.mat = M; ch.fit = spec.fit; for (const n in ch.m) for (const o of ch.m[n]) { o.material = n === 'scrunchie' ? M.band : pick(n); if (n === 'face') o.customDepthMaterial = NOSELESS; if (n === 'hair') o.customDepthMaterial = TRIMMED; if (n === 'tee') o.customDepthMaterial = SHRUNK; tag(o, regionCode(code[n.replace(/_.*/, '')] ?? 71)); } };
 }

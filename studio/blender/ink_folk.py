@@ -118,9 +118,11 @@ def apron(bib=(92, 1232), low=430, wide=1.0):
     parts = [dict(P=v, N=N, F=t, uv=np.zeros((n, 2)), R=np.tile([.5, .5, 0, 1.], (n, 1)), A=np.tile([0, 1, 0, 1.], (n, 1)))]
 
     def strip(path, w, flat=True, ink=0., lift=1.6, code=(.5, .5)):
-        q, nn, ff = ribbon_on(f, path, w, lift, flat)
+        q, nn, ff, uv = CL.pen(path, w, lift, f) if ink else (*ribbon_on(f, path, w, lift, flat), None)
         k = len(q)
-        parts.append(dict(P=q, N=nn, F=ff, uv=np.zeros((k, 2)), R=np.tile([*code, 0, 1.], (k, 1)), A=np.tile([0, 1, ink, 1.], (k, 1))))
+        if uv is None:
+            uv = np.zeros((k, 2))
+        parts.append(dict(P=q, N=nrm(grad(f, q, 5.) * .5 + grad(f, q, 13.) * .5), F=ff, uv=uv, R=np.tile([*code, 0, 1.], (k, 1)), A=np.tile([0, 1, ink, 1.], (k, 1))))
     for s in (1, -1):
         strip([V(s * (bib[0] - 12) * (1 - .22 * u), -120 + 70 * u ** 2, bib[1] - 14 + 108 * u) for u in np.linspace(0, 1, 16)], 20, code=(.62, .5))
     a = np.linspace(-1.42, 1.42, 40)
@@ -143,7 +145,7 @@ def apron(bib=(92, 1232), low=430, wide=1.0):
     sd = H.sstep(-90, 90, P[:, 0])
     hip = 1 - h
     W = {'chest': s, 'spine': h * (1 - s), 'hips': hip * (.25 + .75 * k), 'leg_L': hip * (.75 - .75 * k) * sd, 'leg_R': hip * (.75 - .75 * k) * (1 - sd)}
-    return dict(P=P, N=np.concatenate(N), F=np.concatenate(F), uv=np.zeros((b, 2)), R=np.concatenate([q['R'] for q in parts]), A=np.concatenate([q['A'] for q in parts]), W=W)
+    return dict(P=P, N=np.concatenate(N), F=np.concatenate(F), uv=np.concatenate([q['uv'] for q in parts]), R=np.concatenate([q['R'] for q in parts]), A=np.concatenate([q['A'] for q in parts]), W=W)
 
 
 def person(name, hair, band, kind, bust=True):

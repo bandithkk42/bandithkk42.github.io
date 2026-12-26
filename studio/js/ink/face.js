@@ -122,8 +122,8 @@ export class FaceKit {
 /** โค้ดเชดเดอร์แปะหน้าบนผิว */
 export const FACE_GLSL = /* glsl */`uniform sampler2D uFace;
 void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){
-  if( vP.z > .75 ){ c = vec3( .030, .011, .010 ); return; }
+  if( vP.z > .75 ){ c = mix( c, vec3( .030, .011, .010 ), penK() ); return; }
   // หน้าแบบอนิเมะ: เงาบนหน้าอ่อนกว่าคอ
-  c = mix( c, uBase, ( 1.-vP.a )*( 1.-lit )*.60 );
+  c = mix( c, uBase, ( 1.-vP.a )*( 1.-lit )*.38 );
   if( vP.a < .5 ){ vec4 t = texture( uFace, vU ); vec3 k = mix( vec3( .80,.70,.74 ), vec3( 1. ), lit ); c = pow( pow( c, vec3( 1./2.2 ) )*( 1.-t.a )+t.rgb*k, vec3( 2.2 ) ); }
 }`;

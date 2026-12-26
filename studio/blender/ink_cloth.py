@@ -1,4 +1,4 @@
-"""เสื้อยืดกับกระโปรง (มม. จากพื้น): ปั้นในท่าแขนห้อยทำงาน แล้วกลับไปท่าตั้งต้น จะได้รอยพับสวยในท่าที่ใช้จริง"""
+"""เสื้อยืดกับกระโปรง (มม. จากพื้น): ปั้นในท่าแขนกาง ๆ แล้วกลับไปท่าตั้งต้น จะได้รอยพับสวยในท่าที่ใช้จริง"""
 import numpy as np
 import bmesh
 from lib import mesh_obj, bpy
@@ -8,58 +8,139 @@ from ink_head import on_surface, ribbon_on
 from ink_hand import _bez, sstep
 
 SHm = V(152, 6, 1300)
-D = nrm(V(.34, -.24, -.91))            # ทิศต้นแขนในท่าที่ปั้น
-HEM = 142.                             # ความยาวแขนเสื้อ
-TEE = np.array([(840, 0, 4, 168, 117), (900, 0, 4, 160, 111), (960, 0, 4, 149, 103), (1020, 0, 4, 139, 97), (1080, 0, 3, 137, 95), (1140, 0, 0, 142, 99), (1190, 0, -2, 146, 101), (1235, 0, 2, 143, 97), (1275, 0, 8, 128, 84), (1305, 0, 12, 104, 70), (1335, 0, 16, 82, 61), (1370, 0, 20, 62, 52)], float)
-
-# รอยพับ: (จุดเริ่ม, จุดจบ, สูง, กว้าง, ด้านที่เป็นร่อง)
-FOLD = [((132, -44, 1246), (74, -108, 1204), 5, 12, 1), ((138, -30, 1214), (88, -100, 1118), 6, 13, 1), ((126, -50, 1096), (58, -98, 1030), 6, 14, 1), ((136, -26, 1040), (66, -104, 972), 7, 14, 1), ((58, -108, 1166), (50, -98, 1010), 4, 14, 1), ((104, -84, 978), (112, -96, 872), 7, 14, -1), ((44, -104, 962), (52, -112, 862), 5, 15, 1),
-        ((134, 40, 1240), (86, 92, 1180), 5, 13, -1), ((130, 52, 1080), (60, 98, 1020), 6, 15, -1), ((118, 78, 980), (110, 96, 870), 7, 15, 1)]
-FOLD = [(V(*a), V(*b), h, r, s) for a, b, h, r, s in FOLD]
-FOLDS = FOLD + [(a * V(-1, 1, 1) + V(3, 0, 9), b * V(-1, 1, 1) + V(-7, 0, -8), h * .92, r, -s) for a, b, h, r, s in FOLD]
-
-
+D = nrm(V(.50, -.30, -.81))            # ทิศต้นแขนในท่าที่ปั้น (ท่ากลาง ๆ ระหว่างแขนห้อยกับแขนทำงาน)
+HEM = 156.                             # ความยาวแขนเสื้อ
+# ลำตัวเสื้อ (ความสูง, กลาง x, กลาง y, ครึ่งกว้าง, ครึ่งหนา): หลังบนโค้ง เอวคอด สะโพกผาย มองข้างเป็นเส้นตัวเอส
+TEE = np.array([(836, 0, 7, 166, 121), (890, 0, 5, 154, 111), (945, 0, 1, 139, 97), (1000, 0, -3, 128, 87), (1055, 0, -3, 127, 87), (1110, 0, 0, 133, 94), (1165, 0, 3, 140, 101), (1215, 0, 6, 141, 101), (1255, 0, 10, 131, 91), (1290, 0, 14, 110, 76), (1322, 0, 17, 86, 63), (1350, 0, 19, 70, 56), (1378, 0, 21, 60, 51)], float)
+# ผู้ชาย: อกหนา เอวตรง พุงนิด ๆ (เหนือไหล่เท่ากัน คอเสื้อจึงใช้ร่วมกันได้)
+TEE_M = np.array([(836, 0, 4, 164, 124), (890, 0, 1, 157, 121), (945, 0, -4, 151, 116), (1000, 0, -5, 147, 110), (1055, 0, -3, 146, 107), (1110, 0, 0, 149, 107), (1165, 0, 3, 153, 109), (1215, 0, 6, 150, 106), (1255, 0, 10, 136, 94), (1290, 0, 14, 112, 77), (1322, 0, 17, 86, 63), (1350, 0, 19, 70, 56), (1378, 0, 21, 60, 51)], float)
 BUST = True                            # ผู้ชาย: ปิด
+RIB = 13.                              # ความกว้างกุ๊นคอ
+
+
+def body_sdf(P):
+    """ลำตัว + ไหล่ลาด (ไม่รวมแขนเสื้อ)"""
+    Q = np.abs(P) * V(1, 0, 0) + P * V(0, 1, 1)
+    d = loft(P, TEE if BUST else TEE_M, 2)
+    if BUST:
+        d = smin(d, ellip(Q, (55, -56, 1184), (52, 45, 50)), 44)
+        d = smin(d, rcone(Q, V(48, -58, 1158), V(40, -42, 985), 37, 41), 70)          # ผ้าทิ้งตัวจากอกลงมา มีร่องตื้น ๆ กลางตัว
+    else:
+        d = smin(d, ellip(Q, (60, -30, 1206), (74, 66, 72)), 40) - 1
+    d = smin(d, ellip(Q, (66, 58, 1206), (56, 50, 76)), 34)                             # สะบัก
+    d = d + 4.5 * np.exp(-(P[:, 0] / 30) ** 2) * sstep(20, 60, P[:, 1]) * sstep(955, 1040, P[:, 2]) * (1 - sstep(1230, 1300, P[:, 2]))      # ร่องสันหลัง
+    return smin(d, rcone(Q, V(50, 16, 1327), V(140, 7, 1272), 33, 35), 32)
+
+
+def sleeve_sdf(P):
+    """แขนเสื้อหลวม บานที่ปลาย ผ้าถ่วงลงไปทางหลัง"""
+    Q = np.abs(P) * V(1, 0, 0) + P * V(0, 1, 1)
+    return rcone(Q, SHm + D * 42 + V(-3, 0, 1), SHm + D * 184 + V(3, 5, 0), 37.5, 63, V(.5, .8, 0), .92)
 
 
 def tee_base(P):
-    Q = np.abs(P) * V(1, 0, 0) + P * V(0, 1, 1)
-    d = loft(P, TEE, 2)
-    d = smin(d, ellip(Q, (56, -58, 1194), (54, 42, 48)), 46) if BUST else smin(d, ellip(Q, (60, -30, 1206), (74, 62, 74)), 40) - 3
-    d = smin(d, rcone(Q, V(54, 13, 1323), V(136, 8, 1294), 33, 34), 26)
-    sl = rcone(Q, SHm + D * 10, SHm + D * 175, 41, 59, V(.5, .8, 0), .94)
-    d = smin(d, sl, 20)
-    return d
+    return smin(body_sdf(P), sleeve_sdf(P), 26)
+
+
+# รอยพับ (ครึ่งซ้ายของตัวละคร): จุดตามแนวพับ, สูง, กว้างต้น, กว้างปลาย, ร่องอยู่ด้านไหน, ความหนาเส้นหมึก (0 = ไม่วาด)
+FOLD = [
+    ([(126, -62, 1238), (102, -90, 1228), (62, -106, 1216)], 5.5, 7, 15, 1, 0),
+    ([(134, -46, 1192), (112, -84, 1168), (78, -108, 1130)], 7.0, 8, 18, 1, 1.5),
+    ([(136, -24, 1160), (120, -66, 1106), (92, -92, 1040), (60, -98, 984)], 8.0, 9, 24, 1, 1.4),
+    ([(66, -112, 1150), (64, -102, 1070), (72, -98, 985), (80, -106, 880)], 6.5, 14, 27, -1, 0),
+    ([(120, -34, 1052), (106, -66, 1034), (76, -86, 1028)], 5.0, 9, 17, 1, 0),
+    ([(122, -34, 996), (106, -72, 980), (72, -92, 960)], 6.5, 10, 20, 1, 1.4),
+    ([(134, -36, 965), (126, -66, 912), (122, -76, 858)], 5.5, 15, 26, -1, 0),
+    # หลัง
+    ([(130, 64, 1222), (104, 94, 1204), (60, 110, 1180)], 6.0, 8, 17, -1, 0),
+    ([(132, 46, 1158), (110, 86, 1106), (68, 96, 1052)], 7.5, 9, 22, -1, 1.4),
+    ([(84, 104, 1160), (80, 90, 1070), (88, 86, 990), (96, 106, 870)], 7.5, 16, 28, 1, 0),
+    ([(120, 38, 1026), (98, 70, 1006), (52, 84, 998)], 5.5, 10, 19, -1, 1.3),
+    ([(40, 104, 1080), (34, 86, 1000), (42, 112, 870)], 5.5, 15, 26, -1, 0),
+]
+_FC = {}
+
+
+def folds():
+    """แนวพับบนผิวจริงสองข้าง (ข้างขวาเลื่อนและเบากว่านิดหน่อย ไม่ให้เหมือนกระจก) -> [(จุด, ทิศขวาง, ปกติ, สูง, กว้าง, ด้าน, หมึก)]"""
+    if BUST in _FC:
+        return _FC[BUST]
+    out = []
+    for sd in (1, -1):
+        for i, (pts, h, w0, w1, side, ink) in enumerate(FOLD):
+            if not BUST and i == 3:
+                continue
+            q = [V(*p) for p in pts]
+            if sd < 0:
+                q = [p + V(4 * np.sin(i * 2.1), 0, 11 * np.cos(i * 1.7)) for p in q]
+                h = h * (.82 + .2 * np.sin(i * 3.3) ** 2)
+            c = _bez([p * V(sd, 1, 1) for p in q], 18)
+            for _ in range(30):
+                c = c - grad(tee_base, c, 1.) * np.clip(tee_base(c), -5, 5)[:, None] * .7
+            N = grad(tee_base, c, 2.)
+            T = nrm(np.gradient(c, axis=0))
+            S = nrm(np.cross(T, N)) * (side * sd)
+            out.append((c, S, N, h, np.linspace(w0, w1, len(c)), side, ink))
+    _FC[BUST] = out
+    return out
+
+
+def _fold(P, c, S, N, h, w):
+    """ความนูนของรอยพับหนึ่งเส้นที่จุด P: สันมนลาดด้านหนึ่ง ชันลงร่องอีกด้าน จางที่ปลายทั้งสอง"""
+    o = np.zeros(len(P))
+    r = w.max() * 3
+    lo, hi = c.min(0) - r, c.max(0) + r
+    m = np.nonzero(((P > lo) & (P < hi)).all(1))[0]
+    if not len(m):
+        return o
+    X = P[m]
+    A, B = c[:-1], c[1:]
+    ab = B - A
+    L2 = (ab * ab).sum(1)
+    best, k, tt = np.full(len(X), 1e9), np.zeros(len(X), int), np.zeros(len(X))
+    for i in range(len(A)):
+        t = np.clip((X - A[i]) @ ab[i] / L2[i], 0, 1)
+        d = ((X - A[i] - t[:, None] * ab[i]) ** 2).sum(1)
+        b = d < best
+        best[b], k[b], tt[b] = d[b], i, t[b]
+    u = (k + tt) / len(A)
+    g = lambda Z: Z[k] * (1 - tt)[:, None] + Z[k + 1] * tt[:, None]
+    q, s, n = X - g(c), g(S), g(N)
+    ww = w[k] * (1 - tt) + w[k + 1] * tt
+    x, z = (q * s).sum(1) / ww, (q * n).sum(1)
+    al = np.sqrt(np.maximum(best - (q * s).sum(1) ** 2 - z ** 2, 0)) / ww                 # เลยปลายเส้นออกไป
+    e = np.sin(np.pi * np.clip(u * .86 + .10, 0, 1)) ** .75 * np.exp(-al ** 2) * np.exp(-(z / 26) ** 2)
+    o[m] = h * e * (np.exp(-(np.where(x > 0, x * 1.5, x * .82)) ** 2) - .62 * np.exp(-((x - 1.18) / .50) ** 2))
+    return o
 
 
 def tee_sdf(P):
     d = tee_base(P)
-    for A, B, h, r, s in FOLDS:
-        ab = B - A
-        L2 = ab @ ab
-        t = np.clip((P - A) @ ab / L2, 0, 1)
-        q = P - A - t[:, None] * ab
-        k = h * np.sin(np.pi * np.clip(t * .88 + .06, 0, 1)) ** .8
-        o = nrm(np.cross(ab, V(0, 1 if (A + B)[1] > 0 else -1, 0))) * s
-        d = d - k * np.exp(-(q * q).sum(1) / r ** 2)
-        g = q - o * r * 1.25
-        d = d + .9 * k * np.exp(-(g * g).sum(1) / (r * .62) ** 2)
-    # รอยย่นแขนเสื้อ
-    Q = np.abs(P) * V(1, 0, 0) + P * V(0, 1, 1)
-    s = (Q - SHm) @ D
+    near = np.nonzero(np.abs(d) < 40)[0]
+    X, o = P[near], np.zeros(len(near))
+    for c, S, N, h, w, side, ink in folds():
+        o = o + _fold(X, c, S, N, h, w)
+    # แขนเสื้อ: จีบเฉียงจากรักแร้ลงไปที่ชาย
+    Q = np.abs(X) * V(1, 0, 0) + X * V(0, 1, 1)
+    q = Q - SHm
+    s = q @ D
     x = nrm(np.cross(D, V(0, 1, 0)))
     y = np.cross(D, x)
-    ph = np.arctan2((Q - SHm) @ y, (Q - SHm) @ x)
-    on = sstep(30, 90, s) * sstep(118, 160, Q[:, 0])
-    d = d - on * (3.0 * np.exp(-((ph - 1.0 + .003 * s) / .20) ** 2) + 2.6 * np.exp(-((ph + 1.4 - .004 * s) / .22) ** 2) - 2.2 * np.exp(-((ph - .62 + .003 * s) / .13) ** 2))
-    # ผ้ากระจายเป็นลอนที่ชาย
-    a = np.arctan2(P[:, 0], -P[:, 1])
-    return d - 3.0 * (1 - sstep(850, 960, P[:, 2])) * np.sin(a * 7 + .6)
+    ph = np.arctan2(q @ y, q @ x)
+    on = sstep(18, 80, s) * sstep(-10, 14, body_sdf(X) - sleeve_sdf(X))
+    rid = lambda c, w, side: np.exp(-(np.where((ph - c) * side > 0, (ph - c) / w * 1.5, (ph - c) / w * .85)) ** 2) - .6 * np.exp(-(((ph - c) * side / w - 1.2) / .5) ** 2)
+    o = o + on * (6.0 * rid(1.25 - .0042 * s, .27, 1) + 5.0 * rid(-1.10 + .0036 * s, .27, -1) + 4.5 * rid(2.45 - .002 * s, .25, 1) + 4.0 * rid(-2.35 + .001 * s, .24, -1))
+    # ชายเสื้อเป็นลอนกว้าง ๆ
+    a = np.arctan2(X[:, 0], -X[:, 1])
+    o = o + (1 - sstep(852, 985, X[:, 2])) * (5.0 * np.sin(a * 5 + .9) + 3.0 * np.sin(a * 8 + 2.2))
+    o = o + 1.5 * sstep(-RIB - 1.6, -RIB + .8, collar(X))                              # กุ๊นคอหนากว่าผ้านิดหน่อย
+    d[near] -= o
+    return d
 
 
 def collar(P):
-    """> 0 = เหนือคอเสื้อ (ตัดทิ้ง)"""
-    return (P[:, 2] - 1328) - (P[:, 1] + 50) * .30 - 10 * np.clip(np.abs(P[:, 0]) / 80, 0, 1.2) ** 2
+    """> 0 = เหนือคอเสื้อ (ตัดทิ้ง)  คอกลมกว้าง เห็นไหปลาร้า"""
+    return (P[:, 2] - 1317) - (P[:, 1] + 50) * .34 - 9 * np.clip(np.abs(P[:, 0]) / 82, 0, 1.2) ** 2
 
 
 def bisect(v, f, co, no, sel):
@@ -137,13 +218,12 @@ def tee_weights(P):
     s, h = sstep(1040, 1150, z), sstep(900, 1030, z)
     body = {'chest': s, 'spine': h * (1 - s), 'hips': 1 - h}
     arm = 0
+    on = sstep(-13, 13, body_sdf(P) - sleeve_sdf(P))          # ผิวเป็นของแขนเสื้อหรือของลำตัว (ดูว่าใกล้ทรงไหนกว่า)
     for sd, S in ((1, '_L'), (-1, '_R')):
-        m = V(sd, 1, 1)
-        q = P * m - SHm
-        t = q @ D
-        r = np.linalg.norm(q - t[:, None] * D, axis=1)
-        w = sstep(-34, 46, t + .35 * (q[:, 0])) * (1 - sstep(58, 96, r)) * sstep(92, 142, P[:, 0] * sd + np.maximum(0, t - 30) * .9)
-        cl = sstep(50, 130, P[:, 0] * sd) * sstep(1235, 1310, z) * .55 * (1 - w)
+        q = P * V(sd, 1, 1) - SHm
+        me = P[:, 0] * sd > 0
+        w = sstep(-26, 58, q @ D) * on * me
+        cl = sstep(50, 130, P[:, 0] * sd) * sstep(1225, 1305, z) * .55 * (1 - w)
         W['slv' + S], W['clav' + S] = w, cl
         arm = arm + w + cl
     for k, w in body.items():
@@ -170,76 +250,88 @@ def unpose(P, N, W):
     return Q, nrm(np.einsum('nji,nj->ni', U_ @ Vt, N))
 
 
+def pen(path, w, lift=.35, f=None, pad=3.0):
+    """เส้นวาดบนผ้า: แถบกว้างคงที่ uv.x = ระยะจากกลางเส้น (มม.), uv.y = ครึ่งความหนาหมึก  เชดเดอร์วาดเส้นเองให้คมเต็มเส้นทุกระยะกล้อง"""
+    q, n, ff = ribbon_on(f or tee_sdf, path, pad * 2, lift, True)
+    m = len(path)
+    w = np.broadcast_to(w, m) * .5
+    return q, n, ff, np.c_[np.r_[np.full(m, pad), np.full(m, -pad)], np.r_[w, w]]
+
+
 def tee(dec, step=3.0):
     """dec = ตัวลดจำนวนสามเหลี่ยม -> dict"""
-    v, t = sdf_mesh(tee_sdf, (-275, -165, 800), (275, 165, 1400), step)
-    v, t = dec(v, t, .22)
+    v, t = sdf_mesh(tee_sdf, (-300, -170, 800), (300, 170, 1400), step)
+    v, t = dec(v, t, .24)
     v = project(tee_sdf, v, it=3, maxd=3)
     v, t = levelcut(v, t, collar)
     v, t = levelcut(v, t, lambda P: 862 - P[:, 2])
 
     def cuff(P):
         q = np.abs(P) * V(1, 0, 0) + P * V(0, 1, 1) - SHm
-        k = q @ D
-        return np.where((np.abs(P[:, 0]) > 140) & (P[:, 2] > 1040) & (np.linalg.norm(q - k[:, None] * D, axis=1) < 70), k - HEM, -1.)      # เฉพาะปลายแขนเสื้อ
+        return np.where(sleeve_sdf(P) < body_sdf(P) - 3, q @ D - HEM, -1.)      # เฉพาะปลายแขนเสื้อ
     v, t = levelcut(v, t, cuff)
-    N = nrm(grad(tee_sdf, v, 5.) * .45 + grad(tee_sdf, v, 14.) * .55)      # เงาเป็นแผ่นใหญ่สะอาด
-    ao = np.clip(cavity(tee_base, v, grad(tee_base, v, 2.), (8, 18, 34)) * 1.35 + .12, 0, 1)
     W = H.smooth_weights(tee_weights(v), t, len(v), 26)
     from scipy.spatial import cKDTree
     tree = cKDTree(v)
     keys = list(W)
     X0 = np.stack([W[k] for k in keys], 1)
-    PP, NN, FF, XX = [v], [N], [t], [X0]
-    AA = [np.c_[np.zeros(len(v)), ao, np.zeros(len(v)), np.ones(len(v))]]
-    base = len(v)
-    S = []
-    # ตะเข็บคอ แขน ชาย
+
+    def near(q):
+        d, i = tree.query(q, 3)
+        k = 1 / np.maximum(d, .2) ** 2
+        k /= k.sum(1, keepdims=True)
+        return (X0[i] * k[..., None]).sum(1)
+    parts = []
+    shade = lambda q: nrm(grad(tee_sdf, q, 5.) * .5 + grad(tee_sdf, q, 13.) * .5)      # เงาเป็นแผ่นใหญ่สะอาด
+    occ = lambda q: np.clip(cavity(tee_sdf, q, shade(q), (9, 20, 38)) * 1.25 + .10, 0, 1)
+    for g, code in ((lambda P: collar(P) + RIB, .5), (lambda P: -collar(P) - RIB, .72)):      # ตัวเสื้อ, กุ๊นคอ (คนละรหัส = มีเส้นคั่นเอง)
+        q, f = levelcut(v, t, g)
+        n = len(q)
+        parts.append((q, shade(q), f, np.zeros((n, 2)), np.tile([code, .5, 0, 1.], (n, 1)), np.c_[np.zeros(n), occ(q), np.zeros(n), np.ones(n)]))
+    L = []                                                      # (จุด, หนา มม., เข้ม: 1 = รอยยับ .5 = ตะเข็บ)
+    tap = lambda n, w: w * np.sin(np.pi * np.clip(np.linspace(0, 1, n) * .80 + .16, 0, 1)) ** .9
+    for c, S, N, h, w, side, ink in folds():
+        if ink:
+            i = slice(0, 13)
+            L.append((c[i] + S[i] * 1.15 * w[i, None], tap(13, ink), 1.))
     a = np.linspace(0, 2 * np.pi, 90)
-    ring = np.c_[np.sin(a) * 78, 12 - np.cos(a) * 66, np.full(90, 1330.)]
-    for off in (13.5,):
-        r = ring.copy()
-        for _ in range(60):
-            r[:, 2] -= np.clip(collar(r) + off, -4, 4) * .5
-            r -= grad(tee_sdf, r, 2.) * np.clip(tee_sdf(r), -4, 4)[:, None] * .7
-        S.append((r, .95, True))
     x = nrm(np.cross(D, V(0, 1, 0)))
     y = np.cross(D, x)
     for sd in (1, -1):
         m = V(sd, 1, 1)
-        c = SHm + D * (HEM - 14)
-        S.append(((c + np.cos(a)[:, None] * x * 58 + np.sin(a)[:, None] * y * 58) * m, .85, True))
-        # เส้นยับสำคัญ
-        for p, w in (([V(140, -36, 1238), V(118, -72, 1222), V(92, -98, 1196)], 1.25), ([V(142, -20, 1196), V(120, -70, 1160), V(96, -92, 1118)], 1.1), ([V(118, -58, 1088), V(98, -84, 1062), V(66, -94, 1040)], 1.0), ([V(130, -26, 1022), V(108, -76, 996), V(80, -98, 976)], 1.1), ([V(46, -110, 1140), V(40, -100, 1090), V(42, -96, 1034)], .8)):
-            j = V(0, 0, 0) if sd > 0 else V(-5, 0, 9)
-            S.append((_bez([(q + j) * m for q in p], 18), w, False))
-        S.append((_bez([(SHm + D * 30 + V(-4, -40, 0)) * m, (SHm + D * 70 + V(0, -52, 0)) * m, (SHm + D * 112 + V(4, -50, 0)) * m], 14), 1.0, False))
-        S.append((_bez([V(128, -20, 1326) * m, V(146, -30, 1300) * m, V(150, -44, 1262) * m], 16), .8, False))
-    S.append((np.c_[np.sin(a) * 164, 4 - np.cos(a) * 113, np.full(90, 876.)], .85, True))
-    for path, w, flat in S:
-        q, n, f = ribbon_on(tee_sdf, path, w, .35, flat)
-        d, i = tree.query(q, 3)
-        k = 1 / np.maximum(d, .2) ** 2
-        k /= k.sum(1, keepdims=True)
-        PP.append(q), NN.append(n), FF.append(f + base), XX.append((X0[i] * k[..., None]).sum(1)), AA.append(np.tile([0, 1, 1, 1.], (len(q), 1)))
-        base += len(q)
-    P, N, F, X, A = (np.concatenate(z) for z in (PP, NN, FF, XX, AA))
+        c = SHm + D * (HEM - 13)
+        L.append(((c + np.cos(a)[:, None] * x * 62 + np.sin(a)[:, None] * y * 62) * m, .9, .5))
+        L.append((_bez([V(156, -52, 1218) * m, V(172, -62, 1226) * m, V(192, -62, 1236) * m], 14), tap(14, 1.5), 1.))      # รอยยับจากรักแร้ขึ้นไปบนแขนเสื้อ
+        L.append((_bez([V(164, -46, 1196) * m, V(184, -62, 1196) * m, V(208, -70, 1200) * m], 14), tap(14, 1.3), 1.))
+        L.append((_bez([V(141, -52, 1236) * m, V(150, -44, 1290) * m, V(148, 0, 1322) * m, V(146, 40, 1290) * m, V(140, 52, 1244) * m], 26), tap(26, .9), .5))
+    L.append((np.c_[np.sin(a) * 160, 4 - np.cos(a) * 113, np.full(90, 876.)], .9, .5))
+    for path, w, dark in L:
+        q, _, f, uv = pen(path, w)
+        n = len(q)
+        parts.append((q, shade(q), f, uv, np.tile([.5, .5, 0, 1.], (n, 1)), np.c_[np.zeros(n), occ(q), np.ones(n), np.full(n, dark)]))      # แสงเงาบนแถบ = เนื้อผ้ารอบ ๆ มองไม่เห็นขอบแถบ
+    b, F = 0, []
+    for q in parts:
+        F.append(q[2] + b)
+        b += len(q[0])
+    P, N, uv, R, A = (np.concatenate([q[i] for q in parts]) for i in (0, 1, 3, 4, 5))
+    X = near(P)
     W = {k: X[:, i] for i, k in enumerate(keys)}
-    # รักแร้: ผ้าสองชั้นเกือบชนกัน ลดน้ำหนักเส้นไม่ให้เป็นรอยขีดรุ่ย
-    q = (np.abs(P) * V(1, 0, 0) + P * V(0, 1, 1) - V(140, -22, 1172)) * V(1, .8, .62)
-    lw = np.where(A[:, 2] > .5, .12, 1.) * (.02 + .98 * sstep(34, 74, np.linalg.norm(q, axis=1)))
+    R[:, 3] = .5                          # < .93 = มีแต่เส้นขอบกับเส้นที่วาดไว้ ไม่มีขีดหมึกจากรอยพับ (toon.js: PIT)
     P, N = unpose(P, N, W)
-    return dict(P=P, N=N, F=F, uv=np.zeros((len(P), 2)), R=np.c_[np.full((len(P), 2), .5), np.zeros(len(P)), lw], A=A, W=W)
+    return dict(P=P, N=N, F=np.concatenate(F), uv=uv, R=R, A=A, W=W)
 
 
-SK = np.array([(250, 0, 8, 236, 214), (420, 0, 8, 224, 196), (640, 0, 6, 200, 160), (780, 0, 5, 176, 130), (860, 0, 5, 154, 110), (910, 0, 5, 140, 98), (960, 0, 5, 134, 94)], float)
+SK = np.array([(250, 0, 10, 238, 216), (420, 0, 10, 226, 200), (600, 0, 9, 206, 172), (740, 0, 8, 182, 138), (820, 0, 7, 164, 116), (870, 0, 5, 148, 103), (915, 0, 2, 132, 91), (960, 0, -1, 121, 82)], float)
 
 
 def skirt_sdf(P):
+    """กระโปรงย้วย: จีบกว้างแคบไม่เท่ากัน ลึกขึ้นเรื่อย ๆ จากเอวลงชาย"""
     d = loft(P, SK, 2)
-    a = np.arctan2(P[:, 0], -P[:, 1])
-    k = 1 - sstep(520, 900, P[:, 2])
-    return d - (13 * k + 1.2) * (np.abs(np.sin(a * 6.5 + .3 * np.sin(P[:, 2] / 120))) ** .7 - .5)
+    a, z = np.arctan2(P[:, 0], -P[:, 1]), P[:, 2]
+    k = 1 - sstep(480, 890, z)
+    u = a + .16 * np.sin(2 * a + 1.1) + .05 * np.sin(z / 130 + a * 3)
+    w = np.abs(np.sin(u * 5.5 + .25)) ** .75 - .52
+    return d - (17 * k + 2.0) * w - 5 * k * np.sin(u * 3 + 2.0) - 1.6 * (1 - k) * np.sin(u * 23)
 
 
 def skirt(dec):
@@ -247,13 +339,13 @@ def skirt(dec):
     v, t = dec(v, t, .25)
     v, t = levelcut(v, t, lambda P: 290 - P[:, 2])
     v, t = levelcut(v, t, lambda P: P[:, 2] - 945)
-    N = grad(skirt_sdf, v, 5.)
-    z = P = None
+    N = nrm(grad(skirt_sdf, v, 6.) * .5 + grad(skirt_sdf, v, 15.) * .5)
+    ao = np.clip(cavity(skirt_sdf, v, N, (9, 20, 38)) * 1.2 + .1, 0, 1)
     h = sstep(560, 860, v[:, 2])
     s = sstep(-90, 90, v[:, 0])
     W = {'hips': .25 + .75 * h, 'leg_L': (.75 - .75 * h) * s, 'leg_R': (.75 - .75 * h) * (1 - s)}
     n = len(v)
-    return dict(P=v, N=N, F=t, uv=np.zeros((n, 2)), R=np.tile([.5, .5, 0, 1.], (n, 1)), A=np.tile([0, 1, 0, 1.], (n, 1)), W=W)
+    return dict(P=v, N=N, F=t, uv=np.zeros((n, 2)), R=np.tile([.5, .5, 0, 1.], (n, 1)), A=np.c_[np.zeros(n), ao, np.zeros(n), np.ones(n)], W=W)
 
 
 def legs(dec):

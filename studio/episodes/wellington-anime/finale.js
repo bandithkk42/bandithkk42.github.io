@@ -67,7 +67,7 @@ export const finale = [
     id: 'bake', name: 'อบจนเหลืองทอง', dur: 4, speed: 1.2, set: 'kitchen',
     act(S, t) {
       const b = smooth(seg(t, .3, 3.4)); welly(S, OV, b); ovenFire(S, t * 1.4); fireGlow(S, t * 1.6, .62); S.fx.steam(t * 1.5, [-1.98, .93, 1.02], { n: 10, r: .09, rise: .20, size: .026, alpha: .16 * b }); if (b > .3) S.fx.sizzle(t, [-1.98, .815, 1.02], .11, .5 * b, { h: .02, color: [1, .86, .5] });
-      S.shadowBox([-1.98, .95, 1.02], .40); S.light([.60, 1, .62]);
+      S.shadowBox([-1.98, .95, 1.02], .40); S.light([1, .9, .6]);
     },
     cams: [[0, (S, t, l) => { S.R.look.soft = 1.5; return S.camera([-1.56 - .05 * l / 4, 1.095, 1.165], [-2.005, .885, 1.01], 44 - 1.2 * l, { hand: .2 }); }]],
     cues: [[0, 'n_fire', { dur: 4, gain: 1.6 }], [1.2, 'n_sizzle', { dur: 2.8, gain: .22 }], [1.8, 'n_crackle', { dur: 2.2, gain: .8 }]],
@@ -79,7 +79,7 @@ export const finale = [
       const up = E.io(seg(t, 3.1, 3.7)), a = t * 4.2, R = .052 * (1 - up), w = [R * Math.cos(a) - .015 * up, R * Math.sin(a) + .010 * up], sp = A.aimTool(S.prop('spoon'), [PAN[0] + w[0], INPAN + .012 + .105 * up, PAN[2] + w[1]], [-.68, .62, -.40], .104, lerp(0, 0, up)); S.grab(h, 'R', sp, 'spoon', { pole: h.dir(-.8, -.5, -.3) }); rest(h, 'L', [-.22, TOP + .018, .36]);
       S.food.sauce('pan', [PAN[0], INPAN + .010, PAN[2]], .112, t, { tool: w, spin: 1.1 * (1 - .6 * up) });
       if (t > 3.3) { const s = sp.world(0, -.006, .098); S.food.stream('sc', [s.x, s.y, s.z], [s.x + .002, INPAN + .010, s.z], { r: .0040 * (1 - .55 * seg(t, 3.9, 4.5)), color: [.30, .095, .035], k0: 0, k1: seg(t, 3.3, 3.5), bow: 0 }); }
-      S.fx.steam(t, [PAN[0], INPAN + .04, PAN[2]], { n: 10, r: .08, rise: .34, size: .030, alpha: .20 }); S.shadowBox([-.45, 1.0, .40], .66); S.light([-.35, 1, .66]);
+      S.fx.steam(t, [PAN[0], INPAN + .04, PAN[2]], { n: 10, r: .08, rise: .34, size: .030, alpha: .20 }); S.shadowBox([-.45, 1.0, .40], .66); S.light([-.72, .9, .62]);
     },
     cams: [
       [0, (S, t, l) => front(S, [PAN[0] + .010, INPAN + .030, PAN[2]], { a: .22, d: .60, h: .52, fov: 36, push: .08, l: l / 2.2 })],
@@ -94,7 +94,7 @@ export const finale = [
       const n = 11, sh = t * 5.2, dx = .010 * Math.sin(sh); for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * .0135, l = Math.sqrt(Math.max(.1, 1 - (z / .092) ** 2)), top = i % 4 === 1; S.prop('asparagus', 'as' + i).at(PAN[0] + dx * (1 + .3 * hash(i, 3)) + (hash(i, 1) - .5) * .012, INPAN + .0055 + (top ? .010 : 0), PAN[2] + z + .003 * Math.sin(sh + i)).rot(sh * .5 + i, (i % 2 ? PI : 0) + (hash(i, 2) - .5) * .22, 0, 'YXZ').size(.92 * l + .10, 1.12, 1.12); }
       const a = t * 5.2, tp = [PAN[0] + .045 * Math.cos(a), INPAN + .020 + .010 * Math.sin(a * 2), PAN[2] + .03 * Math.sin(a)]; A.tongs(S, h, tp, [-.76, .58, -.34], .030 + .010 * Math.sin(a), { pole: h.dir(-.7, -.5, -.4) }); rest(h, 'L', [-.22, TOP + .018, .36]);
       S.fx.sprinkle(t, .9, 2.4, s => [PAN[0] + .05 * Math.sin(s * 5), INPAN + .30, PAN[2] + .03], { n: 110, spreadX: .05, spreadZ: .05, ground: () => INPAN + .016, fall: .30, kind: 'grain', color: [1, .99, .97], size: .0028 });
-      S.fx.sizzle(t, [PAN[0], INPAN + .006, PAN[2]], .10, 1, { h: .045 }); S.fx.steam(t, [PAN[0], INPAN + .03, PAN[2]], { n: 10, r: .08, rise: .32, size: .028, alpha: .18 }); S.shadowBox([-.45, 1.0, .40], .66); S.light([-.35, 1, .66]);
+      S.fx.sizzle(t, [PAN[0], INPAN + .006, PAN[2]], .10, 1, { h: .045 }); S.fx.steam(t, [PAN[0], INPAN + .03, PAN[2]], { n: 10, r: .08, rise: .32, size: .028, alpha: .18 }); S.shadowBox([-.45, 1.0, .40], .66); S.light([-.72, .9, .62]);
     },
     cams: [[0, (S, t, l) => front(S, [PAN[0] - .038, INPAN + .070, PAN[2]], { a: -.20, d: .68, h: .50, fov: 38, push: .10, l: l / 3.5 })]],
     cues: [[0, 'n_fire', { dur: 3.5, gain: .5 }], [0, 'n_sizzle', { dur: 3.5, gain: .75 }], [1.25, 'n_salt', { dur: 2.0, gain: .4 }], ...[.3, 1.5, 2.7].map((x, i) => [x, 'n_scrape', { gain: .35, rate: 1.1 + .05 * i }])],
@@ -105,12 +105,12 @@ export const finale = [
       if (t < 2.25) {
         const out = E.io(seg(t, .55, 1.75)), h = S.char('girl').at(SX, -.20 * (1 - E.io(seg(t, .9, 1.9))), OV[2], -PI / 2), tr = welly(S, [lerp(OV[0], -1.60, out), lerp(OV[1], .925, E.io(seg(t, 1.2, 1.9))), OV[2]], 1); h.body({ spine: [.26 - .14 * out, 0, 0], chest: [.20 - .10 * out, 0, 0], neck: [-.10, 0, 0], hz: .05 * (1 - out) }).lookAt([-1.75, .9, OV[2]], .85).face('happy');
         mitts(S, h, tr, { side: .152, along: .10 }); const r = E.io(seg(t, .05, .5)); if (r < 1) for (const q of ['L', 'R']) { const to = h.snap(q), k = q === 'L' ? 1 : -1; h.hand(q, { p: [-1.52, .98, OV[2] + k * .20], f: h.dir(-k * .1, -.2, 1), d: h.dir(-k * .8, -.5, 0), pose: 'mitt', anchor: 'grip' }).ease(q, to, 1 - r); }      // 0 = มือรออยู่หน้าเตา, 1 = จับถาด
-        ovenFire(S, t); fireGlow(S, t, .5); S.fx.steam(t, tr.world(0, .11, 0), { n: 14, r: .11, rise: .34, size: .032, alpha: .30 }); S.shadowBox([-1.65, 1.05, 1.02], .85); S.light([.35, 1, .55]);
+        ovenFire(S, t); fireGlow(S, t, .5); S.fx.steam(t, tr.world(0, .11, 0), { n: 14, r: .11, rise: .34, size: .032, alpha: .30 }); S.shadowBox([-1.65, 1.05, 1.02], .85); S.light([.69, .9, .55]);
       } else {
         const u = t - 2.25, dn = E.io(seg(u, .1, .85)), h = cook(S, { lean: .04 + .18 * dn * (1 - .55 * seg(u, 1.0, 1.45)), z: .04 + .05 * dn, look: [0, TOP + .10, .5], w: .7, face: faces(u, [[0, 'smile'], [.9, 'happy']]) }), p = [0, lerp(.99, TOP, dn), lerp(.42, .50, dn)], tr = welly(S, p, 1); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1; S.hold(h, q, S.prop('mitt_' + q + '2')); h.hand(q, { p: [k * .222, p[1] + .006, p[2] - .02], f: h.dir(-k * .22, -.10, 1), d: h.dir(-k * .80, .55, 0), pose: 'mitt', anchor: 'grip', pole: h.dir(k * .8, -.5, -.3) }); }
         // วางถาดแล้วยกสองมือขึ้นดีใจ
         if (u > 1.0) for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1, was = h.snap(q); h.hand(q, { p: h.local(k * .19, 1.31 + .010 * Math.sin(u * 5.5), .20), f: h.dir(k * .06, .98, .12), d: h.dir(-k * .40, 0, .90), pose: 'mitt', anchor: 'grip', pole: h.dir(k * .5, -.85, -.1) }).ease(q, was, E.io(seg(u, 1.0, 1.55))); }
-        { const k = E.io(seg(u, .9, 1.35)); h.body({ head: [-.04 * k, 0, .06 * k * Math.sin(u * 3)] }); } S.fx.steam(t, [p[0], p[1] + .12, p[2]], { n: 16, r: .11, rise: .42, size: .036, alpha: .26 }); S.shadowBox([0, .98, .36], .75); S.light([-.45, 1, .62]);
+        { const k = E.io(seg(u, .9, 1.35)); h.body({ head: [-.04 * k, 0, .06 * k * Math.sin(u * 3)] }); } S.fx.steam(t, [p[0], p[1] + .12, p[2]], { n: 16, r: .11, rise: .42, size: .036, alpha: .26 }); S.shadowBox([0, .98, .36], .75); S.light([-.85, .9, .6]);
       }
     },
     cams: [
@@ -121,7 +121,7 @@ export const finale = [
   },
   {
     id: 'slice', name: 'หั่น', dur: 6, speed: [[0, 1.35], [CUT, 1.15]], set: 'kitchen',
-    act(S, t) { table(S, t, { hide: ['stove'] }); slicing(S, t); S.shadowBox([0, .95, .42], .62); S.light([-.62, 1, .62]); },
+    act(S, t) { table(S, t, { hide: ['stove'] }); slicing(S, t); S.shadowBox([0, .95, .42], .62); S.light([-1, .9, .6]); },
     cams: [
       [0, (S, t, l) => front(S, [-.045, BT + .075, .45], { a: -.46, d: .80, h: .34, fov: 36, push: .08, l: l / CUT })],
       [CUT, (S, t, l) => front(S, [lerp(-.078, -.068, l / 2.3), BT + .040, .46], { a: -.52 + .10 * l / 2.3, d: .56, h: .30, fov: 37, push: .10, l: l / 2.3 })],
@@ -144,7 +144,7 @@ export const finale = [
         const pr = E.io(seg(t, 4.85, 5.1)) * (1 - E.io(seg(t, 6.6, 6.9))), x = lerp(-.035, .045, E.io(seg(t, 5.1, 6.5))), g = S.prop('gravy').at(x - .118, TOP + .098, .535); g.rot(.95 * pr, 1.35, 0, 'YXZ'); const sp = g.world(0, .062, .080); S.grab(h, 'R', g, 'gravy', { pole: h.dir(-.8, -.4, -.3) });
         S.food.stream('gravy', sp, [x + .010, TOP + .010, .528], { r: .0044, color: [.30, .095, .035], k0: seg(t, 6.5, 6.68), k1: seg(t, 5.05, 5.22), dir: [.5, 0, 0], bow: .012 });
       } else { const a = E.io(seg(t, 7.0, 7.55)), rl = E.io(seg(t, 7.95, 8.3)), k = seg(t, 7.6, 7.85), w = [P[0] - .020, P[1] + .112 + .05 * (1 - E.in(k)) + .08 * rl, P[2] - .042 - .06 * rl], p = U.mix3([-.20, TOP + .20, .44], w, a); h.hand('R', { p, f: h.dir(.34, -.74, .56), d: h.dir(.65, -.35, -.60), pose: rl > .2 ? ['dust', 'relax', rl] : 'dust', anchor: 'pinch3', pole: h.dir(-.8, -.3, -.3) }); if (t < 7.6) S.prop('thyme', 'gar2').at(p[0] - .030, p[1] - .010, p[2] + .010).rot(.12, .35, .06).size(.55); }
-      S.fx.steam(t, [P[0], P[1] + .08, P[2]], { n: 8, r: .06, rise: .26, size: .026, alpha: .18 * seg(t, 1.8, 2.6) }); S.shadowBox([0, .95, .42], .62); S.light([-.45, 1, .62]);
+      S.fx.steam(t, [P[0], P[1] + .08, P[2]], { n: 8, r: .06, rise: .26, size: .026, alpha: .18 * seg(t, 1.8, 2.6) }); S.shadowBox([0, .95, .42], .62); S.light([-.85, .9, .6]);
     },
     cams: [
       [0, (S, t) => eyes(S, [lerp(-.054, .014, E.io(seg(t, 3.0, 4.0))), TOP + .042, .455], 59)],      // เลื่อนตามไปเห็นหน่อไม้ฝรั่งเต็ม ๆ

@@ -8,7 +8,7 @@ const AWAY = [-.07, .06, -.42], IN = [[0, AWAY], [.60, [-.006, .078, -.030]], [1
 /** มือ (และแผ่นแฮมที่ถือ) ห่างจากที่วางเท่าไร ณ เวลา t: j = แผ่นที่เท่าไรของมือ, held = ยังถืออยู่ */
 const layAt = t => { let j = 0; while (j < LT.length - 1 && t >= LT[j] + .46) j++; const held = t < LT[j], o = held ? path(seg(t, LT[j] - .44, LT[j]), IN) : path(seg(t, LT[j] + .10, LT[j] + .46), OUT); return { j, held, o }; };
 const hams = (S, t, roll) => { const a = t === null ? null : layAt(t), it = []; for (let i = 0; i < 12; i++) { const j = i - LAY, q = ham(i); if (a && j > a.j) continue; if (a && j === a.j && a.held) q.lift = [...a.o, .020 * smooth(a.o[1] / .03)]; it.push(q); } S.food.slices('ham_slice', it, roll); };
-const base = (S, t, sb = [0, .95, .48]) => { table(S, t); S.shadowBox(sb, .66); S.light([-.45, 1, .62]); };
+const base = (S, t, sb = [0, .95, .48]) => { table(S, t); S.shadowBox(sb, .66); S.light([-.85, .9, .6]); };
 const PASTE = { w: .235, d: .300, colors: ['#4a2714', '#6f4122', '#96613a'] };
 
 export const wrap = [

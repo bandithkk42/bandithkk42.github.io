@@ -40,7 +40,7 @@ export const beef = [
       if (t < 2.45) { const w = E.io(seg(t, 0, .35)), x = .075 * Math.sin(t * 4.2); pinch(h, 'R', [lerp(-.16, x, w), BT + .215 + .012 * Math.sin(t * 26) * w, .470]); rest(h, 'L', [.205, BT + .038, .400]); }
       else if (t < 4.5) { const x = -.024 + .050 * Math.sin(t * 3.4); pinch(h, 'R', [x, BT + .150 + .010 * Math.sin(t * 26), .490]); rest(h, 'L', [.205, BT + .038, .400]); }
       else { const u = t - 4.5, k = Math.abs(Math.sin(u * 5.2)), n = Math.sin(u * 2.6), q = S.items.beef_raw; for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1; h.hand(s, { p: [m * (.062 + .012 * n), BC[1] + .049 + .030 * (1 - k) ** 1.5, .455 + .012 * m * n], f: h.dir(-m * .22, -.18, 1), d: h.dir(0, -1, -.22), pose: 'press', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); } q.size(1, 1 - .035 * k ** 6, 1); }
-      S.shadowBox([0, .95, .42], .62); S.light([-.45, 1, .62]);
+      S.shadowBox([0, .95, .42], .62); S.light([-.85, .9, .6]);
     },
     cams: [
       [0, (S, t, l) => front(S, [.01, BT + .105, .45], { a: .16, d: .84, h: .33, fov: 35, push: .08, l: l / 2.4 })],
@@ -60,7 +60,7 @@ export const beef = [
         const g = smooth(seg(t, 3.05, 4.6)), w = .06 * E.out(seg(t, 3.08, 3.40)) + .155 * g; if (t > 3.08) pool(S, 'oil', [lerp(at[0], PAN[0], g), INPAN - .001, lerp(at[2], PAN[2], g)], w, w, OIL); rest(h, 'L', [-.22, TOP + .018, .36]);
         S.fx.steam(t, [PAN[0], INPAN + .02, PAN[2]], { n: 6, r: .07, rise: .22, size: .024, alpha: .14 * seg(t, 3.8, 4.6) });
       }
-      S.shadowBox([-.45, .98, .42], .62); S.light([-.35, 1, .66]);
+      S.shadowBox([-.45, .98, .42], .62); S.light([-.72, .9, .62]);
     },
     cams: [
       [0, (S, t, l) => front(S, [STOVE[0] + .01, TOP + .125, STOVE[2]], { a: .30, d: .78, h: .30, fov: 36, push: .08, l: l / 2.4 })],
@@ -74,7 +74,7 @@ export const beef = [
       const sm = t >= 7.2, h = cook(S, { x: -.44, z: .05, look: sm ? null : [PC[0], PC[1] + .04, PC[2]], lean: sm ? .22 : .12, face: 'down' }); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); searing(S, t, h);
       if (t < 7.2) rest(h, 'L', [-.20, TOP + .018, .36]); if (t >= 5.3 && t < 7.2) rest(h, 'R', [-.72, TOP + .10, .20]);      // ตัดภาพแล้ววางที่คีบ ไม่ให้ปลายแวบเข้ามาที่มุมจอ
       if (sm) { const u = t - 7.2, s = pulse(u, .25, 1.35, .3), w = Math.sin(u * 5); h.body({ head: [.10 - .16 * s, -.05, 0], neck: [.10, 0, 0] }).face(faces(u, [[0, 'smell'], [1.3, 'smile']])); h.hand('L', { p: [-.40 + .04 * w, 1.13 + .02 * w, .36], f: h.dir(-.72, .30 + .16 * w, .35), d: h.dir(-.35, .15, -1), pose: 'relax', anchor: 'palm', pole: h.dir(.8, -.5, .1) }); rest(h, 'R', [-.74, TOP + .018, .34]); }
-      S.shadowBox([-.45, 1.0, .40], .68); S.light([-.35, 1, .66]);
+      S.shadowBox([-.45, 1.0, .40], .68); S.light([-.72, .9, .62]);
     },
     cams: [
       [0, (S, t, l) => front(S, [PC[0] + .015, PC[1] + .045, PC[2]], { a: .20, d: .74, h: .42, fov: 36, push: .10, l: l / 2.5 })],
@@ -91,7 +91,7 @@ export const beef = [
       const r = S.prop('ramekin').at(.165, BT, .555); S.food.decal('must', r.world(0, .025, 0), { w: .068, d: .068, color: [.66, .36, .04], opacity: 1, hard: .05, k: 1.42, nz: .2 });
       const a = t * 10.5, x = lerp(.100, -.100, k), th = .80 * Math.sin(a * .5), R = .050; let tip = [x + .010 * Math.sin(a), BC[1] + R * Math.cos(th), .47 + R * Math.sin(th)]; const dip = 1 - seg(t, .22, .5); if (dip > 0) tip = arc(tip, [.165, BT + .030, .555], .05, E.io(dip));
       const br = A.aimTool(S.prop('brush'), tip, [-.52, .70, -.48], .104, .3 * Math.sin(a * .5)); S.grab(h, 'R', br, 'brush', { pole: h.dir(-.7, -.5, -.4) });
-      rest(h, 'L', [.190, BT + .038, .395]); S.fx.steam(t, [0, BT + .09, .46], { n: 6, r: .07, rise: .22, size: .026, alpha: .16 }); S.shadowBox([0, .95, .42], .62); S.light([-.45, 1, .62]);
+      rest(h, 'L', [.190, BT + .038, .395]); S.fx.steam(t, [0, BT + .09, .46], { n: 6, r: .07, rise: .22, size: .026, alpha: .16 }); S.shadowBox([0, .95, .42], .62); S.light([-.85, .9, .6]);
     },
     cams: [
       [0, (S, t, l) => front(S, [.0, BT + .070, .46], { a: .16, d: .78, h: .34, fov: 35, push: .10, l: l / 2.4 })],

@@ -72,7 +72,11 @@ void main(){
   wp = instanceMatrix*wp;
 #endif
   wp = modelMatrix*wp; vN = normalize( transformedNormal ); vec3 nW = normalize( ( vec4( vN, 0. )*viewMatrix ).xyz );
-  vW = wp.xyz; wp.xyz += nW*uLift; vec4 mv = viewMatrix*wp; vV = mv.xyz; gl_Position = projectionMatrix*mv;
+  vW = wp.xyz; wp.xyz += nW*uLift; vec4 mv = viewMatrix*wp;
+#ifdef PEN
+  if( _paint.z > .75 ) mv.xyz *= 1.-PEN/max( length( mv.xyz ), .05 );      // เส้นวาดบนผิว: เลื่อนเข้าหากล้องนิดเดียว ไม่จมหายเป็นช่วง ๆ ใต้ผิวที่โค้ง
+#endif
+  vV = mv.xyz; gl_Position = projectionMatrix*mv;
   vS = uShadowM*vec4( vW+nW*uShadowK.w, 1. );
 }`;
 
@@ -85,7 +89,7 @@ uniform vec4 uClip;
 #endif
 in vec3 vN, vW, vV; in vec2 vU; in vec4 vP, vR, vS;
 float gSheen = 1., gGloss = 0., gWarm = 0.;
-uniform vec3 uBase, uShade, uDeep, uRid, uSun, uKey, uDark, uSunC, uAmbC, uBlush, uSpecC, uEmit; uniform float uTh, uSoft, uLineW, uCls, uAoK, uOp, uTime; uniform vec4 uSpec, uShadowK, uGobo; uniform float uSpecN; uniform vec3 uSpecA;
+uniform vec3 uBase, uShade, uDeep, uRid, uSun, uKey, uDark, uSunC, uAmbC, uBlush, uSpecC, uEmit; uniform float uTh, uSoft, uLineW, uCls, uAoK, uOp, uTime; uniform vec4 uSpec, uShadowK, uGobo, uForm; uniform float uSpecN; uniform vec3 uSpecA;
 uniform sampler2DShadow uShadow;
 #ifdef SPOT
 uniform mat4 uShadowM;
@@ -120,7 +124,7 @@ float shadowAt( float bk ){
   c.z -= uShadowK.z*bk; vec2 r = vec2( uShadowK.x*uShadowK.y );
   float s = texture( uShadow, vec3( c.xy+r*vec2( -.7,-.25 ), c.z ) )+texture( uShadow, vec3( c.xy+r*vec2( .25,-.7 ), c.z ) )+texture( uShadow, vec3( c.xy+r*vec2( .7,.25 ), c.z ) )+texture( uShadow, vec3( c.xy+r*vec2( -.25,.7 ), c.z ) );
   #ifdef SPOT
-  if( s > .9 ){      // จุดแสงเล็ก ๆ ที่ลอดช่องผม: รอบข้างมืดเกือบหมด = ลบทิ้ง (ไม่งั้นดูเหมือนหยดน้ำตาบนแก้ม)
+  if( s > .9 && vO.y > 1.425 ){      // (เฉพาะบนหน้า ไม่รวมคอ) จุดแสงเล็ก ๆ ที่ลอดช่องผม: รอบข้างมืดเกือบหมด = ลบทิ้ง (ไม่งั้นดูเหมือนหยดน้ำตาบนแก้ม)
     float q = SPOT*length( vec3( uShadowM[0][0], uShadowM[1][0], uShadowM[2][0] ) );
     for( int j=0;j<2;j++ ){ float k = 0.; for( int i=0;i<8;i++ ){ float a = .39+.7854*float( i ); k += texture( uShadow, vec3( c.xy+q*vec2( cos( a ), sin( a ) ), c.z ) ); } s *= smoothstep( 2.4, 3.5, k ); q *= .55; }
   }
@@ -195,8 +199,15 @@ void main(){
   userLm( c, reg, sub, n, sh );
   #endif
 #else
-  float sf = mix( .16, uSoft, wk ), lit = smoothstep( uTh-sf, uTh+sf, nl+( vP.g-1. )*uAoK ); lit = min( lit, sh );
+  float sf = mix( .16, uSoft, wk ), lv = nl+( vP.g-1. )*uAoK;
+  #ifdef FACE_TH
+  lv += FACE_TH*( 1.-vP.a )*step( vP.z, .75 );      // หน้า: ขอบเงาเลื่อนไปที่แก้มด้านไกล ไม่พาดกลางหน้า
+  #endif
+  float lit = smoothstep( uTh-sf, uTh+sf, lv ); lit = min( lit, sh );
   vec3 a = uBase*tex, b = uShade*tex;
+  // น้ำหนักแสงให้เห็นความกลม: ด้านสว่างไล่เข้าหาสีเงาตรงขอบเงาและตรงที่ผิวเลี้ยวหนีกล้อง ด้านเงาลึกลงเมื่อหันหนีแสงและในซอก (ขอบเงายังคมแบบวาด)
+  { float fr = 1.-max( dot( n, V ), 0. ), g1 = smoothstep( uTh, uTh+uForm.w, lv-.26*fr*fr ), nf = dot( n, normalize( vec3( -uSun.x*.45, .50, .78 ) ) );      // nf = แสงสะท้อนอ่อน ๆ ในเงา: เห็นรอยพับและความโค้งแม้หันหลังให้ไฟ
+    float g2 = clamp( 1.-smoothstep( -.15, .90, nf )+( 1.-vP.g )*.8, 0., 1. ); a = mix( mix( a, b, uForm.x ), a*( 1.+uForm.y ), g1 ); b *= mix( vec3( 1.+.10*uForm.z ), uDeep, g2*uForm.z ); }
   #ifdef BLUSH
   a = mix( a, a*uBlush, vP.r ); b = mix( b, b*uBlush, vP.r*.6 );
   #endif
@@ -232,18 +243,20 @@ export const newRegion = () => regionCode((rid = (rid + 37) % 1000));
 
 const col = c => c instanceof Color ? c.clone() : Array.isArray(c) ? new Color(c[0], c[1], c[2]) : new Color(c);
 
-/** สร้างวัสดุ  o: { base, shade | shadeK, map, th, soft, line, bg, spec:[แรง,ขอบ,นุ่ม,ความถี่ลายวาว (1/ม.)], specC, blush, matcap, matK, lm, uv1, emit, cut, glass, side, user(โค้ด GLSL), uniforms, lift, wrist, elbow(ระยะ |x| ของข้อมือกับข้อศอกในท่าตั้งต้น), pit([|x|, y] ของรักแร้เสื้อ), spot(รัศมีเมตร: ลบจุดแสงที่เล็กกว่านี้) } */
+/** น้ำหนักแสงของทุกวัสดุที่ไม่ได้ตั้งเอง: [ไล่เข้าหาเงา, สว่างขึ้นด้านรับแสง, เงาลึกลง, ช่วงไล่] */
+export const FORM = [.22, .03, .45, .85];
+/** สร้างวัสดุ  o: { form: น้ำหนักแสง (ดู FORM), deep: สีคูณในเงาลึก [r,g,b], base, shade | shadeK, map, th, soft, line, bg, spec:[แรง,ขอบ,นุ่ม,ความถี่ลายวาว (1/ม.)], specC, blush, matcap, matK, lm, uv1, emit, cut, glass, side, user(โค้ด GLSL), uniforms, lift, wrist, elbow(ระยะ |x| ของข้อมือกับข้อศอกในท่าตั้งต้น), pit([|x|, y] ของรักแร้เสื้อ), pen(เมตร: เส้นวาดบนผิวลอยเข้าหากล้องเท่านี้), faceTh(เลื่อนขอบเงาบนหน้า), spot(รัศมีเมตร: ลบจุดแสงที่เล็กกว่านี้) } */
 export function toon(o = {}) {
   const base = col(o.base ?? '#ffffff'), k = o.shadeK ?? [.60, .50, .52], shade = o.shade ? col(o.shade) : new Color(base.r * k[0], base.g * k[1], base.b * k[2]);
   const d = { SHADOW_LO: (o.shLo ?? .32).toFixed(3), SHADOW_HI: (o.shHi ?? .68).toFixed(3) };
   if (o.map) d.MAP = ''; if (o.cut) d.CUT = ''; if (o.spec) d.SPEC = ''; if (o.blush) d.BLUSH = ''; if (o.matcap) d.MATCAP = ''; if (o.lm) { d.LM = ''; d.UV1 = ''; } if (o.vl) d.VL = ''; if (o.lm2) d.LM2 = ''; if (o.uv1) d.UV1 = '';
   if (o.glass !== undefined) { d.GLASS = ''; d.GLASS_LINE = (o.glassLine ?? 1).toFixed(2); }
-  if (o.wrist) { d.WRIST = o.wrist.toFixed(4); d.ELBOW = (o.elbow ?? 0).toFixed(4); } if (o.spot) d.SPOT = o.spot.toFixed(4); if (o.pit) d.PIT = `vec2( ${o.pit.map(v => v.toFixed(4))} )`; if (o.rim) d.RIM = `vec2( ${o.rim.map(v => v.toFixed(4))} )`; if (o.alb) d.USER_ALB = ''; if (o.clip) { d.CLIP = ''; d.CLIP_P = o.clip === 2 ? 'abs( vO )' : 'vO'; }
+  if (o.wrist) { d.WRIST = o.wrist.toFixed(4); d.ELBOW = (o.elbow ?? 0).toFixed(4); } if (o.spot) d.SPOT = o.spot.toFixed(4); if (o.pit) d.PIT = `vec2( ${o.pit.map(v => v.toFixed(4))} )`; if (o.pen) d.PEN = o.pen.toFixed(5); if (o.faceTh) d.FACE_TH = o.faceTh.toFixed(3); if (o.rim) d.RIM = `vec2( ${o.rim.map(v => v.toFixed(4))} )`; if (o.alb) d.USER_ALB = ''; if (o.clip) { d.CLIP = ''; d.CLIP_P = o.clip === 2 ? 'abs( vO )' : 'vO'; }
   if (o.user) d[o.lm || o.vl ? 'USER_LM' : 'USER'] = '';
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('#include_user', (o.alb ?? '') + '\n' + (o.user ?? '')), defines: d, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vcol,
     uniforms: {
-      ...inkU, uBase: { value: base }, uShade: { value: shade }, uDeep: { value: col(o.deep ?? '#000000') }, uRid: { value: new Vector3() }, uTh: { value: o.th ?? .06 }, uSoft: { value: o.soft ?? .022 }, uLineW: { value: o.line ?? 1 }, uCls: { value: o.bg ? 0 : 1 }, uAoK: { value: o.aoK ?? .9 }, uOp: { value: o.glass ?? 1 },
+      ...inkU, uBase: { value: base }, uShade: { value: shade }, uDeep: { value: new Color(...(o.deep ?? [.74, .60, .62])) }, uForm: { value: new Vector4(...(o.form ?? FORM)) }, uRid: { value: new Vector3() }, uTh: { value: o.th ?? .06 }, uSoft: { value: o.soft ?? .022 }, uLineW: { value: o.line ?? 1 }, uCls: { value: o.bg ? 0 : 1 }, uAoK: { value: o.aoK ?? .9 }, uOp: { value: o.glass ?? 1 },
       uBlush: { value: col(o.blush ?? '#ffffff') }, uSpec: { value: new Vector4(...(o.spec ?? [0, 1, .01, 0])) }, uSpecC: { value: col(o.specC ?? '#ffffff') }, uSpecN: { value: o.specN ?? .10 }, uSpecA: { value: new Vector3(...(o.specA ?? [1, 1, 1])) }, uEmit: { value: col(o.emit ?? '#000000') }, uLift: { value: o.lift ?? 0 },
       uMap: { value: o.map ?? null }, uUvT: { value: o.map?.matrix ?? new THREE.Matrix3() }, uMat: { value: o.matcap ?? null }, uMatK: { value: new Vector3(...(o.matK ?? [1, 0, 1])) }, uLm: { value: null }, uLm2: { value: null }, uLmI: { value: 1 }, ...(o.uniforms ?? {}),
     },

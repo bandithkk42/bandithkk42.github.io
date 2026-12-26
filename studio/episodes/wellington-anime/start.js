@@ -20,7 +20,7 @@ export const start = [
     act(S, t) {
       table(S, t, { hide: ['stove', 'salt', 'pepper', 'red'] }); const dn = E.io(seg(t, .15, .95)), h = cook(S, { x: 0, z: .02, look: [0, TOP + .2, .45], w: .6, lean: .03 + .06 * dn * (1 - seg(t, 1.4, 1.9)), face: faces(t, [[0, 'smile'], [1.6, 'happy']]) }), b = basket(S).at(0, lerp(.97, TOP, dn), .44).rot(0, .12, 0).size(.86);
       for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, w = b.world(m * .188, .085, -.02); h.hand(q, { p: w, f: h.dir(-m * .28, -.05, 1), d: h.dir(-m * .90, .20, 0), pose: 'cup', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); if (t > 1.2) { const was = h.snap(q); rest(h, q, [m * .255, TOP + .018, .34]); h.ease(q, was, E.io(seg(t, 1.2, 1.75))); } }
-      if (t > 1.9) h.body({ head: [0, 0, .05 * Math.sin(t * 2.4)] }); S.shadowBox([0, 1.02, .38], .72); S.light([-.45, 1, .62]);
+      if (t > 1.9) h.body({ head: [0, 0, .05 * Math.sin(t * 2.4)] }); S.shadowBox([0, 1.02, .38], .72); S.light([-.85, .9, .6]);
     },
     cams: [[0, (S, t, l) => front(S, [0, TOP + .30, .28], { a: -.12, d: 1.42, h: .50, fov: 39, push: .10, l: l / 3.5 })]],
     cues: [[-.35, 'amb_home', { dur: 142.6 }], [.90, 'n_thud', { gain: .8 }], [.92, 'n_creak', { gain: .8 }], [1.35, 'n_cloth', { gain: .5 }]],
@@ -36,7 +36,7 @@ export const start = [
         const m = q === 'L' ? 1 : -1, w = b.world(m * .104, .046, .004); h.hand(q, { p: w, f: h.dir(-m * .34, -.30, 1), d: h.dir(-m * .92, -.42, 0), pose: { ...HANDS.cup, th: [.10, -.22, .12, .22] }, anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) });
         if (t > .90) { const was = h.snap(q), up = .075 * Math.sin(PI * seg(t, .92, 1.75)); was.pose = [was.pose, 'relax', smooth(seg(t, .90, 1.15))]; was.p.y += up; rest(h, q, [m * .285, TOP + .02 + up, .345]); h.ease(q, was, E.io(seg(t, 1.0, 1.75))); }      // กางนิ้ว ยกข้ามเนื้อ แล้วค่อยถอยออก
       }
-      S.shadowBox([0, .92, .46], .60); S.light([-.55, 1, .62]);
+      S.shadowBox([0, .92, .46], .60); S.light([-.95, .9, .6]);
     },
     cams: [[0, (S, t) => eyes(S, [0, TOP, .515], 50)]],
     cues: [[.82, 'n_pat', { gain: .7, rate: .9 }], [1.1, 'n_cloth', { gain: .5 }]],

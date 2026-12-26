@@ -10,7 +10,7 @@ function setting(S, t, { cut = false, tea = true } = {}) {
   table(S, t, { hide: ['stove', 'salt', 'pepper', 'red', 'pink', 'teal', 'garlic', 'towel'] }); S.prop('napkin').at(X - .185, TOP + .002, .43).rot(0, .06, 0); if (tea) S.prop('icedtea').at(TEA);
   if (cut) { S.prop('fork').at(X + .175, TOP + .0045, .43); S.prop('tableknife').at(KN); }
   S.prop('bowl_red').at(X + .46, TOP, .36); [[.44, .36, .3], [.49, .34, 1.9], [.47, .40, 3.6]].forEach(([x, z, r], i) => S.prop('tomato', 'tm' + i).at(X + x, TOP + .045, z).rot(.2 * (i % 3), r, .1).size(.92));
-  S.shadowBox([X, 1.0, .32], .72); S.light([-.62, 1, .55]);
+  S.shadowBox([X, 1.0, .32], .72); S.light([-.85, .88, .7]);
 }
 const FOOD = { slices: [1, 1] };
 /** ถือส้อม/มีดตั้งพักบนโต๊ะ */

@@ -258,9 +258,9 @@ def face_part(kind):
     HO = HD.HEAD
     v, t = CL.levelcut(v, t, lambda P: -(26 - 19 * H.sstep(46, 74, np.abs(P[:, 0]))) - CL.collar(P + HO))
     k = np.clip((14 - CL.collar(v + HO)) / 14, 0, 1)
-    for _ in range(3):
-        d = CL.tee_sdf(v + HO) + 5 + 4 * H.sstep(40, 70, np.abs(v[:, 0]))
-        v = v - grad(CL.tee_sdf, v + HO, 2.) * (np.clip(d, 0, 12) * k)[:, None]
+    for _ in range(9):
+        d = CL.tee_base(v + HO) + 7 + 4 * H.sstep(40, 70, np.abs(v[:, 0]))
+        v = v - grad(CL.tee_base, v + HO, 3.) * (np.clip(d, 0, 9) * k)[:, None]
     N = grad(s, v, 7.)
     a = np.arctan2(v[:, 0], -(v[:, 1] - 8)) * 75
     uv = np.c_[(a + 105) / 210, (v[:, 2] + 80) / 126]
@@ -287,13 +287,16 @@ def face_part(kind):
         parts.append(dict(P=e * m, N=en * m, F=et if sd > 0 else et[:, ::-1], uv=np.zeros((k, 2)), R=np.tile([.92, .92, 0, 1.], (k, 1)), A=np.c_[eb, np.ones(k), np.zeros(k), np.ones(k)], W={'head': np.ones(k)}))
     tree = cKDTree(v)
     for path, wd, kind in HD.head_strokes():
-        g = (lambda Q: HD.ear_sdf(np.abs(Q) * V(1, 0, 0) + Q * V(0, 1, 1))) if kind == 'ear' else f
-        q, nn, ff = HD.ribbon_on(g, path, wd, .22)
-        if kind != 'ear':                            # เส้นที่อยู่ใต้เสื้อไม่ต้องวาด
+        ear = kind == 'ear'
+        g = (lambda Q: HD.ear_sdf(np.abs(Q) * V(1, 0, 0) + Q * V(0, 1, 1))) if ear else f
+        tap = wd * 1.15 * np.sin(np.pi * np.clip(np.linspace(0, 1, len(path)) * .84 + .10, 0, 1)) ** .8
+        q, _, ff, luv = CL.pen(path, tap, .15, g, 1.5)
+        nn = grad(g, q, 2.) if ear else grad(s, q, 7.)              # แสงเงาบนแถบ = ผิวรอบ ๆ
+        if not ear:                            # เส้นที่อยู่ใต้เสื้อไม่ต้องวาด
             ff = ff[(CL.collar(q + HO) > 1)[ff].all(1)]
         k = len(q)
         i = tree.query(q)[1]
-        parts.append(dict(P=q, N=nn, F=ff, uv=np.zeros((k, 2)), R=np.tile([.92, .92, 0, 1.] if kind == 'ear' else [.14, .5, 0, 1.], (k, 1)), A=np.tile([0, 1, 1, 1.], (k, 1)), W={'head': np.ones(k)} if kind == 'ear' else {b: w[i] for b, w in W.items()}))
+        parts.append(dict(P=q, N=nn, F=ff, uv=luv, R=np.tile([.92, .92, 0, 1.] if ear else [.14, .5, 0, 1.], (k, 1)), A=np.c_[np.zeros(k), np.ones(k) if ear else ao_[i], np.ones(k), np.ones(k)], W={'head': np.ones(k)} if ear else {b: w[i] for b, w in W.items()}))
     return merge(parts)
 
 

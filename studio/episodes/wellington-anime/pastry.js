@@ -3,7 +3,7 @@ import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI,
 
 const Y0 = TOP + .0005, flour = (S, k = .92) => S.food.decal('flour', [0, TOP + .0008, .52], { w: .74, d: .68, k, opacity: .93, hard: .09, nz: 1.15, scale: 5, color: [.90, .85, .77] });
 export const WASH = { coatC: [1, .70, .24], coatO: .6, coatR: .14, coatMul: 1 }, W = [0, TOP + .0045, .50];
-const base = (S, t, hide = []) => { table(S, t, { hide }); S.shadowBox([0, .95, .48], .66); S.light([-.45, 1, .62]); };
+const base = (S, t, hide = []) => { table(S, t, { hide }); S.shadowBox([0, .95, .48], .66); S.light([-.85, .9, .6]); };
 /** ก้อนเวลลิงตันดิบบนถาด */
 const raw = (S, o = {}) => { S.prop('tray').at(0, TOP, .50); return S.food.cook('well', 'tex_baked', { ...WASH, ...o }, { mask: 'tex_mask' }).at(W); };
 const RT = [.35, 3.9];

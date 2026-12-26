@@ -41,7 +41,7 @@ export const market = [
     id: 'walk', name: 'เดินตลาดเช้า', dur: 4, speed: 1.25, set: 'market',
     act(S, t) {
       const z = -2.0 + .8 * t, h = walk(S, t, z).face(faces(t, [[0, 'smile'], [2, 'happy']])), g = kf(t, [[0, .2], [1.1, -1], [2.3, -1], [3.1, .9], [4, .9]], 'io'); h.lookAt([g * 2.4, 1.25, z + 2.2], .7); others(S, t); auntie(S, t); uncle(S, t);
-      onArm(S, h, '', { sw: Math.sin(h.p.walk.phase) * .07 }); S.shadowBox([0, 1, z], 1.25); S.light([.55, 1, .62]);
+      onArm(S, h, '', { sw: Math.sin(h.p.walk.phase) * .07 }); S.shadowBox([0, 1, z], 1.25); S.light([.95, .9, .6]);
     },
     cams: [[0, (S, t) => { S.R.look.soft = 1.3; const z = -2.0 + .8 * t; return S.camera([.42 - .05 * t, 1.30, z + 2.55 - .10 * t], [.03, 1.09, z], 40, { hand: .5 }); }]],
     cues: [[0, 'amb_village', { dur: 22.6 }], ...steps(STEP_W)],
@@ -57,7 +57,7 @@ export const market = [
       tray(S, I); const up = E.io(seg(t, .6, 1.05)) * (1 - E.io(seg(t, 1.45, 1.9))), tw = up * .5 * Math.sin((t - 1) * 4.2);
       I.forEach((i, j) => { const [t0, t1] = T[j], m = MU[i], q = S.prop('mushroom', 'pk' + j).size(m[5]); if (t < t0) q.at(m[0], m[1], m[2]).rot(m[4], m[3], 0, 'YXZ'); else if (t < t1) q.at(p[0], p[1] - .034, p[2]).rot(m[4] * (1 - up) + .9 * up, m[3] + tw, 0, 'YXZ'); else { const k = E.in(seg(t, t1, t1 + .14)), a0 = [bx[j][0], bx[j][1] - .034, bx[j][2]]; q.at(U.mix3(a0, in1[j], k)).rot(lerp(m[4], .9, k), m[3], .3 * k, 'YXZ'); } });
       const cl = T.some(([a0, a1]) => t > a0 && t < a1) ? 1 : 0; h.hand('R', { p, f: h.dir(.22, -.80 + .35 * up, .56), d: h.dir(.55, -.42, -.55), pose: ['dust', 'cup', cl ? 0 : .30], anchor: 'pinch3', pole: h.dir(-.9, -.35, -.2) });
-      S.shadowBox([-1.45, .95, .05], .70); S.light([.55, 1, .30]);
+      S.shadowBox([-1.45, .95, .05], .70); S.light([.95, .9, .34]);
     },
     cams: [[0, (S, t) => { const k = E.io(seg(t, 1.35, 1.95)) * (1 - E.io(seg(t, 2.10, 2.55))) + E.io(seg(t, 2.85, 3.4)); return eyes(S, [lerp(-1.60, -1.40, k), lerp(.86, .82, k), lerp(-.020, .080, k)], 58); }]],
     cues: [[.40, 'n_pick', { gain: .8 }], [1.98, 'n_drop', { gain: .8 }], [2.44, 'n_pick', { gain: .8, rate: 1.06 }], [3.38, 'n_drop', { gain: .8, rate: 1.08 }]],
@@ -69,7 +69,7 @@ export const market = [
       const n = h.mouth(.0, .070), hi = U.arr(n), lo = U.arr(h.local(-.06, 1.10, .33)), g = U.mix3(U.mix3(lo, hi, up), U.arr(h.local(-.03, 1.18, .30)), dn), b = S.prop('herbs', 'nose'), ax = h.dir(.10 - .25 * (1 - up), 1, .10);
       const z = ax.clone().normalize(), y = h.dir(0, 0, 1).addScaledVector(z, -h.dir(0, 0, 1).dot(z)).normalize(), x = new V3().crossVectors(y, z), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)), st = new V3(...g).addScaledVector(z, -.195); b.at(st).quat(q).size(.95);
       h.hand('R', { p: U.arr(st.clone().addScaledVector(z, .018)), f: h.dir(.80, .20, .35), d: h.dir(.25, .10, -1), pose: 'fist', anchor: 'grip', pole: h.dir(-.75, -1, -.2) }); h.hand('L', { p: h.local(.205, 1.02, .235), f: h.dir(-.45, .25, 1), d: h.dir(-.75, .1, -.3), pose: 'relax', anchor: 'palm', pole: h.dir(.7, -1, -.4) });
-      onArm(S, h, 'ablmt'); uncle(S, t); others(S, t + 3, -3.0, -8); S.shadowBox([-.95, 1.15, -1.72], .62); S.light([-.45, 1, .62]);
+      onArm(S, h, 'ablmt'); uncle(S, t); others(S, t + 3, -3.0, -8); S.shadowBox([-.95, 1.15, -1.72], .62); S.light([-.85, .9, .6]);
     },
     cams: [[0, (S, t, l) => { S.R.look.soft = 2.6; return S.camera([-2.02 + .04 * l, 1.33, -1.40], [-.86, 1.235, -1.735], 35, { hand: .35 }); }]],
     cues: [[.05, 'n_rustle', { gain: .8 }], [.95, 'n_sniff', { gain: .8 }], [2.6, 'n_rustle', { gain: .45, rate: .94 }]],
@@ -84,7 +84,7 @@ export const market = [
       const off = E.io(seg(t, 2.05, 2.7)), r = E.io(seg(t, 1.05, 1.85));
       for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, g = hold(u, q, .095, 1); if (k2 > 0) { g.p[0] = Math.max(g.p[0], 1.62 + .095 - .05 * k2); } g.p[0] += .17 * off; g.p[1] -= .02 * off; g.p[2] += m * .035 * off; g.d = u.dir(-m * lerp(.92, .62, off), lerp(.40, -.78, off), 0); g.pose = ['edge', 'relax', off]; u.hand(q, g); }
       for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, g = hold(h, q, -.090, -1); g.p = U.mix3([1.30, .86, -m * .20], g.p, r); g.pose = ['relax', 'edge', r]; h.hand(q, g); }
-      S.shadowBox([1.7, 1.05, 0], .85); S.light([-.55, 1, .35]);
+      S.shadowBox([1.7, 1.05, 0], .85); S.light([-.95, .9, .38]);
     },
     cams: [[0, (S, t) => { const k = E.io(seg(t, 1.5, 2.7)); return eyes(S, [lerp(2.12, 1.52, k), lerp(1.27, 1.03, k), 0], lerp(62, 60, k)); }]],
     cues: [[.30, 'n_leaf', { gain: .7 }], [1.55, 'n_leaf', { gain: .8, rate: .92 }], [2.5, 'n_cloth', { gain: .5 }]],
@@ -94,14 +94,14 @@ export const market = [
     act(S, t) {
       const k = E.io(seg(t, .15, .60)) * (1 - E.io(seg(t, 1.95, 2.45))), bow = E.io(seg(t, .5, .95)) * (1 - E.io(seg(t, 1.5, 1.95))), h = girl(S).at(.80, 0, 0, PI / 2).body({ spine: [.03 + .08 * bow, 0, 0], chest: [.02 + .08 * bow, 0, 0], neck: [.20 * bow, 0, 0], head: [.20 * bow, 0, .04 * Math.sin(t * 2) * (1 - bow)] }).face(['happy', 'joy', smooth(seg(bow, .25, .80))]).lookAt([2.3, 1.45, .1], .6 * (1 - bow));
       for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, lo = q === 'L' ? h.local(.275, 1.03, .235) : h.local(-.275, .80, .05); h.hand(q, { p: lo, f: q === 'L' ? h.dir(-.45, .25, 1) : h.dir(.02, -1, .16), d: q === 'L' ? h.dir(-.75, .1, -.3) : h.dir(1, 0, .15), pose: 'relax', anchor: 'palm', pole: q === 'L' ? h.dir(1, -.7, -.3) : h.dir(-.5, 0, -1) }); const was = h.snap(q); h.hand(q, { p: h.local(m * .004, 1.255 - .02 * bow, .175), f: h.dir(-m * .02, 1, .16), d: h.dir(-m, 0, 0), pose: 'flat', anchor: [.075, -.0135, 0], pole: h.dir(m * .8, -1, -.1), elbow: 0 }).ease(q, was, k); }      // ไหว้: ศอกอยู่ต่ำข้างตัว ปลายนิ้วถึงคาง
-      onArm(S, h, 'ablmthp', { k: .30, sw: .05 * Math.sin(t * 3) }); auntie(S, t); others(S, t + 1, -5, -8); S.shadowBox([.8, 1.1, 0], .75); S.light([.62, 1, .30]);
+      onArm(S, h, 'ablmthp', { k: .30, sw: .05 * Math.sin(t * 3) }); auntie(S, t); others(S, t + 1, -5, -8); S.shadowBox([.8, 1.1, 0], .75); S.light([1, .9, .34]);
     },
     cams: [[0, (S, t, l) => { S.R.look.soft = 2.4; return S.camera([2.02 - .05 * l, 1.38, .36], [.80, 1.215, -.005], 38, { hand: .35 }); }]],
     cues: [[.25, 'n_cloth', { gain: .7 }], [.55, 'n_creak', { gain: .35 }], [1.95, 'n_cloth', { gain: .5, rate: .94 }]],
   },
   {
     id: 'gohome', name: 'หิ้วตะกร้ากลับบ้าน', dur: 3.5, speed: 1.25, set: 'market',
-    act(S, t) { const z = -.9 + .85 * t, h = walk(S, t, z, .85).face('happy').lookAt([.3, 1.3, z + 3], .5); onArm(S, h, 'ablmthp', { sw: Math.sin(h.p.walk.phase) * .08 }); auntie(S, t); uncle(S, t); others(S, t + 2, -4.2, -7); S.shadowBox([.1, .95, z], 1.2); S.light([.60, 1, .50]); },
+    act(S, t) { const z = -.9 + .85 * t, h = walk(S, t, z, .85).face('happy').lookAt([.3, 1.3, z + 3], .5); onArm(S, h, 'ablmthp', { sw: Math.sin(h.p.walk.phase) * .08 }); auntie(S, t); uncle(S, t); others(S, t + 2, -4.2, -7); S.shadowBox([.1, .95, z], 1.2); S.light([1, .9, .5]); },
     cams: [
       [0, (S, t) => { S.R.look.soft = 2.2; const z = -.9 + .85 * t; return S.camera([.80, 1.20, z + 1.62], [.10, 1.04, z + .05], 38, { hand: .5 }); }],
       [1.75, (S, t) => { S.R.look.soft = 1; const z = -.9 + .85 * t; return S.camera([-.35, 1.42, z - 2.3 - .15 * (t - 1.75)], [.10, 1.22, z + .5], 42, { hand: .5 }); }],

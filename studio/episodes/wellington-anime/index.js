@@ -13,7 +13,7 @@ import { market } from './market.js';
 function menu(S, t, wide) {
   S.use('kitchen', 'day'); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); plated(S, [0, TOP, .50], { slices: [1, 1] }); S.fx.steam(t, [0, TOP + .10, .48], { n: 10, r: .06, rise: .30, size: .028, alpha: .22 });
   const h = cook(S, { look: null, lean: .03, face: 'smile' }).body({ head: [-.02, .04 * Math.sin(t * .5), .045 * Math.sin(t * .9)], chest: [.02, 0, .012 * Math.sin(t * .9)] }); for (const q of ['L', 'R']) rest(h, q, [(q === 'L' ? 1 : -1) * .235, TOP + .018, .33]);
-  S.shadowBox([0, 1.02, .30], .78); S.light([-.45, 1, .62]); S.R.look.soft = 1.6; const s = Math.sin(t * .22);
+  S.shadowBox([0, 1.02, .30], .78); S.light([-.85, .9, .6]); S.R.look.soft = 1.6; const s = Math.sin(t * .22);
   S.camera([.12 * s + (wide ? .10 : 0), wide ? 1.42 : 1.44, wide ? 1.98 : 2.42], wide ? [-.46, 1.17, .1] : [.0, 1.13, .1], wide ? 47 : 42, { hand: .4 }); return h;
 }
 
