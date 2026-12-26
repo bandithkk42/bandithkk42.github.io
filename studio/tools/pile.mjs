@@ -1,0 +1,14 @@
+// วางของเป็นกองแบบมีน้ำหนักจริง: ปล่อยให้ตกลงมาแตะกันด้วยฟิสิกส์ของ Blender แล้วจดตำแหน่งไว้ใช้ในเกม (ของแตะกันสนิท ไม่ลอย ไม่ทะลุ)
+//   PY=.cache/venv/bin/python node tools/pile.mjs <episode> [ชื่อกอง ...]        ต้องเปิด tools/devserver.mjs ไว้ (PORT=8123)
+//   อ่าน episodes/<episode>/piles.spec.mjs  เขียน episodes/<episode>/piles.js = { กอง: { คีย์: [ชื่อพร็อพ, [x,y,z], [qx,qy,qz,qw], ขนาด] } } วางในฉากด้วย pile(S, piles.กอง, จุดเริ่มหรือภาชนะ) ใน js/ink/kit.js
+//   สเปก: { กอง: { fixed: [['basket'], ['towel', { at, rot, size }]] หรือ [{ set: 'market', at: [x,y,z], r: .3, origin }] หรือ [{ shell: [[rx, rz, y], ...] }], stages: [[['lettuce', 'lt', { at, rot, size, hull, heavy, com }], ...], ...], frames } }
+//   ใน fixed ใส่ box: [[x,y,z],[x,y,z]] ได้ = เอาเฉพาะส่วนของโมเดลที่อยู่ในกล่อง (เช่นเฉพาะหูตะกร้า)
+//   แต่ละรอบ (stage) ตกหลังรอบก่อนนิ่งแล้ว   at/rot = ท่าเริ่มเหนือที่วางนิดหน่อย   หน่วยเมตร พิกัดเกม
+import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawnSync } from 'node:child_process'; import { fileURLToPath, pathToFileURL } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), [ep, ...only] = process.argv.slice(2), dir = path.join(ROOT, 'episodes', ep), PORT = process.env.PORT ?? 8123, PY = process.env.PY ?? path.join(ROOT, '.cache/venv/bin/python');
+const spec = (await import(pathToFileURL(path.join(dir, 'piles.spec.mjs')))).default, use = Object.fromEntries(Object.entries(spec).filter(([k]) => !only.length || only.includes(k)));
+const code = `const EP = ${JSON.stringify(ep)}, SP = ${JSON.stringify(use)};\n` + fs.readFileSync(path.join(ROOT, 'tools/pile_dump.js'), 'utf8'), got = await (await fetch(`http://localhost:${PORT}/__eval`, { method: 'POST', body: code })).text(); if (!got.startsWith('{')) { console.error(got.slice(0, 1500)); process.exit(1); }
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pile-')), a = path.join(tmp, 'in.json'), b = path.join(tmp, 'out.json'); fs.writeFileSync(a, got.split('\n')[0]);
+const r = spawnSync(PY, [path.join(ROOT, 'tools/pile.py'), a, b], { encoding: 'utf8' }); if (r.status) { console.error(r.stdout.slice(-1500), r.stderr.slice(-3000)); process.exit(1); } console.log(r.stdout.split('\n').filter(x => /hull:/.test(x)).join('\n'));
+const file = path.join(dir, 'piles.js'), old = fs.existsSync(file) ? (await import(pathToFileURL(file))).default : {}, all = { ...old, ...JSON.parse(fs.readFileSync(b)) };
+fs.writeFileSync(file, '// สร้างโดย tools/pile.mjs จาก piles.spec.mjs (อย่าแก้ด้วยมือ)\nexport default {\n' + Object.entries(all).map(([k, v]) => `  ${k}: {\n` + Object.entries(v).map(([i, x]) => `    ${i}: ${JSON.stringify(x)},`).join('\n') + '\n  },').join('\n') + '\n};\n'); console.log('เขียน', path.relative(ROOT, file));

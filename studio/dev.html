@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>dev</title>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/addons/"}}</script>
+<body style="margin:0;background:#222"><canvas id="c"></canvas>
+<script type="module">
+try{
+const THREE=await import('three');const U=await import('./js/engine/util.js');const {Renderer}=await import('./js/engine/core.js');const {Assets}=await import('./js/engine/assets.js');const {Stage}=await import('./js/engine/stage.js');const CH=await import('./js/engine/character.js');const {Director}=await import('./js/engine/director.js');
+const R=new Renderer(document.getElementById('c'));R.setSize(540,960);const A=new Assets('assets/',R.gl);
+const D=window.D={THREE,U,R,A,CH,Stage,Director,CH};
+// รวมภาพหลายเฟรมเป็นแผ่นเดียว
+D.sheet=async(fns,w,h,cols=fns.length,q=.86)=>{const c=document.createElement('canvas');c.width=w*cols;c.height=h*Math.ceil(fns.length/cols);const x=c.getContext('2d');R.setSize(w,h);let i=0;for(const f of fns){await f(i);x.drawImage(R.canvas,(i%cols)*w,Math.floor(i/cols)*h);i++;}return c.toDataURL('image/jpeg',q);};
+window.READY=true;
+}catch(e){console.error(e.stack);window.FAILED=true;}
+</script>

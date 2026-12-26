@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>โลกจิ๋ว สตูดิโอ</title>
+<meta name="claude:search" content="A 3D cartoon cooking game and clip studio in Thai, with toy-like characters modelled in Blender. The player watches a Beef Wellington cartoon, walks through a market to collect ingredients, cooks each step with taps and swipes, picks camera angles such as first person or facing the cook, and exports the scene as an MP4. Red, cream and yellow toy style, similar to cozy cooking games.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="description" content="เกมทำคลิปการ์ตูน 3 มิติ: เล่นเอง เลือกมุมกล้องเอง แล้วเซฟเป็น MP4">
+<meta name="theme-color" content="#fff8ea">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23c9392f'/><path d='M9 20c-5-1-5-9 1-9 1-5 11-5 12 0 6 0 6 8 1 9v5H9z' fill='%23fff8ea'/></svg>">
+<link rel="stylesheet" href="css/game.css">
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="ภาพเกม"></canvas>
+<div id="ui"></div>
+<div id="load">
+  <div class="awning"></div>
+  <div class="logo"><b>โลกจิ๋ว</b><span>สตูดิโอ</span></div>
+  <div class="lbar"><i></i></div>
+  <p>กำลังจัดฉาก</p>
+</div>
+<script type="module" src="js/game/main.js"></script>
+</body>
+</html>
