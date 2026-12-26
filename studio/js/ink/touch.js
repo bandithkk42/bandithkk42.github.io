@@ -141,7 +141,7 @@ const LIM = { f: [[-.40, 1.62], [-.03, 1.95], [-.05, 1.25]], t: [[-.60, 1.35], [
 /** แก้สมการเชิงเส้นเล็ก ๆ */
 function solve(M, b) { const n = b.length; for (let i = 0; i < n; i++) { let p = i; for (let j = i + 1; j < n; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j; [M[i], M[p]] = [M[p], M[i]]; [b[i], b[p]] = [b[p], b[i]]; const d = M[i][i] || 1e-9; for (let j = i + 1; j < n; j++) { const f = M[j][i] / d; for (let k = i; k < n; k++) M[j][k] -= f * M[i][k]; b[j] -= f * b[i]; } } for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let k = i + 1; k < n; k++) s -= M[i][k] * b[k]; b[i] = s / (M[i][i] || 1e-9); } return b; }
 
-const PRESS = -.0007;      // หน้านิ้วยุบเข้าหาของนิดเดียว เส้นขอบจะได้ชนกันสนิท
+const FAR_K = 1.25, ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, PRESS = -.0007;      // หน้านิ้วยุบเข้าหาของนิดเดียว เส้นขอบจะได้ชนกันสนิท
 /**
  * งอนิ้วให้แตะผิว + ดันมือออกถ้าจม
  *  W = ข้อมือ (โลก), q = ทิศมือ (แกน F N F×N), P = ท่านิ้วเดิม, on = ผิวที่อยากแตะ [{ at, k แรง 0-1, reach ระยะเอื้อม, palm ฝ่ามือแตะด้วย, fingers }], solids = ผิวที่ห้ามทะลุ
@@ -152,7 +152,7 @@ export function conform(ch, side, W, q, P, on, solids, { move = true, around = [
   const world = p => c.set(p.x * k, p.y * k, p.z * s * k).applyQuaternion(q).add(w), local = v => { n.copy(v).applyQuaternion(qi); n.z *= s; return n; };
   /** ผิวใกล้สุดของลูกกลม: { g ช่องว่าง, n ทิศในแกนมือ, a แรงดูด } */
   const ask = (b, p, who) => {
-    world(p); let o = null; const r = b.r * k; for (const S of on) { const R = who ? S.reach ?? .03 : S.fall ?? S.reach ?? .03, h = S.at(c, r + R); if (h && (!o || h.d - r < o.g)) o = { g: h.d - r, v: h.n, R, D: S.drape ?? 1, a: S.fingers && !S.fingers.includes(who) ? 0 : S.k ?? 1, w: Math.min(1, (S.k ?? 1) * 2) }; } for (const S of solids) { const h = S.at(c, r + .002); if (h && h.d - r < PRESS && (!o || h.d - r < o.g)) o = { g: h.d - r, v: h.n, R: 1, a: 0, w: 1 }; }
+    world(p); let o = null; const r = b.r * k; for (const S of on) { const R = who ? S.reach ?? .03 : S.fall ?? S.reach ?? .03, h = S.at(c, r + (who ? FAR_K * R : R)); if (h && (!o || h.d - r < o.g)) o = { g: h.d - r, v: h.n, R, D: S.drape ?? 1, a: S.fingers && !S.fingers.includes(who) ? 0 : S.k ?? 1, w: Math.min(1, (S.k ?? 1) * 2) }; } for (const S of solids) { const h = S.at(c, r + .002); if (h && h.d - r < PRESS && (!o || h.d - r < o.g)) o = { g: h.d - r, v: h.n, R: 1, a: 0, w: 1 }; }
     if (who) for (const S of around) { const h = S.at(c, r + .002); if (h && h.d - r < PRESS && h.d > -r * 1.3 && (!o || h.d - r < o.g)) o = { g: h.d - r, v: h.n, R: 1, a: 0, soft: 1 }; } return o;
   };
   // ฝ่ามือ: จมอยู่ = ดันออก (หลังมือหันออกจากผิว = ดันตามแนวหลังมือ มือตะแคง = ดันตามแนวผิว มือจึงไม่กระเด็นไปข้าง ๆ)  palm = ให้แตะพอดีด้วย ยิ่งไกลยิ่งดูดเบา มือที่กำลังลงจึงไม่กระตุก
@@ -162,22 +162,26 @@ export function conform(ch, side, W, q, P, on, solids, { move = true, around = [
     if (fade === null) { const x = clamp(-gap / PR * 2 - 1, 0, 1); fade = palm * (1 - x * x * (3 - 2 * x)); } else if (fade < .9999) break; gap *= fade; if (gap > -1e-5) break; w.addScaledVector(up, Math.max(gap, -.03));
   }
   const ax = ch.ax.L, R = [new Quaternion(), new Quaternion(), new Quaternion()], Q = new Quaternion(), J = [new Vector3(), new Vector3(), new Vector3()];
+  const aims = {};      // แต่ละจุดบนนิ้วควรเหลือช่องว่างเท่าไร คิดครั้งเดียวจากท่าตั้งต้น (ใกล้ = แตะสนิท ไกล = เข้าหาบางส่วน เกินเอื้อม = ไม่ดูด) นิ้วจึงเข้าหาผิวต่อเนื่อง ไม่ดีดติดเหมือนแม่เหล็ก
   const finger = (who, near) => {      // near = นิ้วข้าง ๆ ขยับไปเท่าไร นิ้วที่ไม่โดนอะไรจะตามเพื่อน มือจึงยังเป็นรูปมือ
-    const th = who === 'thumb', i = FN.indexOf(who), b0 = th ? P.th : P.f[i], base = b0.map((x, a) => x + (near?.[a] ?? 0)), x = th ? out.th : out.f[i], soft = th ? SOFT.t : SOFT.f, S = H[who], N = x.length, ay = SPREAD[i] * (P.sp + ch.sp0), lim = (th ? LIM.t : LIM.f).map(([lo, hi], a) => { const r = (th ? FAR.t : FAR.f)[a]; return [Math.max(Math.min(lo, b0[a]), b0[a] + r[0]), Math.min(Math.max(hi, b0[a]), b0[a] + r[1])]; }), tie = th ? [3, 2, .5] : [2, 1, .55]; let deep = 0;
-    for (let it = 0; it < 14; it++) {
+    const th = who === 'thumb', i = FN.indexOf(who), b0 = th ? P.th : P.f[i], base = b0.map((x, a) => x + (near?.[a] ?? 0)), x = th ? out.th : out.f[i], soft = th ? SOFT.t : SOFT.f, S = H[who], N = x.length, ay = SPREAD[i] * (P.sp + ch.sp0), lim = (th ? LIM.t : LIM.f).map(([lo, hi], a) => { const r = (th ? FAR.t : FAR.f)[a]; return [Math.max(Math.min(lo, b0[a]), b0[a] + r[0]), Math.min(Math.max(hi, b0[a]), b0[a] + r[1])]; }), tie = th ? [3, 2, .5] : [2, 1, .55]; let deep = 0, lam = 1, pd = null;
+    for (let it = 0; it < 20; it++) {
       if (th) { R[0].setFromAxisAngle(X, x[0]).multiply(Q.setFromAxisAngle(Y, x[1])); R[1].copy(R[0]).multiply(Q.setFromAxisAngle(ax.thumb2, x[2])); R[2].copy(R[1]).multiply(Q.setFromAxisAngle(ax.thumb3, x[3])); }
       else { R[0].setFromAxisAngle(Y, ay).multiply(Q.setFromAxisAngle(ax[who + 1], x[0])); R[1].copy(R[0]).multiply(Q.setFromAxisAngle(ax[who + 2], x[1])); R[2].copy(R[1]).multiply(Q.setFromAxisAngle(ax[who + 3], x[2])); }
       J[0].copy(S.J[0]); J[1].copy(S.J[1]).sub(S.J[0]).applyQuaternion(R[0]).add(J[0]); J[2].copy(S.J[2]).sub(S.J[1]).applyQuaternion(R[1]).add(J[1]);
       // แกนหมุนของแต่ละข้อ กับจุดหมุน
       const AX = th ? [[X.clone(), J[0]], [Y.clone().applyQuaternion(Q.setFromAxisAngle(X, x[0])), J[0]], [ax.thumb2.clone().applyQuaternion(R[0]), J[1]], [ax.thumb3.clone().applyQuaternion(R[1]), J[2]]] : [[ax[who + 1].clone().applyQuaternion(Q.setFromAxisAngle(Y, ay)), J[0]], [ax[who + 2].clone().applyQuaternion(R[0]), J[1]], [ax[who + 3].clone().applyQuaternion(R[1]), J[2]]];
-      const M = Array.from({ length: N }, () => new Array(N).fill(0)), g = new Array(N).fill(0); deep = 0;
-      for (const b of S) {
-        const p = b.c.clone().sub(S.J[b.g - 1]).applyQuaternion(R[b.g - 1]).add(J[b.g - 1]), o = ask(b, p, who); if (!o) continue; let e = o.g - PRESS, W2; if (e < 0) { W2 = 1 / .0012 ** 2; if (!o.soft) deep = Math.min(deep, e); e = Math.max(e, -.012); } else { if (!o.a) continue; const m = 1 - Math.min(1, e / o.R) ** 2; W2 = o.a * (b.w > .35 ? b.w : b.w * o.D) * m * m / .0045 ** 2; } if (!W2) continue;
+      const M = Array.from({ length: N }, () => new Array(N).fill(0)), g = new Array(N).fill(0); deep = 0; const first = !aims[who], aim = (aims[who] ??= []);
+      for (let bi = 0; bi < S.length; bi++) {
+        const b = S[bi], p = b.c.clone().sub(S.J[b.g - 1]).applyQuaternion(R[b.g - 1]).add(J[b.g - 1]), o = ask(b, p, who); let e = o ? o.g - PRESS : 0, W2;
+        if (first) { const f = o?.a ? o.a * (1 - ease((e / o.R - .70) / (FAR_K - .70))) : 0; aim[bi] = [f > 0 ? Math.max(0, e) * (1 - f) : 0, f > 0 ? ease(f / .25) * (b.w > .35 ? b.w : b.w * o.D) / .0045 ** 2 : 0]; }
+        if (!o) continue; if (e < 0) { W2 = 1 / .0012 ** 2; if (!o.soft) deep = Math.min(deep, e); e = Math.max(e, -.012); } else { e -= aim[bi][0]; W2 = aim[bi][1]; if (!W2 || e <= 0) continue; }
         const nl = local(o.v), jr = AX.map(([a, pv], j) => (th ? [0, 0, 1, 2][j] : j) < b.g ? k * t.copy(p).sub(pv).cross(a).negate().dot(nl) : 0); for (let a = 0; a < N; a++) { g[a] += W2 * jr[a] * e; for (let d = 0; d < N; d++) M[a][d] += W2 * jr[a] * jr[d]; }
       }
       const [l, f, c] = tie; for (let a = 0; a < N; a++) { if (a === l) continue; const r = 1 / soft[a] ** 2; M[a][a] += r + 1; g[a] += r * (x[a] - base[a]); }      // ท่าเดิมเป็นหลักยึด นิ้วจึงยังเป็นท่าธรรมชาติ
       { const e = (x[l] - base[l]) - c * (x[f] - base[f]), r = 1 / soft[l] ** 2; g[l] += r * e; g[f] -= c * r * e; M[l][l] += r + 1; M[f][f] += c * c * r; M[l][f] -= c * r; M[f][l] -= c * r; }      // ข้อปลายงอตามข้อกลาง
-      const dx = solve(M, g.slice()); let mx = 0; for (let a = 0; a < N; a++) { const v = clamp(x[a] - clamp(dx[a], -.22, .22), lim[a][0], lim[a][1]); mx = Math.max(mx, Math.abs(v - x[a])); x[a] = v; } if (mx < .0015) break;
+      const dx = solve(M, g.slice()).map(v => clamp(v, -.22, .22)); if (pd && dx.reduce((q, v, a) => q + v * pd[a], 0) < 0) lam = Math.max(.06, lam * .5); pd = dx;      // แกว่งกลับไปกลับมา: ก้าวสั้นลงครึ่งหนึ่ง จึงหยุดตรงผิวพอดี ไม่ดีดสลับสองท่า
+      let mx = 0; for (let a = 0; a < N; a++) { const v = clamp(x[a] - lam * dx[a], lim[a][0], lim[a][1]); mx = Math.max(mx, Math.abs(v - x[a])); x[a] = v; } if (mx < .0015) break;
     } return deep;
   };
   for (let pass = 0; pass < 3; pass++) {

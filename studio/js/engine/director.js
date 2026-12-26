@@ -21,7 +21,7 @@ export class Director {
     this.camOverride = null;
   }
   setEpisode(ep) {
-    this.ep = ep; this.elb = null; ep.setup?.(this.stage); let t = 0;
+    this.ep = ep; this.elb = this.tch = null; ep.setup?.(this.stage); let t = 0;
     this.scenes = ep.scenes.map((s, i) => { const p = pace(s.dur, s.speed ?? ep.speed), o = { ...s, i, pace: p, t0: t, t1: t + p.len }; t += p.len; return o; });
     this.duration = t;
   }
@@ -55,15 +55,23 @@ export class Director {
     }
     return out;
   }
+  /** มือแนบของแบบลื่น: ถามเวทีว่ามือต้องขยับเท่าไรจึงแตะพอดี ณ เวลาใกล้ ๆ ในช็อตเดียวกัน (ทุก 1/30 วินาที คิดครั้งเดียวแล้วจำไว้) ตัดค่าที่โดดออกด้วยค่ากลาง แล้วเฉลี่ย  นิ้วจึงไม่กระตุกตอนเข้าหาหรือปล่อยของ  ผลขึ้นกับเวลาอย่างเดียว */
+  #touches(s, q) {
+    const S = this.stage; if (!S.isInk || S.loose || !S.probe) return null; const i = this.#cut(s, s.pace.act(q)), a = s.pace.clip(s.cams[i][0]), b = s.cams[i + 1] ? s.pace.clip(s.cams[i + 1][0]) : s.pace.len, n = Math.max(1, Math.round((b - a) * 30)), h = (b - a) / n, u = (q - a) / h, sig = .043 / h, r = Math.ceil(2.4 * sig), Z = new Array(19).fill(0);
+    const id = s.i + '#' + i, mem = (this.tch ??= new Map()); if (!mem.has(id)) mem.set(id, []); const M = mem.get(id), at = j => { j = clamp(j, 0, n); if (!M[j]) { const c = clamp(a + j * h, a + 1e-5, b - 1e-5); S.dry = true; try { this.#pose(s, c, s.t0 + c, s.t0 + c, this.#elbows(s, c)); M[j] = S.probe(); } finally { S.dry = false; } } return M[j]; };
+    const lo = Math.ceil(u - r), hi = Math.floor(u + r), out = {}, who = new Set(); for (let j = lo - 2; j <= hi + 2; j++) { const o = at(j); for (const k in o) for (const d in o[k]) who.add(k + ' ' + d); }
+    for (const w of who) { const [k, d] = w.split(' '), v = (j, x) => (at(j)[k]?.[d] ?? Z)[x], R = Z.map((_, x) => { let p = 0, g = 0; for (let j = lo; j <= hi; j++) { const m = [v(j - 2, x), v(j - 1, x), v(j, x), v(j + 1, x), v(j + 2, x)].sort((e, f) => e - f)[2], y = Math.exp(-.5 * ((u - j) / sig) ** 2); p += y * m; g += y; } return p / g; }); (out[k] ??= {})[d] = R; }
+    return out;
+  }
   /** วาดเวลา T (วินาทีของคลิป)  live = นาฬิกาจริง ใช้ตอนเกมหยุดเวลาเรื่องไว้แต่ตัวละครยังหายใจ/กะพริบตา */
   frame(T, live = T) {
-    const s = this.at(T), c = this.#local(T, s), q = this.#step(s, c), S = this.stage, elb = this.#elbows(s, q);      // c = วินาทีในคลิปนับจากต้นฉาก
+    const s = this.at(T), c = this.#local(T, s), q = this.#step(s, c), S = this.stage, elb = this.#elbows(s, q), tch = this.#touches(s, q);      // c = วินาทีในคลิปนับจากต้นฉาก
     this.shot = `${s.id}#${this.#pose(s, q, live === T ? s.t0 + q : this.#step(s, live), T, elb, this.camOverride)}`; const t = S.lt;
     // ทรานซิชันหัว-ท้าย
     const L = S.R.look, I = s.in, O = s.out, left = s.pace.len - c;
     if (I && c < I.dur) this.#trans(L, I, 1 - smooth(c / I.dur));
     if (O && left < O.dur) this.#trans(L, O, 1 - smooth(left / O.dur));
-    S.finish();
+    S.glide = tch; S.finish(); S.glide = null;
     S.R.overlay = this.ov.draw(S.ov, T, t, S);
     S.render();
     return s;

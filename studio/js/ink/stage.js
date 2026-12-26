@@ -92,20 +92,26 @@ export class InkStage extends Stage {
   #around(c, G, held) {
     const L = [], p = new Vector3(.085 * c.p.scale, 0, 0).applyQuaternion(G.q).add(G.w); for (const k in this.items) { const q = this.items[k]; if (!q.o.visible || held.has(q) || q.o.parent !== this.propsG || /^(mitt|napkin|towel|slab|coals|sauce|eggwash|decal)/.test(q.name)) continue; q.span ??= new THREE.Box3().setFromObject(q.o).getSize(new Vector3()).length(); if (q.o.getWorldPosition(new Vector3()).distanceTo(p) > q.span + .12) continue; const s = this.skin(q); if (s.L.some(x => x.box.distanceToPoint(p) < .115)) L.push(s); } return L;
   }
-  finish() {
-    for (const k in this.chars) {
-      const c = this.chars[k], f = this.fpvOn === c; c.apply(); if (!c.visible) continue;
-      for (const n in c.m) for (const o of c.m[n]) o.layers.set(f && /^(face|hair|scrunchie|hat|head)/.test(n) ? 1 : 0);
-    }
-    this.scene.updateMatrixWorld(true); this.skins = new Map(); const solids = this.solids();
-    if (!this.loose) for (const k in this.chars) {      // รอบสอง: ของทุกชิ้นอยู่ที่แล้ว ให้มือแนบผิวจริง
+  /** รอบสอง: ของทุกชิ้นอยู่ที่แล้ว ให้มือแนบผิวจริง  note(ตัวละคร, ข้าง, [นิ้ว 4x3, โป้ง 4, ข้อมือ xyz] ที่ต้องขยับ) = แค่จดผลไว้ ไม่ขยับมือ */
+  #touchAll(note) {
+    const solids = this.solids(); for (const k in this.chars) {
       const c = this.chars[k], P = c.p; if (!c.visible || !c.balls || !['L', 'R'].some(s => P[s].ik && !P[s].free && P[s].pose !== 'mitt')) continue;
       c.touching = (s, a, G, fing) => {
         if (!a.ik || a.free || a.pose === 'mitt' || a.lock) return null; const m = a.mix?.k ?? 1, on = this.#touchList(a.touch, m, solids, a.mix ? this.#touchList(a.mix.from.touch, 1 - m, solids, []) : []), held = new Set([a.touch, a.mix?.from.touch, a.through, a.mix?.from.through].flat().flatMap(q => q ? [q.on ?? q].flat() : []));
-        return conform(c, s, G.w, G.q, fing, on, solids, { around: this.#around(c, G, held) });
+        const o = conform(c, s, G.w, G.q, fing, on, solids, { around: this.#around(c, G, held) }); if (!note) return o; note(k, s, [...o.P.f.flatMap((x, i) => x.map((v, j) => v - fing.f[i][j])), ...o.P.th.map((v, j) => v - fing.th[j]), o.w.x - G.w.x, o.w.y - G.w.y, o.w.z - G.w.z]); return null;
       };
       c.apply(); c.touching = null;
     }
+  }
+  /** ผู้กำกับขอดู (ยังไม่วาด): ที่ท่าทางตอนนี้ มือแต่ละข้างต้องขยับจากท่าที่สั่งเท่าไรจึงแนบของพอดี */
+  probe() { const out = {}; for (const k in this.chars) this.chars[k].apply(); this.scene.updateMatrixWorld(true); this.skins = new Map(); if (!this.loose) this.#touchAll((k, s, v) => ((out[k] ??= {})[s] = v)); return out; }
+  finish() {
+    for (const k in this.chars) {
+      const c = this.chars[k], f = this.fpvOn === c, gl = this.glide?.[k]; if (gl) c.touching = (s, a, G, fing) => { const v = gl[s]; return !v || a.pose === 'mitt' || a.lock ? null : { P: { f: fing.f.map((x, i) => x.map((q, j) => q + v[i * 3 + j])), th: fing.th.map((q, j) => q + v[12 + j]), sp: fing.sp }, w: G.w.clone().add(new Vector3(v[16], v[17], v[18])) }; };      // ผู้กำกับเฉลี่ยผลของเวลาใกล้ ๆ ไว้ให้แล้ว นิ้วจึงลื่น
+      c.apply(); c.touching = null; if (!c.visible) continue;
+      for (const n in c.m) for (const o of c.m[n]) o.layers.set(f && /^(face|hair|scrunchie|hat|head)/.test(n) ? 1 : 0);
+    }
+    this.scene.updateMatrixWorld(true); this.skins = new Map(); if (!this.loose && !this.glide) this.#touchAll();
     const m = this.mood, { c, r } = this.sb, D = new Vector3(...m.sunD).normalize(), s = this.L.sun, C0 = new Vector3(...c); s.target.position.copy(C0); s.position.copy(C0).addScaledVector(D, 4);
     const sc = s.shadow.camera; sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.near = .5; sc.far = 8; sc.updateProjectionMatrix(); s.updateMatrixWorld(); s.target.updateMatrixWorld();
     this.fx.flush(); this.scene.updateMatrixWorld(true); this.cam.updateMatrixWorld(true);
