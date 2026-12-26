@@ -11,7 +11,7 @@ const cook = (S, o) => A.cookStance(S, o), OV = K.OVEN;
 function welly(S, p, b, ry = 0) {
   const tr = S.prop('tray').at(p[0], p[1], p[2]).rot(0, ry, 0), w = S.food.cook('well', 'tex_baked', { ...WASH, coat: 1, score: 1, cook: b, morph: b, mid: [1.25, .95, .55] }, { mask: 'tex_mask' }).at(0, .0045, 0); tr.o.add(w.o); return tr;
 }
-const mitts = (S, h, k = 1) => { for (const q of ['L', 'R']) S.hold(h, q, S.prop('mitt_' + q)).size(k); };
+const mitts = (S, h, k = 1) => { for (const q of ['L', 'R']) { S.hold(h, q, S.prop('mitt_' + q)).size(k / .4); h.lockFingers(q, ['flat', 'fist', .4], .4); } };      // ย่อมือให้อยู่ในถุงมือ นิ้วไม่ทะลุ
 /** ถือถาดด้วยถุงมือ: ชูที่จุด p (โลก) เชฟหันตาม h.p.ry */
 function carryTray(S, h, tr, pose = 'cup') { for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1, R = h.dir(k, 0, 0), c = tr.world(0, 0, 0); h.hand(q, { p: [c.x + R.x * .222, c.y - .010, c.z + R.z * .222], f: h.dir(-k * .22, .05, 1), d: h.dir(-k * .55, .85, 0), pose, anchor: 'palm' }); } }
 
@@ -22,11 +22,11 @@ const { THREE } = U, V3 = THREE.Vector3;
 function slicePose(o, q, ofs = [0, 0, 0]) { const Q = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), q.lean).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), q.yaw)), c = new V3(0, .052, 0).applyQuaternion(Q); o.at(q.p[0] - c.x + ofs[0], q.p[1] - c.y + ofs[1], q.p[2] - c.z + ofs[2]).quat(Q); return o; }
 /** สไลซ์เดินทางจากเขียง (k 0) มาลงจาน (k 1): ระยะเลื่อนในพิกัดจาน */
 const travel = (i, k) => { const e = E.io(k), a = [.10 - .03 * i, .045, .33 - .02 * i]; return [a[0] * (1 - e), a[1] * (1 - e) + .13 * Math.sin(PI * e), a[2] * (1 - e)]; };
-export function plated(S, at, { ry = 0, mash = 1, slices = [1, 1], from = false, veg = 1, sauce = 1, herb = 1, bitten = -1, bite = false, key = '' } = {}) {
+export function plated(S, at, { ry = 0, mash = 1, slices = [1, 1], from = false, veg = 1, vofs = null, sauce = 1, herb = 1, bitten = -1, bite = false, key = '' } = {}) {
   const pl = S.prop('plate', 'plate' + key).at(at).rot(0, ry, 0), add = p => { pl.o.add(p.o); return p; };
   if (mash > 0) add(S.prop('mash')).at(-.056, .0066, -.066).rot(0, .6, 0).size(1.12 * lerp(.3, 1, E.back(mash)), 1.12 * lerp(.1, 1, E.back(mash)), 1.12 * lerp(.3, 1, E.back(mash)));
   SL.forEach((q, i) => { const k = slices[i]; if (k < 0 || (!from && k <= 0)) return; const p = add(S.prop(bitten === i ? 'slice_bitten' : q.n, 'pl_' + i + (bitten === i ? 'b' : ''))); slicePose(p, q, from ? travel(i, k) : [0, .22 * (1 - E.in(k)), 0]); if (bitten === i && bite) p.o.add(S.prop('bite').at(0, .076, -.042).o); });
-  if (veg > 0) [[.080, -.052, .50, 0], [.097, -.034, .58, 0], [.089, -.043, .42, .011]].forEach(([x, z, r, y], i) => add(S.prop('asparagus', 'asp' + i)).at(x, .0085 + y + .20 * (1 - E.in(veg)), z).rot(0, r + PI / 2, 0).size(.92));
+  if (veg > 0) [[.080, -.052, .50, 0], [.097, -.034, .58, 0], [.089, -.043, .42, .011]].forEach(([x, z, r, y], i) => add(S.prop('asparagus', 'asp' + i)).at(x + (vofs?.[0] ?? 0), .0085 + y + (vofs ? vofs[1] : .20 * (1 - E.in(veg))), z + (vofs?.[2] ?? 0)).rot(0, r + PI / 2, 0).size(.92));
   if (sauce > 0) { const y = .0078; add(S.prop('sauce_pool', 'sp1')).at(.008, y, .050).rot(0, .2, 0).size(1.45 * E.out(sauce), 1, .82 * E.out(sauce)); add(S.prop('sauce_pool', 'sp2')).at(-.050, y, .048).rot(0, 1.0, 0).size(.60 * E.out(seg(sauce, .3, 1)), 1, .50 * E.out(seg(sauce, .3, 1))); for (let i = 0; i < 3; i++) { const k = E.back(seg(sauce, .5 + i * .14, .66 + i * .14)); if (k > 0) add(S.prop('sauce_pool', 'sd' + i)).at(.070 + .006 * i, y, .034 - i * .020).size(.17 * k * (1 - .18 * i), 1, .17 * k * (1 - .18 * i)); } }
   if (herb > 0) { const k = E.in(herb); add(S.prop('thyme', 'gar')).at(-.022 + .02 * (1 - k), .080 + .05 * (1 - k), -.020).rot(.12, 2.6, .06).size(.55); }
   return pl;
@@ -34,6 +34,11 @@ export function plated(S, at, { ry = 0, mash = 1, slices = [1, 1], from = false,
 /** เนื้อที่เหลือบนเขียง (วางไกลออกไป) */
 function leftover(S, at, ry = 0, s = 1) { const b = S.prop('board').at(at).rot(0, ry, 0).size(s), m = S.prop('cut_main').at(-.075, .024, 0), e = S.prop('cut_end').at(.035, .024, .030).rot(0, -.55, 0); b.o.add(m.o, e.o); return b; }
 
+/** บีฟเวลลิงตันหั่นแล้วบนเขียง (โชว์ไส้) */
+export function sliced(S, at) {
+  const [x, y, z] = at, t = y + .024; S.prop('board').at(x, y, z); S.prop('cut_main').at(x - .051, t, z); S.prop('cut_end').at(x + .171, t, z + .010).rot(0, -.30, 0);
+  [['slice_a', .092, 0, .012], ['slice_b', .054, .030, -.006]].forEach(([n, dx, dy, dz]) => S.prop(n).at(x + dx + .014, t + .015 + dy, z + dz).rot(0, -.12, -PI / 2 * .985, 'YXZ'));
+}
 export const finale = [
   // 19) เข้าเตา
   {
@@ -44,9 +49,9 @@ export const finale = [
       if (t < 9) {
         const h = cook(S, { x: x0, z: -.30, ry: PI, lean: .10 }), inn = E.io(seg(t, .35, 1.05)), cl = E.io(seg(t, 1.95, 2.4)); S.node('oven_door').rotation.x += 1.50 * (1 - cl);
         const tr = welly(S, [x0, OV[1] + .004, lerp(-.62, OV[2], inn)], b); S.shadowBox([x0, .9, -.8], 1.0);
-        if (t < 2.6) {
-          mitts(S, h); const rl = E.io(seg(t, 1.12, 1.45)), g = E.io(seg(t, 1.55, 1.95)); for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1, w = tr.world(-k * .150, .02, .165); h.hand(q, { p: [w.x, lerp(w.y + .03 * rl, .70 + .30 * cl, g), lerp(w.z + .30 * rl, lerp(-.50, -.86, cl), g)], f: h.dir(-k * .1, -.05, 1), d: h.dir(-k * .5, -.8, 0), pose: 'cup', anchor: 'palm' }); }
-          h.at(x0, -.25, -.30, PI).face(t < 1.3 ? 'smile' : 'happy').lookAt([x0, .80, -1.2], .45);
+        if (t < 3) {
+          mitts(S, h); const rl = E.io(seg(t, 1.12, 1.45)), g = E.io(seg(t, 1.55, 1.95)); for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1, w = tr.world(-k * .150, .02, .165); h.hand(q, { p: [w.x, lerp(w.y + .03 * rl, .70 + .30 * cl, g), lerp(w.z + .30 * rl, lerp(-.50, -.86, cl), g)], f: h.dir(-k * .1, -.05, 1), d: h.dir(-k * .5, -.8, 0), pose: 'cup', anchor: 'palm' }); const lo = E.io(seg(t, 2.52, 2.95)); if (lo > 0) { const was = h.snap(q); h.hand(q, { p: [x0 - k * .30, .70, -.62], f: h.dir(-k * .2, .55, 1), d: h.dir(0, -.6, 1), pose: 'open', anchor: 'palm' }).ease(q, was, lo); } }
+          const lo = E.io(seg(t, 2.52, 2.95)); h.at(x0, lerp(-.25, -.30, lo), lerp(-.30, -.38, lo), PI).face(t < 1.3 ? 'smile' : 'happy').lookAt([x0, .80, -1.2], .45);
         } else {
           // ไทม์แลปส์: ท่ารอเปลี่ยนทุกหนึ่งวินาที
           const i = clamp(Math.floor(t - 3), 0, 5), u = t - 3 - i, h2 = h.at(x0, -.26, -.36, PI); h2.p.look = null;
@@ -63,13 +68,13 @@ export const finale = [
         if (!fp) {
           const u = t - 9, on = u > .45; h.face(u < .5 ? 'wow' : 'joy').body({ hy: u < .3 ? .05 * Math.sin(PI * seg(u, 0, .3)) : 0, squash: -.03 * pulse(u, 0, .4, .1) }); if (u < .45) h.lookAt([1.4, 1.0, .2], .5); for (const q of ['L', 'R']) A.pump(h, q, on ? .85 + .15 * Math.sin(u * 20) : .25); if (on) { mitts(S, h, E.back(seg(u, .45, .68))); for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1; h.hand(q, { p: h.local(k * .27, lerp(.86, 1.12, E.back(seg(u, .45, .7))), .20), f: h.dir(k * .10, 1, 0), d: h.dir(0, 0, 1), pose: 'open' }); S.fx.puff(t, 9.45, h.local(k * .27, 1.05, .22), { n: 10, r: .16, size: .05, alpha: .6, life: .6, seed: k }); } }
         } else {
-          mitts(S, h); const rch = E.io(seg(t, 10.55, 10.95)); for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1, w = tr.world(-k * .222, -.006, .06), a = h.local(k * lerp(.10, .20, rch), lerp(1.0, .86, op), .40); const p = rch > 0 ? U.mix3([a.x, a.y, a.z], [w.x, w.y, w.z], rch) : [a.x, lerp(.98, .74, op), lerp(-.86, -.52, op)]; h.hand(q, { p, f: h.dir(-k * .12, -.05, 1), d: rch > .5 ? h.dir(-k * .6, .8, 0) : h.dir(0, -1, 0), pose: 'cup', anchor: 'palm' }); }
+          mitts(S, h); const rch = E.io(seg(t, 10.55, 10.95)); for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1, w = tr.world(-k * .222, -.006, .06), a = h.local(k * lerp(.10, .20, rch), lerp(1.0, .86, op), .40); const p = U.mix3([a.x, lerp(.98, .74, op), lerp(-.86, -.52, op)], [w.x, w.y, w.z], rch), D0 = U.mix3([0, -1, 0], U.arr(h.dir(-k * .6, .8, 0)), rch); h.hand(q, { p, f: h.dir(-k * .12, -.05, 1), d: D0, pose: 'cup', anchor: 'palm' }); }
           for (const q of [10.2, 10.35]) S.fx.puff(t, q, [x0, .92, -.85], { n: 12, r: .40, size: .075, alpha: .10, rise: .40, life: .9, seed: q * 7 }); S.fx.steam(t, tr.world(0, .11, 0), { n: 12, r: .10, rise: .34, size: .05, alpha: .08 }); S.fx.sparkle(t, tr.world(0, .08, 0), .20, { n: 12, size: .028, k: seg(t, 11.2, 11.5) });
         }
         S.shadowBox([1.2, .9, -.5], 1.2);
       } else {
         const u = t - 12, dn = E.io(seg(t, 14.9, 15.3)), h = cook(S, { lean: .02 + .08 * dn, z: .03 }).body({ hy: .010 * Math.abs(Math.sin(u * 6.28)) * (1 - dn), hips: [0, 0, .03 * Math.sin(u * 6.28)] }), p = [0, lerp(.90 + .012 * Math.sin(u * 6.28), TOP, dn), lerp(.40, .50, dn)], tr = welly(S, p, 1, 0); mitts(S, h);
-        if (t < 15.35) carryTray(S, h, tr); else { for (const q of ['L', 'R']) A.pump(h, q, .5 + .4 * Math.abs(Math.sin(t * 6.28))); }
+        carryTray(S, h, tr); if (t > 15.32) for (const q of ['L', 'R']) { const was = h.snap(q); A.pump(h, q, .5 + .4 * Math.abs(Math.sin(t * 6.28))).ease(q, was, E.io(seg(t, 15.32, 15.56))); }
         h.face(t < 13.2 ? 'stars' : 'joy').body({ head: [0, 0, .07 * Math.sin(u * 3.14)] }); if (t < 13.2) h.lookAt([0, 1.0, 1], .4); S.fx.steam(t, [p[0], p[1] + .12, p[2]], { n: 16, r: .10, rise: .45, size: .055, alpha: .12 }); S.fx.sparkle(t, [p[0], p[1] + .08, p[2]], .28, { n: 16, size: .034, k: pulse(t, 12.1, 15.6, .3) }); S.shadowBox([0, .95, .35], .9);
       }
     },
@@ -94,22 +99,22 @@ export const finale = [
         const e = E.out(seg(t, C[0][2], C[0][2] + .35)); S.prop('cut_end').at(.109 + .062 * e, BT, Z + .010 * e).rot(0, -.30 * e, 0);
         const lay = (n, x, k, dx, dz) => { const a = PI / 2 * .985 * k, hh = .014; S.prop(n).at(x + dx * k + hh * Math.sin(a), BT + hh * Math.sin(a) + .001 * k, Z + dz * k).rot(0, -.12 * k, -a, 'YXZ'); }; lay('slice_a', .072, f(1), .020, .012); lay('slice_b', .044, f(2), .010, -.006); if (f(2) > .05) S.items.slice_b.o.position.y += .030 * f(2);
         const ci = C.findIndex(c => t < c[2] + .02), c = C[ci < 0 ? 2 : ci];
-        if (t < 3.5) { const k = seg(t, c[1], c[2]), app = E.io(seg(t, c[1] - .28, c[1])), y = lerp(BT + .135, BT + .022, E.io(k)) + .05 * (1 - app), sw = Math.sin(t * 25) * .026 * (k > 0 && k < 1 ? 1 : 0), kn = A.aimTool(S.prop('knife'), [c[0], y, Z + .115 + sw], [-.06, .10 + .12 * (1 - k), -1], .215); S.grab(h, 'R', kn, 'knife', { pole: [-.7, -.4, -.4] }); h.hand('L', { p: [-.095, BT + .112, Z - .012], f: h.dir(-.35, -.20, 1), d: h.dir(-.2, -1, 0), pose: 'cup', anchor: 'palm', pole: [.7, .2, -.5] }); h.face(t < 2.4 ? 'focus' : 'tongue'); }
+        if (t < 3.5) { const k = seg(t, c[1], c[2]), app = E.io(seg(t, c[1] - .28, c[1])), pv = C[(ci < 0 ? 2 : ci) - 1], li = pv ? E.io(seg(t, pv[2] + .02, pv[2] + .27)) : 1, y = lerp(BT + .022, lerp(BT + .135, BT + .022, E.io(k)) + .05 * (1 - app), li), sw = Math.sin(t * 25) * .026 * U.pulse(t, c[1], c[2], .08), kn = A.aimTool(S.prop('knife'), [pv ? lerp(pv[0], c[0], li) : c[0], y, Z + .115 + sw], [-.06, .10 + .12 * (1 - k) * li, -1], .215); S.grab(h, 'R', kn, 'knife', { pole: [-.7, -.4, -.4] }); h.hand('L', { p: [-.095, BT + .112, Z - .012], f: h.dir(-.35, -.20, 1), d: h.dir(-.2, -1, 0), pose: 'cup', anchor: 'palm', pole: [.7, .2, -.5] }); h.face(t < 2.4 ? 'focus' : 'tongue'); }
         else if (t < 4.5) { for (const q of ['L', 'R']) A.pump(h, q, .2); h.face('wow'); }
         else { h.at(-.02, 0, .02).lookAt([.06, .9, .55], .25).face(t < 5.6 ? 'stars' : 'joy').body({ spine: [0, 0, 0], chest: [0, 0, 0], hy: .012 * Math.abs(Math.sin(t * 6.28)) }); A.cheeks(h); S.fx.sparkle(t, h.local(0, 1.15, .22), .42, { n: 18, size: .045 }); }
         if (t > 3.4) { S.fx.steam(t, [.06, BT + .06, Z], { n: 12, r: .07, rise: .30, size: .04, alpha: .09 * seg(t, 3.4, 3.8), color: [1, .97, .92] }); S.fx.sparkle(t, [.05, BT + .06, Z + .03], .18, { n: 12, size: .024, k: pulse(t, 3.6, 4.5, .15) }); }
       } else if (t < 15) {
         const h = cook(S, { look: [0, .78, .48], w: t < 13 ? .8 : .55 }), fp = t < 10.5;
-        const s1 = seg(t, 7.45, 8.0), s2 = seg(t, 8.35, 8.9), vg = seg(t, 9.35, 9.75); plated(S, P, { mash: seg(t, 6.98, 7.2), slices: [s1, s2], from: true, veg: vg, sauce: seg(t, 11.0, 12.6), herb: seg(t, 13.9, 14.15) });
+        const s1 = seg(t, 7.45, 8.0), s2 = seg(t, 8.35, 8.9), vg = seg(t, 9.335, 9.75), ve = E.out(vg), vo = [-.50 * (1 - ve), .17 * (1 - ve) + .05 * Math.sin(PI * ve), .06 * (1 - ve)]; plated(S, P, { mash: seg(t, 6.98, 7.2), slices: [s1, s2], from: true, veg: vg, vofs: vo, sauce: seg(t, 11.0, 12.6), herb: seg(t, 13.9, 14.15) });
         if (fp) { leftover(S, [.045, TOP, .86], .06); S.prop('gravy').at(-.27, TOP, .70).rot(0, 1.2, 0); for (const q of [7.2, 8.0, 8.9, 9.75]) S.shake = Math.max(S.shake, A.thump(t, q, .14, 12)); }
-        if (t < 7.45) { const a = E.io(seg(t, 6.55, 6.98)), up = E.io(seg(t, 7.1, 7.4)), tip = arc([-.26, TOP + .16, .56], [P[0] - .056, TOP + .052, P[2] - .066], .05, a); tip[1] += .14 * up; tip[0] -= .12 * up; const sp = A.aimTool(S.prop('spoon'), tip, [-.80, .55, -.25], .104, 0); S.grab(h, 'R', sp, 'spoon', { pole: [-.6, -.5, -.5] }); if (t < 7.02) S.prop('mash', 'mb').at(tip[0], tip[1] + .004, tip[2]).size(.62); A.restHand(h, 'L', [.215, .765, .36]); }
+        if (t < 7.30) { const a = E.io(seg(t, 6.55, 6.98)), up = E.in(seg(t, 7.06, 7.30)), tip = arc([-.26, TOP + .16, .56], [P[0] - .056, TOP + .052, P[2] - .066], .05, a); tip[1] += .14 * up; tip[0] -= .24 * up; const sp = A.aimTool(S.prop('spoon'), tip, [-.80, .55, -.25], .104, 0); S.grab(h, 'R', sp, 'spoon', { pole: [-.6, -.5, -.5] }); if (t < 7.02) S.prop('mash', 'mb').at(tip[0], tip[1] + .004, tip[2]).size(.62); A.restHand(h, 'L', [.215, .765, .36]); }
         else if (fp) {
           // ที่คีบ: สไลซ์ 1, 2 แล้วหน่อไม้ฝรั่ง
-          let tip, op; const hold = i => { const o = travel(i, i ? s2 : s1), q = SL[i]; return [P[0] + q.p[0] + o[0] - .062, P[1] + q.p[1] + o[1] + .012, P[2] + q.p[2] + o[2] - .010]; }, home = [-.24, TOP + .20, .52];
-          if (t < 8.18) { const g = E.io(seg(t, 7.40, 7.47)), b = E.io(seg(t, 8.02, 8.18)), a = hold(0); tip = U.mix3(U.mix3(U.add(a, [-.10, .06, 0]), a, g), U.add(a, [-.10, .10, .06]), b); op = lerp(.034, .020, g) + .016 * b; }
+          let tip, op, bk = 0; const hold = i => { const o = travel(i, i ? s2 : s1), q = SL[i]; return [P[0] + q.p[0] + o[0] - .062, P[1] + q.p[1] + o[1] + .012, P[2] + q.p[2] + o[2] - .010]; }, home = [-.24, TOP + .20, .52];
+          if (t < 8.18) { const g = E.out(seg(t, 7.28, 7.47)), b = E.io(seg(t, 8.02, 8.18)), a = hold(0); tip = U.mix3(U.mix3(U.add(a, [-.44, .12, -.06]), a, g), U.add(a, [-.10, .10, .06]), b); op = lerp(.040, .020, E.io(seg(t, 7.40, 7.47))) + .016 * b; }
           else if (t < 9.08) { const g = E.io(seg(t, 8.18, 8.36)), b = E.io(seg(t, 8.92, 9.08)), a = hold(1); tip = U.mix3(U.mix3(U.add(hold(0), [-.10, .10, .06]), a, g), U.add(a, [-.12, .10, .06]), b); op = .036 - .016 * g + .016 * b; }
-          else { const g = E.io(seg(t, 9.08, 9.34)), b = E.io(seg(t, 9.78, 10.05)), a = [P[0] + .040, TOP + .030 + .20 * (1 - E.in(vg)), P[2] - .030]; tip = U.mix3(U.mix3(U.add(hold(1), [-.12, .10, .06]), U.add(a, [.10, .08, .05]), g), a, vg > 0 ? 1 : 0); tip = U.mix3(tip, home, b); op = .030 - .014 * g + .014 * b; if (vg > 0 && b < .01) op = .016; }
-          A.tongs(S, h, tip, [-.84, .56, -.26], op, { pole: [-.6, -.5, -.5] }); A.restHand(h, 'L', [.215, .765, .36]); h.face('smile');
+          else { const g = E.in(seg(t, 9.08, 9.33)), b = E.io(seg(t, 9.80, 10.10)), a = [P[0] + .089 + vo[0], TOP + .022 + vo[1], P[2] - .043 + vo[2]], off = [-.46, TOP + .22, .50]; tip = t < 9.335 ? U.mix3(U.add(hold(1), [-.12, .10, .06]), off, g) : U.mix3(a, home, b); op = t < 9.335 ? .036 : .014 + .022 * E.io(seg(t, 9.76, 9.86)); bk = E.io(seg(t, 9.2, 9.33)); }
+          A.tongs(S, h, tip, [lerp(-.84, -.52, bk), lerp(.56, .82, bk), -.26], op, { pole: [-.6, -.5, -.5] }); A.restHand(h, 'L', [.215, .765, .36]); h.face('smile');
         } else if (t < 13) {
           const pr = E.io(seg(t, 10.7, 11.0)) * (1 - E.io(seg(t, 12.55, 12.85))), x = lerp(-.045, .050, E.io(seg(t, 11.0, 12.5))), g = S.prop('gravy').at(x - .115, .915, .545); g.rot(.95 * pr, 1.35, 0, 'YXZ'); const sp = g.world(0, .062, .080); S.grab(h, 'R', g, 'gravy', { pole: [-.7, -.3, -.4] });
           S.food.stream('gravy', sp, [x + .012, TOP + .009, .530], { r: .0042, k0: seg(t, 12.6, 12.78), k1: seg(t, 10.95, 11.12), dir: [.5, 0, 0], bow: .012 }); A.restHand(h, 'L', [.215, .765, .40]); h.face('smile');
@@ -147,8 +152,13 @@ export const finale = [
       if (t < 4) {
         // พนมมือ ขอบคุณอาหาร แล้วคว้าส้อมกับมีด
         plated(S, PL, food); S.fx.steam(t, [PL[0], Tb + .06, PL[2]], { n: 12, r: .06, rise: .30, size: .04, alpha: .10, color: [1, .95, .88] });
-        if (t < 1.95) { const c = 1 - E.in(seg(t, .15, .5)), bow = E.io(seg(t, .75, 1.05)) * (1 - E.io(seg(t, 1.5, 1.8))); h.body({ head: [.22 * bow, 0, 0], chest: [.12 * bow, 0, 0] }).face(t < .5 ? 'happy' : 'bliss'); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: h.local(m * (.013 + .16 * c), .87 - .02 * bow, .285), f: h.dir(-m * .06, 1, .20), d: h.dir(-m, 0, 0), pose: 'flat', anchor: 'palm' }); } fork.at(-.190, Tb + .009, 3.20).rot(0, PI, 0); knife.at(.190, Tb + .008, 3.20).rot(0, PI, 0); S.fx.burst(t, .5, h.local(0, .93, .32), { n: 10, r: .16, size: .022 }); }
-        else { const k = E.back(seg(t, 1.95, 2.25)); upright(['L', 'R'], .10 * (1 - k) + .022 * bt * seg(t, 2.4, 2.6)); h.body({ hy: .012 * bt, chest: [0, 0, .04 * sway], head: [0, 0, .07 * sway] }).face(t < 3 ? 'stars' : 'tongue').lookAt([0, .75, 2.9], .45); }
+        const get = E.io(seg(t, 1.80, 2.10)); if (t < 2.12) { const c = 1 - E.in(seg(t, .15, .5)), bow = E.io(seg(t, .75, 1.05)) * (1 - E.io(seg(t, 1.5, 1.8))); h.body({ head: [.22 * bow, 0, 0], chest: [.12 * bow, 0, 0] }).face(t < .5 ? 'happy' : t < 1.95 ? 'bliss' : 'stars');
+          for (const q of ['L', 'R']) {
+            const m = q === 'L' ? 1 : -1, it = q === 'L' ? fork : knife, tp = [-m * .190, Tb + .0085, 3.20], tq = new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), PI); h.hand(q, { p: h.local(m * (.013 + .16 * c), .87 - .02 * bow, .285), f: h.dir(-m * .06, 1, .20), d: h.dir(-m, 0, 0), pose: 'flat', anchor: 'palm' });
+            if (t < 1.62) { it.at(tp).quat(tq); continue; }
+            const up = S.poseInHand(q, { p: [-m * .205, Tb + .052 + .10 * (1 - E.back(seg(t, 1.95, 2.25))), 3.33], f: h.dir(-m * .25, 0, 1), d: h.dir(-m, 0, -.25) }, 'upright'), was = h.snap(q); it.at(U.arc(tp, U.arr(up.p), .04, get)).quat(tq.slerp(up.q, get)); S.grab(h, q, it, 'upright', { pose: ['open', 'fist', E.io(seg(t, 1.74, 1.86))] }); h.ease(q, was, E.io(seg(t, 1.62, 1.86)));
+          } S.fx.burst(t, .5, h.local(0, .93, .32), { n: 10, r: .16, size: .022 }); }
+        else { const k = E.back(seg(t, 1.95, 2.25)); const go = E.io(seg(t, 2.1, 2.5)); upright(['L', 'R'], .10 * (1 - k) + .022 * bt * seg(t, 2.4, 2.6)); h.body({ hy: .012 * bt * go, chest: [0, 0, .04 * sway * go], head: [0, 0, .07 * sway * go] }).face(t < 3 ? 'stars' : 'tongue').lookAt([0, .75, 2.9], .45); }
       } else if (t < 8.5) {
         // มุมมองเชฟ: จิ้ม หั่น ยก
         const lift = t >= 6.2, pl = plated(S, PL, { ...food, bitten: 1 }), sl = S.items.pl_1b, w = sl.world(0, .076, -.042), b = S.prop('bite'), q0 = sl.o.getWorldQuaternion(new THREE.Quaternion());
@@ -157,7 +167,7 @@ export const finale = [
         b.at(c).quat(q0.clone().slerp(q1, E.io(seg(t, 6.2, 6.75))));
         const fb = U.norm(U.mix3([-.62, .62, .48], [-.62, -.42, .66], E.io(seg(t, 6.2, 6.9)))), tip = [c[0], c[1] + .17 * (1 - stab), c[2] + .03 * (1 - stab)]; A.aimTool(fork, tip, fb, .090, lift ? .3 * u1 : 0); S.grab(h, 'L', fork, 'fork', { pole: [-.7, -.5, .3] });
         const cut = t >= 4.55 && t < 5.95, on = E.io(seg(t, 4.35, 4.6)) * (1 - E.io(seg(t, 5.95, 6.25))), s = Math.sin((t - 4.5) * TAU * 1.5), kp = sl.world(.016, .052 + .022 * s, -.012), kt = U.mix3([.25, .80, 3.24], [kp.x, kp.y + .004 - .022 * seg(t, 4.6, 5.9), kp.z], on); A.aimTool(knife, kt, [.58, .52, .62], .100, 0); S.grab(h, 'R', knife, 'tableknife', { pole: [.7, -.5, .3] });
-        if (u1 > 0) { const g = u1 * (1 - u2); S.lamp.position.set(...U.mix3([cd[0], cd[1] + .24, cd[2] + .02], [c[0] + .03, c[1] + .13, c[2] + .05], u1)); S.lamp.color.set(0xffd9ae); S.lamp.intensity = lerp(S.lamp.intensity, .085, u1); }
+        if (u1 > 0) { const g = u1 * (1 - u2); S.lamp.position.set(...U.mix3([cd[0], cd[1] + .24, cd[2] + .02], [c[0] + .03, c[1] + .13, c[2] + .05], u1)); S.lamp.color.lerp(new THREE.Color(0xffd9ae), u1); S.lamp.intensity = lerp(S.lamp.intensity, .085, u1); }
         S.fx.steam(t, [c[0], c[1] + .035, c[2] - .02], { n: 8, r: .025, rise: .14, size: .022, alpha: .09 * u1 * (1 - u2), color: [1, .95, .88] }); S.fx.sparkle(t, c, .085, { n: 9, size: .014, k: pulse(t, 6.9, 8.0, .2) }); h.face('happy');
       } else if (t < 14) {
         // คำแรก! เคี้ยว ตาโต ฟิน
@@ -180,7 +190,7 @@ export const finale = [
         // อิ่ม! จานเกลี้ยง ลูบพุง แล้วขยิบตาบ๊ายบาย
         plated(S, PL, { ry: PI, slices: [0, 0], mash: 0, veg: 0, herb: 0, sauce: .42 }); fork.at(-.045, Tb + .016, 3.215).rot(.02, PI + .30, 0); knife.at(.030, Tb + .016, 3.215).rot(.02, PI - .10, 0); const bye = seg(t, 19.0, 19.3), a = t * 7;
         h.body({ spine: [-.05 * (1 - bye), 0, 0], chest: [-.03, 0, .03 * sway * bye], head: [-.04, 0, .06 * Math.sin(t * 3.14)], hy: .008 * bt * bye }).face(t < 19 ? 'bliss' : t < 20.5 ? 'joy' : t < 21.4 ? { ...U.FACE_WINK } : 'joy');
-        h.hand('R', { p: h.local(-.035 + .035 * Math.cos(a), .60 + .030 * Math.sin(a), .185), f: h.dir(1, .15, .10), d: h.dir(.1, 0, -1), pose: 'relax', anchor: 'palm' }); if (bye > 0) A.wave(h, 'L', t, 1, { h: 1.10, out: .34, fwd: .14 }); else h.hand('L', { p: h.local(.205, .66, .25), f: h.dir(-.2, -.05, 1), d: [0, -1, 0], pose: 'relax', anchor: 'palm' });
+        h.hand('R', { p: h.local(-.035 + .035 * Math.cos(a), .60 + .030 * Math.sin(a), .185), f: h.dir(1, .15, .10), d: h.dir(.1, 0, -1), pose: 'relax', anchor: 'palm' }); h.hand('L', { p: h.local(.205, .66, .25), f: h.dir(-.2, -.05, 1), d: [0, -1, 0], pose: 'relax', anchor: 'palm' }); A.during(h, 'L', t, 18.9, 99, () => A.wave(h, 'L', t, 1, { h: 1.10, out: .34, fwd: .14 }), .26);
         S.fx.hearts(t, h.local(0, 1.40, 0), { n: 6, r: .35, rise: .35, size: .034, seed: 5, k: 1 - seg(t, 18.6, 19.0) }); S.fx.sparkle(t, h.local(0, 1.2, 0), .7, { n: 12, size: .04, k: seg(t, 19, 19.3) * .8 });
         S.text((x, { t: q, h: H }) => { const k = E.back(seg(q, 19.0, 19.35)) * (1 - seg(q, 22.2, 22.5)); if (k <= 0) return; x.save(); x.translate(0, H * .235); x.rotate(-.035 + .012 * Math.sin(q * 3)); x.scale(k, k); label(x, 'The End', 0, 0, 190, { font: 'Fredoka', weight: 700, fill: '#fff6e2', stroke: '#8e2320', sw: 34, shadow: [0, 12, 'rgba(60,15,10,.55)'] }); x.restore(); });
       }

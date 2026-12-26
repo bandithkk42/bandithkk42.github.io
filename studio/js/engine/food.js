@@ -11,7 +11,7 @@ vec3 ckBump( vec3 p, vec3 n, float h, float fd ){ vec2 g = vec2( dFdx( h ), dFdy
 `;
 
 /** ค่าทั้งหมดของวัสดุที่ "ทำให้สุก" ได้ */
-const COOK0 = () => ({ sides: [0, 0, 0, 0], ends: 0, cook: 0, coat: 0, coatC: [.74, .42, .045], coatO: .88, coatR: .30, coatB: .0011, score: 0, mid: [1.15, .72, .52], midK: .78, dust: 0 });
+export const COOK0 = () => ({ sides: [0, 0, 0, 0], ends: 0, cook: 0, coat: 0, coatC: [.74, .42, .045], coatO: .88, coatR: .30, coatB: .0011, score: 0, mid: [1.15, .72, .52], midK: .78, dust: 0 });
 
 function cookMaterial(src, to, { sides = false, mask = null } = {}) {
   const m = src.clone(); m.userData = {}; m.name = src.name + '_cook';
@@ -68,7 +68,7 @@ float cookK = 0., coatK = 0., coatS = 0., scoreK = 0.;` + NOISE)
 }
 
 /** แผ่นที่นอนราบบนโต๊ะ แล้วม้วนตามก้อนได้ (แฮม ฟิล์ม แป้ง สาหร่าย ฯลฯ) */
-class Sheet {
+export class Sheet {
   constructor(S, geo, mat) {
     this.g = geo.index ? geo.clone() : geo; this.b = this.g.attributes.position.array.slice(); this.n = this.b.length / 3;
     this.g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.b), 3).setUsage(THREE.DynamicDrawUsage));
@@ -95,7 +95,7 @@ export function rollPoint(x, d, h, { x0 = 0, y0 = 0, z0 = 0, s = 0, R = .05, T =
 }
 
 /** แผ่นหนามีขอบมน ใช้เป็นแป้ง: พิกัด u,v ∈ [-.5,.5], h ∈ {0..1} */
-function slabGeo(nx, nz) {
+export function slabGeo(nx, nz) {
   const p = [], uv = [], id = [], N = (nx + 1) * (nz + 1);
   for (const t of [1, 0]) for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     let u = i / nx * 2 - 1, v = j / nz * 2 - 1;
@@ -109,12 +109,12 @@ function slabGeo(nx, nz) {
   for (let j = 0; j < nz; j++) { rim(j * (nx + 1), (j + 1) * (nx + 1)); rim((j + 1) * (nx + 1) + nx, j * (nx + 1) + nx); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setIndex(id); g.computeVertexNormals(); return g;
 }
-function gridGeo(nx, nz) { const g = new THREE.PlaneGeometry(1, 1, nx, nz); g.rotateX(-Math.PI / 2); return g; }
+export function gridGeo(nx, nz) { const g = new THREE.PlaneGeometry(1, 1, nx, nz); g.rotateX(-Math.PI / 2); return g; }
 
 export class Food {
   constructor(S) { this.S = S; this.c = {}; }
   mat(node) { let m; this.S.assets.lib[node].traverse(o => { if (o.isMesh && !m) m = Array.isArray(o.material) ? o.material[0] : o.material; }); return m; }
-  #once(k, f) { return this.c[k] ??= f(); }
+  once(k, f) { return this.c[k] ??= f(); }
 
   /** พร็อพที่ค่อย ๆ สุก: name = ดิบ, to = โมเดลที่ถือลายสุก;  o = {sides:[ก้น,ฝั่งคนทำ,บน,ฝั่งกล้อง], ends, cook, coat, coatC, score, dust} */
   cook(name, to, o = {}, { key = name, mask = null, sides = false } = {}) {
@@ -131,7 +131,7 @@ export class Food {
   // ------------------------------------------------------------ แผ่นม้วน
   /** แผ่นวัตถุจากโมเดล (เช่นแฮมหนึ่งแผ่น) หลายชิ้นวางซ้อนกัน; items = [{x,d,ry,h,drop 0-1, seed}] */
   slices(name, items, roll, { drop = .22 } = {}) {
-    const L = this.#once('slices_' + name, () => []);
+    const L = this.once('slices_' + name, () => []);
     let src; this.S.assets.lib[name].traverse(o => { if (o.isMesh) src = o; });
     items.forEach((q, i) => {
       if (q.drop !== undefined && q.drop <= 0) return;
@@ -141,7 +141,7 @@ export class Food {
   }
   /** ชั้นดุกแซล/ไส้ ปาดเป็นแผ่น: k = ปาดไปแล้วเท่าไหร่ */
   spread({ w = .25, d = .32, h = .0052, base = .0040, k = 1, mat = 'tex_dux', seed = 1, uv = 1.35, tint = [1.75, 1.55, 1.35] }, roll) {
-    const s = this.#once('spread_' + mat, () => { const g = gridGeo(58, 74); for (let i = 0; i < g.attributes.uv.count; i++) g.attributes.uv.setXY(i, g.attributes.uv.getX(i) * uv, g.attributes.uv.getY(i) * uv * 1.25); const m = this.mat(mat).clone(); m.userData = {}; m.name = 'spread'; m.vertexColors = false; m.color.setRGB(...tint); styleMaterial(m); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; if (m.normalMap) m.normalMap.wrapS = m.normalMap.wrapT = THREE.RepeatWrapping; return new Sheet(this.S, g, m); });
+    const s = this.once('spread_' + mat, () => { const g = gridGeo(58, 74); for (let i = 0; i < g.attributes.uv.count; i++) g.attributes.uv.setXY(i, g.attributes.uv.getX(i) * uv, g.attributes.uv.getY(i) * uv * 1.25); const m = this.mat(mat).clone(); m.userData = {}; m.name = 'spread'; m.vertexColors = false; m.color.setRGB(...tint); styleMaterial(m); m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping; if (m.normalMap) m.normalMap.wrapS = m.normalMap.wrapT = THREE.RepeatWrapping; return new Sheet(this.S, g, m); });
     if (k <= 0) return;
     s.set((x, y, z, i) => {
       const e = Math.min(.5 - Math.abs(x), .5 - Math.abs(z)) - .012 + .030 * noise((x - z) * 13 + 5, seed + 4) * noise((x + z) * 17, seed + 5), n = noise(x * 31 + 7, seed) * noise(z * 37 + 3, seed + 1);
@@ -153,7 +153,7 @@ export class Food {
   }
   /** แผ่นฟิล์มใส */
   film({ w = .46, d = .44, k = 1 }, roll) {
-    const s = this.#once('film', () => {
+    const s = this.once('film', () => {
       const m = new THREE.MeshStandardMaterial({ color: 0xf4faff, roughness: .10, metalness: 0, transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.5 }); m.name = 'film';
       const extra = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + NOISE).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n{ vec2 q = vUv*vec2( 9.,9. ); float h = ckN( q*vec2( 1.,3.1 )+ckN( q*.7 )*3. )*.6+ckN( q*vec2( 5.,1.7 ) )*.4; normal = ckBump( -vViewPosition, normal, abs( h-.5 )*.0045, faceDirection ); }').replace('#include <opaque_fragment>', 'diffuseColor.a = clamp( opacity+dot( reflectedLight.directSpecular+reflectedLight.indirectSpecular, vec3( .42 ) ), 0., .62 );\n#include <opaque_fragment>'); }; extra.key = 'film';
       m.defines = { ...m.defines, USE_UV: '', NO_RIM: '' }; styleMaterial(m, extra);
@@ -163,7 +163,7 @@ export class Food {
   }
   /** แผ่นแป้ง: w กว้าง d ยาว th หนา */
   dough({ w = .36, d = .36, th = .0045, flour = 0, mat = 'dough', x = 0, z = 0, wave = 1 }, roll = {}) {
-    const s = this.#once('dough', () => { const g = slabGeo(46, 96); const m = this.mat(mat).clone(); m.userData = {}; m.name = 'dough_sheet'; m.vertexColors = false; styleMaterial(m); return new Sheet(this.S, g, m); });
+    const s = this.once('dough', () => { const g = slabGeo(46, 96); const m = this.mat(mat).clone(); m.userData = {}; m.name = 'dough_sheet'; m.vertexColors = false; styleMaterial(m); return new Sheet(this.S, g, m); });
     const m = Math.min(w, d);
     s.set((u, t, v) => {
       const e = Math.min(.5 - Math.abs(u), .5 - Math.abs(v)) * m, rd = Math.min(th * .5, .016), k = Math.sqrt(1 - (1 - clamp(e / rd)) ** 2);
@@ -176,7 +176,7 @@ export class Food {
   // ------------------------------------------------------------ คราบ/แอ่ง/สายน้ำ
   /** คราบแป้ง น้ำมัน ฯลฯ บนพื้นผิว */
   decal(key, p, { w = .3, d = .3, color = [.96, .95, .92], k = 1, rough = .95, seed = 0, ry = 0, hard = .5, scale = 7, opacity = .85 } = {}) {
-    const o = this.#once('decal_' + key, () => {
+    const o = this.once('decal_' + key, () => {
       const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: rough, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), u = { uK: { value: 0 }, uQ: { value: new THREE.Vector4() } }; m.name = 'decal';
       const extra = sh => { Object.assign(sh.uniforms, u); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uK; uniform vec4 uQ;' + NOISE).replace('#include <map_fragment>', 'vec2 q = vUv*2.-1.; float r = length( q ); vec2 w = vUv*uQ.x+uQ.y; float n = 0., am = .5; mat2 ro = mat2( .8,.6,-.6,.8 ); for( int i=0;i<6;i++ ){ n += ckN( w )*am; w = ro*w*2.13+3.7; am *= .55; } float a = smoothstep( 1.-uQ.z, 1.+uQ.z*.2, uK*1.25-r*.85+( n-.42 )*1.3 ); a *= smoothstep( 1., .82, r )*uQ.w; if( a < .004 ) discard; diffuseColor.a = a;'); }; extra.key = 'decal';
       m.defines = { ...m.defines, USE_UV: '', NO_RIM: '' }; styleMaterial(m, extra);
@@ -187,7 +187,7 @@ export class Food {
   }
   /** สายซอส/น้ำมัน/ไข่ จาก a ลง b;  k0..k1 ช่วงของสายที่มองเห็น (0 = ปากกา, 1 = พื้น) */
   stream(key, a, b, { r = .0036, color = [.13, .035, .015], k0 = 0, k1 = 1, bow = .02, dir = [0, 0, 1], rough = .12, opacity = 1 } = {}) {
-    const N = 26, M = 12, o = this.#once('stream_' + key, () => {
+    const N = 26, M = 12, o = this.once('stream_' + key, () => {
       const g = new THREE.CylinderGeometry(1, 1, 1, M, N, false), m = styleMaterial(new THREE.MeshStandardMaterial({ roughness: rough, transparent: opacity < 1, opacity })); const q = new THREE.Mesh(g, m); q.frustumCulled = false; q.castShadow = true; q.visible = false; this.S.scene.add(q); this.S.extra.push({ reset() { q.visible = false; } }); return { q, b: g.attributes.position.array.slice() };
     });
     if (k1 - k0 < .01) return; a = arr(a); b = arr(b); const { q, b: B } = o, P = q.geometry.attributes.position.array, t = this.S.t; q.material.color.setRGB(...color); q.visible = true;
@@ -201,8 +201,8 @@ export class Food {
   // ------------------------------------------------------------ ของสับ / ของผัด
   /** เส้นทางปลายมีดตามลายกรีดในภาพ mask (ช่อง G = ลำดับ) -> ฟังก์ชัน k(0-1) => [x,y,z] บนผิวโมเดล */
   scorePath(model = 'well', mask = 'tex_mask', n = 72) {
-    return this.#once('score_' + model, () => {
-      const im = this.mat(mask).map.image, W = 384, H = 384, c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data, B = Array.from({ length: n }, () => [0, 0, 0]);
+    return this.once('score_' + model, () => {
+      const mm = this.mat(mask), im = (mm.userData.toon?.map ?? mm.map).image, W = 384, H = 384, c = new OffscreenCanvas(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, H); const d = x.getImageData(0, 0, W, H).data, B = Array.from({ length: n }, () => [0, 0, 0]);
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const q = (j * W + i) * 4; if (d[q] < 150) continue; const b = B[Math.min(n - 1, Math.floor(d[q + 1] / 256 * n))]; b[0] += (i + .5) / W; b[1] += (j + .5) / H; b[2]++; }
       let g; this.S.assets.lib[model].traverse(o => { if (o.isMesh && !g) g = o.geometry; }); const P = g.attributes.position, UV = g.attributes.uv, pts = [];
       for (const b of B) { if (!b[2]) { pts.push(null); continue; } const u = b[0] / b[2], v = b[1] / b[2]; let best = 1e9, at = 0; for (let i = 0; i < P.count; i++) { const e = (UV.getX(i) - u) ** 2 * 4 + (UV.getY(i) - v) ** 2; if (e < best) { best = e; at = i; } } pts.push([P.getX(at), P.getY(at), P.getZ(at)]); }

@@ -12,7 +12,7 @@ import { SETS } from '../sets.js';
 const { Vector3, Quaternion, Euler, Matrix4 } = THREE;
 
 /** พร็อพหนึ่งชิ้น สั่งต่อกันได้: s.prop('knife').at(x,y,z).rot(x,y,z) */
-class Prop {
+export class Prop {
   constructor(o, home, name) { this.o = o; this.home = home; this.name = name; this.nodes = {}; o.traverse(n => { if (n !== o && n.name) this.nodes[n.name] ??= { n, p: n.position.clone(), q: n.quaternion.clone(), s: n.scale.clone(), v: n.visible }; }); }
   reset() {
     const o = this.o; if (o.parent !== this.home) this.home.add(o);
@@ -44,26 +44,33 @@ export class Stage {
     this.lamp = new THREE.PointLight(0xffc27a, 0, 4, 1.6); this.scene.add(this.lamp);
     this.propsG = new THREE.Group(); this.scene.add(this.propsG);
     this.items = {}; this.chars = {}; this.sets = {};
-    this.fx = new FX(this.scene);
+    this.fx = this.makeFX(); this.grips = GRIPS;
     this.extra = [];     // วัตถุพิเศษ (แผ่นแป้งม้วน ฯลฯ) ที่มี reset()
-    this.food = new Food(this);
+    this.food = this.makeFood();
   }
+  // ส่วนที่ลายเส้นอื่น (js/ink/stage.js) เปลี่ยนได้
+  makeFX() { return new FX(this.scene); }
+  makeFood() { return new Food(this); }
 
   async load({ sets = [], chars = {}, models = [] }, onStep = () => {}) {
     const jobs = [loadFonts()];
     const step = p => p.then(v => { onStep(); return v; });
     for (const m of models) jobs.push(step(this.assets.model(m)));
-    for (const k in chars) jobs.push(step(this.assets.character(chars[k]).then(c => { this.chars[k] = c; this.scene.add(c.root); })));
-    for (const n of sets) jobs.push(step(this.#loadSet(n)));
+    for (const k in chars) jobs.push(step(this.loadChar(k, chars[k]).then(c => { this.chars[k] = c; this.scene.add(c.root); })));
+    for (const n of sets) jobs.push(step(this.loadSet(n)));
     this.jobs = jobs.length;
     await Promise.all(jobs);
     return this;
   }
 
-  async #loadSet(name) {
+  /** ไฟล์โมเดลที่ตอนนี้ต้องโหลด (ใช้คิดแถบโหลด) */
+  files({ sets = [], chars = {}, models = [] }) { return [...new Set([...models, ...Object.values(chars).map(c => 'char_' + c), ...sets.flatMap(s => [SETS[s].model, ...(SETS[s].needs ?? [])])])]; }
+  /** ตัวเอกของตอน (มุมกล้องสำเร็จรูปจะตามคนนี้) */
+  get lead() { return this.leadName ?? (this.chars.chef ? 'chef' : Object.keys(this.chars)[0]); }
+  loadChar(k, file) { return this.assets.character(file); }
+  async loadSet(name) {
     const def = SETS[name];
-    await Promise.all((def.needs ?? []).map(m => this.assets.model(m)));
-    const g = await this.assets.model(def.model), set = { def, name, group: new THREE.Group(), nodes: {}, maps: {}, envs: {}, lm: [], sky: {}, glow: [], dress: new THREE.Group() };
+    const [g] = await Promise.all([def.model, ...(def.needs ?? [])].map(m => this.assets.model(m))), set = { def, name, group: new THREE.Group(), nodes: {}, maps: {}, envs: {}, lm: [], sky: {}, glow: [], dress: new THREE.Group() };
     set.group.add(g.scene, set.dress);
     const keys = new Set();
     g.scene.traverse(o => {
@@ -80,7 +87,7 @@ export class Stage {
       }
       if (/bulb|glow/.test(o.material.name)) { if (!set.glow.includes(o.material)) { o.material.userData.e0 = 1; set.glow.push(o.material); } }
     });
-    if (def.dress) this.#dress(set, def.dress);
+    if (def.dress) this.dress(set, def.dress);
     const moods = Object.values(def.moods);
     await Promise.all([...new Set(moods.map(m => m.env))].map(async e => { set.envs[e] = await this.assets.environment(e).catch(() => { console.warn('ยังไม่มีแสงรอบฉาก', e); return null; }); }));
     await Promise.all([...new Set(moods.map(m => m.lightmap).filter(Boolean))].map(async e => { const M = set.maps[e] = {}; await Promise.all([...keys].map(async k => { M[k] = await this.assets.lightmap(`lm_${e}_${k}`).catch(() => { console.warn('ยังไม่มี lightmap', e, k); return null; }); })); }));
@@ -96,7 +103,7 @@ export class Stage {
   }
   /** วางของตกแต่งจำนวนมากแบบ instance: [ชื่อ, x, y, z, หมุนY, ขนาด, หมุนX, หมุนZ, หมุนรอบตัวเอง]
       แบ่งเป็นกลุ่มตามตำแหน่ง (นอกจอไม่ต้องวาด) และสลับเป็นโมเดลเบาเมื่ออยู่ไกลกล้อง */
-  #dress(set, list) {
+  dress(set, list) {
     const by = {}; for (const d of list) (by[`${d[0]}|${Math.round(d[1] / 2.6)}|${Math.round(d[3] / 3.3)}`] ??= []).push(d);
     const M = new Matrix4(), Q = new Quaternion(), Q2 = new Quaternion(), Eu = new Euler(), UP = new Vector3(0, 1, 0), low = {}; set.lod = [];
     for (const n in this.assets.gltf) if (n.endsWith('_lo')) for (const c of this.assets.gltf[n].scene.children) low[c.name] = c;
@@ -113,7 +120,7 @@ export class Stage {
     }
   }
   /** เลือกโมเดลละเอียด/เบาตามขนาดบนจอ */
-  #lod() {
+  lod() {
     const k = 2 * Math.tan(this.cam.fov * Math.PI / 360) * (this.lodAt ?? 3.4);
     for (const s of this.set.lod ?? []) s.q.geometry = Math.max(.05, s.c.distanceTo(this.cam.position) - s.r) * k > 3.4 ? s.lo : s.hi;
   }
@@ -166,7 +173,7 @@ export class Stage {
 
   /** ขอใช้พร็อพ (key ไว้แยกหลายชิ้นจากโมเดลเดียว) */
   prop(name, key = name) {
-    let p = this.items[key];
+    let p = this.items[key]; if (p && p.name !== name) p = this.items[key = name + '|' + key];   // ชื่อซ้ำกันคนละฉาก: แยกเป็นคนละชิ้น
     if (!p) { p = this.items[key] = new Prop(this.assets.clone(name), this.propsG, name); this.propsG.add(p.o); p.reset(); }
     p.o.visible = true; return p;
   }
@@ -189,17 +196,22 @@ export class Stage {
     const k = side === 'L' ? 1 : -1, v = a => new Vector3(a[0], a[1], a[2] * k).normalize(), y = v(g.y); let z, x;
     if (g.x) { x = v(g.x); z = new Vector3().crossVectors(x, y).normalize(); } else { z = v(g.z); x = new Vector3().crossVectors(y, z).normalize(); }
     const y2 = new Vector3().crossVectors(z, x), q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y2, z)), p = new Vector3(g.p[0], g.p[1], g.p[2] * k);
-    if (g.at) p.addScaledVector(z, -g.at); return { p, q };
+    if (g.at) p.addScaledVector(z, -g.at); if (g.o) p.sub(new Vector3(...g.o).applyQuaternion(q)); return { p, q };
   }
   /** มือตามไปจับพร็อพที่ขยับเอง (สั่งตำแหน่งพร็อพก่อน):  S.grab(chef,'R',knife,'knife') ; ofs = เลื่อนจุดจับในพิกัดพร็อพ */
   grab(ch, side, prop, grip, { pose, pole, ofs } = {}) {
-    const g = typeof grip === 'string' ? GRIPS[grip] : grip, { p, q } = this.#grip(side, g); prop.o.updateWorldMatrix(true, false);
+    const g = typeof grip === 'string' ? this.grips[grip] : grip, { p, q } = this.#grip(side, g); prop.o.updateWorldMatrix(true, false);
     const W = new Matrix4().compose(prop.o.getWorldPosition(new Vector3()), prop.o.getWorldQuaternion(new Quaternion()), new Vector3(1, 1, 1)); if (ofs) W.multiply(new Matrix4().makeTranslation(...ofs));
     const m = W.multiply(new Matrix4().compose(p, q, new Vector3(1, 1, 1)).invert()), P = new Vector3(), Q = new Quaternion(), S = new Vector3(); m.decompose(P, Q, S);
     ch.hand(side, { p: P, f: new Vector3(1, 0, 0).applyQuaternion(Q), d: new Vector3(0, -1, 0).applyQuaternion(Q), pose: pose ?? g.pose, ...(pole ? { pole } : {}) }); return prop;
   }
+  /** ถ้ามืออยู่ท่า g ({p,f,d}) พร็อพที่จับแบบ grip จะอยู่ตรงไหน (โลก) -> { p, q } ใช้เลื่อนพร็อพเข้าหามือ */
+  poseInHand(side, g, grip) {
+    const { p, q } = this.#grip(side, typeof grip === 'string' ? this.grips[grip] : grip), F = new Vector3(...arr(g.f)).normalize(), U = new Vector3(...arr(g.d)); U.addScaledVector(F, -U.dot(F)).normalize().negate();
+    const m = new Matrix4().makeBasis(F, U, new Vector3().crossVectors(F, U)).setPosition(...arr(g.p)).multiply(new Matrix4().compose(p, q, new Vector3(1, 1, 1))), P = new Vector3(), Q = new Quaternion(); m.decompose(P, Q, new Vector3()); return { p: P, q: Q };
+  }
   /** พร็อพติดมือ (สั่งมือแล้วพร็อพตาม) */
-  carry(ch, side, prop, grip) { const g = typeof grip === 'string' ? GRIPS[grip] : grip, { p, q } = this.#grip(side, g), o = prop.o; o.visible = true; ch.sockets[side].add(o); o.position.copy(p); o.quaternion.copy(q); return prop; }
+  carry(ch, side, prop, grip) { const g = typeof grip === 'string' ? this.grips[grip] : grip, { p, q } = this.#grip(side, g), o = prop.o; o.visible = true; ch.sockets[side].add(o); o.position.copy(p); o.quaternion.copy(q); return prop; }
 
   // ------------------------------------------------------------ กล้อง
   /** กล้องทั่วไป */
@@ -209,14 +221,14 @@ export class Stage {
     c.position.set(P[0] + w[0] * k + sh * wob(t * 19, 5) * .01, P[1] + w[1] * k + sh * wob(t * 21, 6) * .01, P[2] + w[2] * k);
     c.lookAt(T[0] + w[1] * k * .5, T[1] + w[2] * k * .5, T[2]);
     c.rotateZ(roll + w[0] * hand * .004);
-    this.#lens(fov, fovWide);
+    this.lens(fov, fovWide);
     this.R.look.focus = focus ?? d; if (aperture) this.R.look.aperture = aperture; if (maxCoc) this.R.look.maxCoc = maxCoc;
     return this;
   }
-  #lens(fov, wide) {
+  lens(fov, wide) {
     const a = this.R.w / this.R.h, h = Math.tan(fov * Math.PI / 360); let v;
     // fov ที่เขียนไว้คิดจากจอแนวตั้ง 9:16; จอแนวนอนจะแคบลงให้วัตถุใหญ่พอดีเอง
-    if (wide && a > 1) v = Math.tan(wide * Math.PI / 360); else v = a >= .5625 ? h * lerp(1, .66, clamp((a - .5625) / (1.7778 - .5625))) : h;
+    if (wide && a > 1) v = Math.tan(wide * Math.PI / 360); else v = a >= .5625 ? h * lerp(1, .66, clamp((a - .5625) / (1.7778 - .5625))) : h * .5625 / a;      // จอมือถือผอมกว่า 9:16 ให้เห็นกว้างเท่าเดิม
     this.cam.fov = Math.atan(v) * 360 / Math.PI; this.cam.aspect = a; this.cam.updateProjectionMatrix();
   }
   /** กล้องมุมมองบุคคลที่หนึ่ง: อยู่ตรงตา มองไปที่ look */
@@ -224,7 +236,7 @@ export class Stage {
     this.fpvOn = ch; this.fpvArms = arms;
     const t = this.t, e = ch.local(side + wob(t * .5, 11) * .006 * bob, 1.0 + up + wob(t * .6, 12) * .005 * bob, .10 - back), T = arr(look);
     this.cam.position.copy(e); this.cam.lookAt(T[0] + wob(t * .45, 13) * .006 * bob, T[1] + wob(t * .52, 14) * .006 * bob, T[2]); this.cam.rotateZ(roll + wob(t * .4, 15) * .006 * bob);
-    this.#lens(fov);
+    this.lens(fov);
     this.R.look.focus = focus ?? e.distanceTo(new Vector3(...T)); this.R.look.aperture = aperture; if (maxCoc) this.R.look.maxCoc = maxCoc;
     return this;
   }
@@ -246,11 +258,11 @@ export class Stage {
     s.shadow.radius = clamp((m.soft ?? .03) / (2 * r) * 2048, 1.5, 22); s.shadow.normalBias = clamp(r * .012, .004, .05);
     for (const [L, d] of [[this.L.fill, m.fillD], [this.L.back, m.backD]]) { L.target.position.copy(C0); L.position.copy(C0).add(new Vector3(...d).setLength(6)); }
     this.lamp.visible = this.lamp.intensity > 0;
-    this.#lod();
+    this.lod();
     this.fx.flush();
     this.scene.updateMatrixWorld(true);
   }
-  render() { this.R.render(this.scene, this.cam, this.t); }
+  render() { this.beforeRender?.(this); this.R.render(this.scene, this.cam, this.t); }
 }
 
 const MOOD = {

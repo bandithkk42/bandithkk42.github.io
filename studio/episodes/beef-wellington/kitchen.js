@@ -60,7 +60,7 @@ export const kitchen = [
     id: 'enter', clock: 15.0, name: 'กลับถึงครัว', dur: 3, set: 'kitchen', in: { type: 'iris', dur: .55, x: .5, y: .45 },
     act(S, t) {
       const h = S.char('chef').show('hat', false).show('apron', false);
-      if (t < 1.5) { S.node('door_main').rotation.y += 1.75 * E.out(seg(t, .0, .45)); const d = .86 * t; A.stroll(h, -2.72 + d, .98 + .10 * t, PI / 2 - .12, d, .82).face('joy'); S.fillBasket(A.basketSide(S, h, t), 14); if (t > .5) A.wave(h, 'R', t, 1); S.shadowBox([-1.9, .8, 1], 1.5); return; }
+      if (t < 1.5) { S.node('door_main').rotation.y += 1.75 * E.out(seg(t, .0, .45)); const d = .86 * t; A.stroll(h, -2.72 + d, .98 + .10 * t, PI / 2 - .12, d, .82).face('joy'); S.fillBasket(A.basketSide(S, h, t), 14); A.during(h, 'R', t, .42, 9, () => A.wave(h, 'R', t, 1), .28); S.shadowBox([-1.9, .8, 1], 1.5); return; }
       const dn = E.in(seg(t, 1.5, 1.9)), u = t - 1.9, y = lerp(1.10, TOP, dn); h.at(-.16, .04 * (1 - dn), .0, 0).body({ squash: .03 * A.thump(t, 1.9, 1, 9), spine: [.10, 0, 0] }).face(t < 1.9 ? 'happy' : 'joy').lookAt([-.05, .9, .6], .35);
       const b = S.prop('basket').at(-.16, y, .52).rot(0, .06, 0); S.fillBasket(b, 14); A.land(b, u, .22); const L = E.io(seg(t, 2.2, 2.55));
       for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1; if (L < 1) h.hand(s, { p: b.world(k * .205, .15 + .06 * L, -.01 - .05 * L), f: h.dir(-k * .15, -.1, 1), d: h.dir(-k, 0, 0), pose: L > .3 ? 'open' : 'hold', anchor: 'palm' }); else A.pump(h, s, .3 + .35 * Math.abs(Math.sin(t * 6.28))); }
@@ -78,9 +78,14 @@ export const kitchen = [
     act(S, t) {
       const T0 = 1.0, on = t >= T0, sq = .06 * pulse(t, .45, .78, .15), j = .26 * 4 * seg(t, .72, 1.28) * (1 - seg(t, .72, 1.28)), h = S.char('chef').at(0, j, .05, TAU * E.io(seg(t, .72, 1.28))).show('hat', on).show('apron', on);
       h.body({ squash: sq + .05 * A.thump(t, 1.28, 1, 10) * (t > 1.28 ? 1 : 0) }).face(t < .72 ? 'happy' : 'joy'); S.fillBasket(S.prop('basket').at(-.62, TOP, .52).rot(0, .35, 0), 14);
-      if (t < .72) for (const s of ['L', 'R']) A.pump(h, s, .1); else if (t < 1.28) for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1; h.hand(s, { p: h.local(k * .36, 1.02, .05), f: h.dir(k, .6, 0), d: h.dir(0, 0, 1), pose: 'open' }); }
-      else if (t < 2.0) { for (const s of ['L', 'R']) { const k = s === 'L' ? 1 : -1; h.hand(s, { p: h.local(k * .205, .60, .10), f: h.dir(-k * .55, -.55, .35), d: h.dir(-k, 0, -.2), pose: 'fist', pole: h.dir(k, .1, -.35) }); } h.face('happy').body({ head: [0, 0, .06] }); }
-      else { const k = E.back(seg(t, 2.0, 2.25)); h.hand('R', { p: h.local(lerp(-.20, -.21, k), lerp(.7, 1.0, k), lerp(.12, .32, k)), f: h.dir(.75, .15, .35), d: h.dir(.2, 0, -1), pose: 'thumbup' }); h.hand('L', { p: h.local(.205, .60, .10), f: h.dir(-.55, -.55, .35), d: h.dir(-1, 0, -.2), pose: 'fist', pole: h.dir(1, .1, -.35) }); h.face(t < 2.3 ? 'happy' : { ...U.FACE_WINK }).body({ head: [0, 0, -.09 * k], hips: [0, 0, .04 * k] }); }
+      // เท้าโต๊ะ -> กระโดดหมุนกางแขน -> เท้าเอว -> ชูนิ้วโป้ง (ทุกท่าต่อกันนุ่ม)
+      const turn = (s, k, fn) => { const was = h.snap(s); fn(); h.ease(s, was, k); };
+      for (const s of ['L', 'R']) {
+        const k = s === 'L' ? 1 : -1, fly = () => h.hand(s, { p: h.local(k * .36, 1.02, .05), f: h.dir(k, .6, 0), d: h.dir(0, 0, 1), pose: 'open' }); if (t < 1.28) { A.pump(h, s, .1); if (t >= .70) turn(s, E.io(seg(t, .70, .90)), fly); }
+        else { fly(); turn(s, E.io(seg(t, 1.28, 1.46)), () => h.hand(s, { p: h.local(k * .205, .60, .10), f: h.dir(-k * .55, -.55, .35), d: h.dir(-k, 0, -.2), pose: 'fist', pole: h.dir(k, .1, -.35) })); }
+      }
+      if (t >= 1.28 && t < 2.0) h.face('happy').body({ head: [0, 0, .06 * E.io(seg(t, 1.28, 1.42))] });
+      else if (t >= 2.0) { const k = E.back(seg(t, 1.98, 2.25)); turn('R', E.io(seg(t, 1.98, 2.16)), () => h.hand('R', { p: h.local(lerp(-.20, -.21, k), lerp(.7, 1.0, k), lerp(.12, .32, k)), f: h.dir(.75, .15, .35), d: h.dir(.2, 0, -1), pose: 'thumbup' })); h.face(t < 2.3 ? 'happy' : { ...U.FACE_WINK }).body({ head: [0, 0, -.09 * k], hips: [0, 0, .04 * k] }); }
       S.fx.puff(t, T0 - .02, h.local(0, .85, 0), { n: 22, r: .42, size: .13, alpha: .85, rise: .06, life: .7 }); S.fx.burst(t, T0, h.local(0, .95, .1), { n: 20, r: .62, size: .05, life: .8 }); S.fx.burst(t, 2.12, h.local(-.21, 1.10, .36), { n: 9, r: .16, size: .03 });
     },
     cams: [[0, (S, t) => S.camera([.12 - .03 * t, 1.02, 2.18 - .08 * t], [0, 1.13 + .04 * pulse(t, .72, 1.28, .2), .05], 41, { aperture: .014, hand: .2 })]],
@@ -109,7 +114,7 @@ export const kitchen = [
     id: 'season', clock: 15.2, name: 'ปรุงรสเนื้อ', dur: 6, set: 'kitchen',
     act(S, t) {
       const mid = t >= 2 && t < 4, h = cook(S, mid ? { look: BC, w: .42, z: -.03, lean: .02 } : { look: BC, w: .75 }); board(S); seasoned(S, t, [.15, 1.95], [2.2, 3.9]); S.prop('salt').at(.29, TOP, .60); 
-      if (t < 2) { const x = .085 * Math.sin(t * 5.2); h.hand('R', { p: [x, 1.0 + .010 * Math.sin(t * 38), .455], f: h.dir(.30, -.88, .35), d: h.dir(.35, -.30, -.9), pose: 'pinch', anchor: 'tip' }); h.hand('L', { p: [.175, .80, .435], f: h.dir(-.45, -.25, 1), d: h.dir(-.3, -1, 0), pose: 'relax', anchor: 'palm' }); h.face('smile'); S.prop('pepper_mill').at(.29, TOP, .34); }
+      if (t < 2) { const x = .070 * Math.sin(t * 5.2); h.hand('R', { p: [x, .975 + .010 * Math.sin(t * 38), .485], f: h.dir(.72, -.62, .32), d: h.dir(.45, -.55, -.7), pose: 'pinch', anchor: 'tip', pole: h.dir(-1, .30, .25) }); h.hand('L', { p: [.175, .80, .435], f: h.dir(-.45, -.25, 1), d: h.dir(-.3, -1, 0), pose: 'relax', anchor: 'palm' }); h.face('smile'); S.prop('pepper_mill').at(.29, TOP, .34); }
       else if (t < 4) {
         const w = Math.sin(t * 12.56), m = S.prop('pepper_mill').at(.080 * Math.sin(t * 4.0) + .012, .895, .452).rot(.12, 0, -.28); S.grab(h, 'R', m, 'mill', { ofs: [0, .062, 0] });
         h.hand('L', { p: m.world(0, .170, 0), f: h.dir(-.75 + .35 * w, -.25, .55 + .45 * w), d: m.dir(0, -1, 0), pose: 'claw', anchor: 'palm', pole: h.dir(.9, .1, -.4) }); h.face('tongue').body({ head: [0, 0, .07 * w], spine: [.06, 0, .02 * w] });
@@ -218,10 +223,10 @@ export const kitchen = [
         }
         if (t > 2.5) {
           const k = lerp(.10, 1, smooth(seg(t, 2.85, 4.75))); F.spread({ w: .235, d: .300, k }, { ...roll, pad: .030 });
-          if (t < 5) { const a = t * 6.28, w = lerp(.02, .095, k), zc = .30 + .030 + .150 + lerp(.0, .115, k) * Math.sin(a * .5), tip = [w * Math.sin(a), TOP + .0145, zc], sp = A.aimTool(S.prop('spatula'), tip, [-.62, .62, -.48], .185, -.25 * Math.cos(a)); S.grab(h, 'R', sp, 'spatulaF', { pole: [-.6, -.5, -.5] }); A.restHand(h, 'L', [.265, .765, .36]); h.face('smile'); }
+          if (t < 5) { const a = t * 6.28, w = lerp(.02, .095, k), bye = E.in(seg(t, 4.70, 4.96)), zc = .30 + .030 + .150 + lerp(.0, .115, k) * Math.sin(a * .5) - .10 * bye, tip = [w * Math.sin(a) - .46 * bye, TOP + .0145 + .12 * bye, zc], sp = A.aimTool(S.prop('spatula'), tip, [-.62, .62, -.48], .185, -.25 * Math.cos(a)); S.grab(h, 'R', sp, 'spatulaF', { pole: [-.6, -.5, -.5] }); A.restHand(h, 'L', [.265 + .16 * bye, .765 + .04 * bye, .36 - .10 * bye]); h.face('smile'); }
         }
         if (t >= 5) {
-          const dn = E.in(seg(t, 5.05, 5.5)), c = [0, CY + .20 * (1 - dn), R0.z0 + s], b = F.cook('beef_raw', 'beef_seared', { sides: [.96, .96, .96, .96], ends: .9, coat: 1 }, { sides: true }); A.rollAt(b, c, (s - .045) / R0.R, {}); if (t > 5.5 && t < 6) b.size(1, 1 - .05 * A.thump(t, 5.5, 1, 9), 1);
+          const inn = 1 - E.out(seg(t, 4.97, 5.22)), dn = E.in(seg(t, 5.10, 5.5)), c = [0, CY + .20 * (1 - dn) + .05 * inn, R0.z0 + s - .27 * inn], b = F.cook('beef_raw', 'beef_seared', { sides: [.96, .96, .96, .96], ends: .9, coat: 1 }, { sides: true }); A.rollAt(b, c, (s - .045) / R0.R, {}); if (t > 5.5 && t < 6) b.size(1, 1 - .05 * A.thump(t, 5.5, 1, 9), 1);
           if (t < 6.0) { const rl = E.io(seg(t, 5.55, 5.9)); for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1; h.hand(q, { p: [k * (.128 + .06 * rl), c[1] + .012 + .05 * rl, c[2] - .012], f: h.dir(-k * .25, -.20, 1), d: h.dir(-k, -.25, 0), pose: rl > .5 ? 'open' : 'cup', anchor: 'palm' }); } h.face('happy'); }
           else { const g = kf(t, [[6.0, 0], [6.35, 1]]), st = Math.sin(t * 9) * .008; for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1, a = 1.05 - .25 * g; h.hand(q, { p: [k * .070, lerp(TOP + .03, CY + R0.R * Math.sin(a) + .016, g), c[2] - lerp(.10, (R0.R + .010) * Math.cos(a), g) + st], f: h.dir(-k * .10, .05, 1), d: h.dir(0, -.80, .55), pose: 'press', anchor: 'palm' }); } h.face(t < 7.8 ? 'focus' : 'tongue'); }
         }
@@ -272,21 +277,26 @@ export const kitchen = [
       const F = S.food, Y0 = TOP + .0005, flour = k => F.decal('flour', [0, TOP + .0008, .52], { w: .70, d: .66, k, opacity: .82 });
       if (t < 5) {
         const h = cook(S, { look: [0, .78, .52], w: .8 }), k = .10 + .90 * smooth(seg(t, .3, 3.0)), w = lerp(.155, .375, k), d = lerp(.145, .375, k), th = lerp(.034, .0048, k), a = TAU * t, zc = .515; flour(.92);
-        F.dough({ w, d, th, x: 0, z: zc - d / 2, wave: 1 }, { y0: Y0 }); const roll = t < 4, sw = roll ? Math.sin(a - PI / 2) : 1, z = roll ? zc + d * .40 * sw : lerp(zc + d * .4, .80, E.io(seg(t, 4, 4.2))), pin = S.prop('rolling_pin').at(0, TOP + lerp(th, 0, E.io(seg(t, 4, 4.2))) + .0275, z);
-        if (roll) { S.grab(h, 'R', pin, 'pin', { ofs: [-.168, 0, 0] }); S.grab(h, 'L', pin, { x: [0, 0, -1], y: [0, 1, 0], p: [.004, .006, 0], pose: 'grip' }, { ofs: [.168, 0, 0] }); h.body({ hz: .022 * sw, spine: [.06 + .07 * sw, 0, 0], chest: [.05 + .05 * sw, 0, 0] }).face(t < 3 ? 'focus' : 'tongue'); }
-        else { const c = 1 - E.io(seg(t, 4.0, 4.22)) + .85 * E.out(seg(t, 4.3, 4.6)) * (1 - E.io(seg(t, 4.6, 4.72))); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: h.local(m * (.020 + .15 * c), .93, .36), f: h.dir(-m * .12, .62, .8), d: h.dir(-m, 0, 0), pose: 'flat', anchor: 'palm' }); } h.face('joy').body({ head: [0, 0, .06 * Math.sin(t * 9)] }); h.p.look = null; }
-        pin.rot(z / .0265, 0, 0); if (t < 4) S.fx.puff(t, Math.floor(t) + .02, [0, TOP + .02, zc - d * .4], { n: 10, r: .16, size: .028, alpha: .30, life: .7, seed: Math.floor(t) }); for (const q of [4.22, 4.72]) S.fx.puff(t, q, [0, .95, .40], { n: 22, r: .30, size: .075, alpha: .75, rise: .16, life: 1.0, seed: q });
+        F.dough({ w, d, th, x: 0, z: zc - d / 2, wave: 1 }, { y0: Y0 }); const roll = t < 3.5, psh = E.io(seg(t, 3.5, 3.86)), lv = E.io(seg(t, 3.64, 3.98)), sw = roll ? Math.sin(a - PI / 2) : 1 - lv, z = roll ? zc + d * .40 * sw : lerp(zc + d * .4, .80, psh), pin = S.prop('rolling_pin').at(0, TOP + lerp(th, 0, E.io(seg(psh, .2, .7))) + .0275, z);
+        if (lv < 1) { S.grab(h, 'R', pin, 'pin', { ofs: [-.168, 0, 0] }); S.grab(h, 'L', pin, { x: [0, 0, -1], y: [0, 1, 0], p: [.004, .006, 0], pose: 'grip' }, { ofs: [.168, 0, 0] }); h.body({ hz: .022 * sw, spine: [.06 + .07 * sw, 0, 0], chest: [.05 + .05 * sw, 0, 0] }).face(t < 3 ? 'focus' : 'tongue'); }
+        if (lv > 0) { const was = { L: h.snap('L'), R: h.snap('R') }, c = 1 - E.io(seg(t, 4.0, 4.22)) + .85 * E.out(seg(t, 4.3, 4.6)) * (1 - E.io(seg(t, 4.6, 4.72))); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: h.local(m * (.020 + .15 * c), .93, .36), f: h.dir(-m * .12, .62, .8), d: h.dir(-m, 0, 0), pose: 'flat', anchor: 'palm' }).ease(q, was[q], lv); } h.face('tongue', 'joy', lv).body({ head: [0, 0, .06 * Math.sin(t * 9) * lv] }); h.p.lookW *= 1 - lv; }
+        pin.rot(z / .0265, 0, 0); if (t < 3.9) S.fx.puff(t, Math.floor(t) + .02, [0, TOP + .02, zc - d * .4], { n: 10, r: .16, size: .028, alpha: .30, life: .7, seed: Math.floor(t) }); for (const q of [4.22, 4.72]) S.fx.puff(t, q, [0, .95, .40], { n: 22, r: .30, size: .075, alpha: .75, rise: .16, life: 1.0, seed: q });
       } else if (t < 8) {
         const h = cook(S, { look: [0, .80, .5], w: .8 }), R = .0585, T = .0048, s = kf(t, [[5.55, .052], [7.15, .400]]), roll = { x0: 0, y0: Y0, z0: .318, R, T, s: t >= 5.2 ? s : -1, pinch: E.io(seg(t, 6.45, 7.12)) }, CY = Y0 + T + R; flour(.92);
         if (t < 7.2) {
           F.dough({ w: .375, d: .375, th: T }, roll); const dn = E.in(seg(t, 5.02, 5.25)), c = [0, CY + .16 * (1 - dn), .318 + s]; A.rollAt(S.prop('hamlog'), c, (s - .052) / R, { r: .0525 });
           const rl = E.io(seg(t, 5.3, 5.5)), g = E.io(seg(t, 5.42, 5.68)); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, a = .85; h.hand(q, t < 5.42 ? { p: [m * (.132 + .05 * rl), c[1] + .012 + .04 * rl, c[2] - .012], f: h.dir(-m * .25, -.2, 1), d: h.dir(-m, -.25, 0), pose: rl > .5 ? 'open' : 'cup', anchor: 'palm' } : { p: [m * lerp(.150, .082, g), lerp(CY + .04, CY + (R + .012) * Math.sin(a) + .006, g), c[2] - lerp(.05, (R + .012) * Math.cos(a), g)], f: h.dir(-m * .1, .05, 1), d: h.dir(0, -.8, .5), pose: 'press', anchor: 'palm' }); } h.face('focus');
-        } else { const p = F.cook('well', 'tex_baked', { cook: 0 }, { mask: 'tex_mask' }).at(0, TOP, .70); A.land(p, t - 7.2, .16); const pt = Math.abs(Math.sin((t - 7.25) * 12.56)); A.handsOn(h, [0, TOP + .052, .70], { r: .058, dx: .10, lift: .045 * pt, pose: 'cup' }); h.face('happy'); S.fx.burst(t, 7.2, [0, .84, .70], { n: 16, r: .26, size: .03 }); S.fx.puff(t, 7.2, [0, TOP + .02, .70], { r: .24, size: .04, alpha: .4 }); }
+        } else {
+          const p = F.cook('well', 'tex_baked', { cook: 0 }, { mask: 'tex_mask' }).at(0, TOP, .70); A.land(p, t - 7.2, .16); const pt = Math.abs(Math.sin((t - 7.25) * 12.56)) * smooth(seg(t, 7.25, 7.45)), was = {};
+          for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: [m * .082, CY + (R + .012) * Math.sin(.85) + .006, .718 - (R + .012) * Math.cos(.85)], f: h.dir(-m * .1, .05, 1), d: h.dir(0, -.8, .5), pose: 'press', anchor: 'palm' }); was[q] = h.snap(q); }
+          A.handsOn(h, [0, TOP + .052, .70], { r: .058, dx: .10, lift: .045 * pt + .05 * pulse(t, 7.18, 7.42, .1), pose: 'cup' }); for (const q of ['L', 'R']) h.ease(q, was[q], E.io(seg(t, 7.2, 7.36))); h.face('happy'); S.fx.burst(t, 7.2, [0, .84, .70], { n: 16, r: .26, size: .03 });
+        }
+        S.fx.puff(t, 7.12, [.07, TOP + .10, .79], { n: 30, r: .24, size: .085, alpha: .62, rise: .10, life: .60, seed: 4 });
       } else if (t < 10.5) {
         const h = cook(S, { look: [0, .82, .5], w: .8 }), B = [0, TOP, .50]; S.prop('bowl').at(B); 
         if (t < 9.5) {
           const op = E.io(seg(t, 8.62, 8.85)), up = E.io(seg(t, 8.52, 8.66)), tap = Math.abs(Math.sin(PI * seg(t, 8.02, 8.5) * 2)); const e = [lerp(-.086, 0, up) , TOP + lerp(.082 + .05 * tap, .155, up), lerp(.47, .50, up)];
-          if (t < 8.62) { S.prop('egg', 'eg').at(e[0], e[1] - .036, e[2]).rot(0, 0, .35 * (1 - up)).size(1.42); h.hand('R', { p: [e[0] - .020, e[1] + .006, e[2] + .004], f: h.dir(.55, -.45, .70), d: h.dir(.75, -.25, -.45), pose: 'pinch', anchor: 'tip' }); h.hand('L', { p: [.145, TOP + .045, .47], f: h.dir(-.35, -.1, 1), d: h.dir(-1, -.1, 0), pose: 'cup', anchor: 'palm' }); }
+          if (t < 8.62) { S.prop('egg', 'eg').at(e[0], e[1] - .036, e[2]).rot(0, 0, .35 * (1 - up)).size(1.42); h.hand('R', { p: [e[0] - .020, e[1] + .006, e[2] + .004], f: h.dir(.55, -.45, .70), d: h.dir(.75, -.25, -.45), pose: 'pinch', anchor: 'tip' }); h.hand('L', { p: [.145, TOP + .045, .47], f: h.dir(-.35, -.1, 1), d: h.dir(-1, -.1, 0), pose: 'cup', anchor: 'palm' }); const kL = E.io(seg(t, 8.40, 8.62)); if (kL > 0) { const was = h.snap('L'); h.hand('L', { p: [e[0] + .034, e[1] + .004, e[2] + .006], f: h.dir(-.55, -.40, .72), d: h.dir(-.8, -.25, -.4), pose: 'pinch', anchor: 'tip' }).ease('L', was, kL); } }
           else { const g = .050 * op + .006, r = 1.15 * op, a = S.prop('shell_a').at(e[0] - g, e[1], e[2]).rot(0, 0, PI / 2 + r * .62).size(1.5), b = S.prop('shell_b').at(e[0] + g, e[1], e[2]).rot(0, 0, -PI / 2 - r * .62).size(1.5); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: [e[0] + m * (g + .028), e[1] + .004, e[2] + .006], f: h.dir(-m * .55, -.40, .72), d: h.dir(-m * .8, -.25, -.4), pose: 'pinch', anchor: 'tip' }); }
             const f = E.in(seg(t, 8.74, 9.0)), y = S.prop('yolk').at(0, lerp(e[1] - .030, TOP + .011, f), .50), ln = 1 - Math.abs(f * 2 - 1); y.size(1.18 * lerp(.62, 1, seg(t, 8.95, 9.05)), 1.18 * (1 + .8 * ln + .25 * A.thump(t, 9.0, 1, 8) * Math.sin((t - 9) * 40)), 1.18 * lerp(.62, 1, seg(t, 8.95, 9.05))); S.fx.burst(t, 9.0, [0, TOP + .03, .5], { kind: 'drop', n: 10, r: .06, size: .004, life: .4, color: [1, .8, .3], add: .1, g: .2, up: .6 }); }
           h.face(t < 8.62 ? 'focus' : 'wow');
@@ -303,7 +313,7 @@ export const kitchen = [
       [10.5, (S, t) => S.fpv(S.chars.chef, [0, .775, .52], 52, { aperture: .010 })],
       [12.5, (S, t, l) => S.camera([-.40 + .08 * l, .98, 1.16], [0, .92, .38], 43, { aperture: .014, focus: .80 })],
     ],
-    cues: [...[0, 1, 2, 3].map(i => [i + .05, 'roll', { dur: .9, gain: .8, rate: 1 + .05 * (i % 2) }]), [4.22, 'clap'], [4.22, 'puff', { gain: .6 }], [4.72, 'clap', { rate: 1.1 }], [5.25, 'thud', { gain: .5 }], [5.6, 'roll', { dur: 1.6 }], [7.2, 'puff'], [7.22, 'pop', { rate: 1.2 }], [7.5, 'pat'], [7.75, 'pat', { rate: 1.1 }], [8.26, 'eggtap'], [8.5, 'crack'], [9.0, 'plop'], [9.5, 'whisk', { dur: 1.0 }], ...[10.7, 11.2, 11.7, 12.2, 12.7, 13.2].map((x, i) => [x, 'brush', { rate: 1 + .06 * (i % 2) }]), [13.4, 'sparkle', { gain: .7 }]],
+    cues: [...[0, 1, 2, 3].map(i => [i + .05, 'roll', { dur: i < 3 ? .9 : .5, gain: .8, rate: 1 + .05 * (i % 2) }]), [4.22, 'clap'], [4.22, 'puff', { gain: .6 }], [4.72, 'clap', { rate: 1.1 }], [5.25, 'thud', { gain: .5 }], [5.6, 'roll', { dur: 1.6 }], [7.2, 'puff'], [7.22, 'pop', { rate: 1.2 }], [7.5, 'pat'], [7.75, 'pat', { rate: 1.1 }], [8.26, 'eggtap'], [8.5, 'crack'], [9.0, 'plop'], [9.5, 'whisk', { dur: 1.0 }], ...[10.7, 11.2, 11.7, 12.2, 12.7, 13.2].map((x, i) => [x, 'brush', { rate: 1 + .06 * (i % 2) }]), [13.4, 'sparkle', { gain: .7 }]],
   },
   // 18) กรีดลาย + เกลือเกล็ด
   {

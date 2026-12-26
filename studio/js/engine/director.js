@@ -14,10 +14,15 @@ export class Director {
     this.duration = t;
   }
   at(T) { T = clamp(T, 0, this.duration - 1e-4); return this.scenes.find(s => T < s.t1) ?? this.scenes.at(-1); }
-  /** วาดเวลา T (วินาทีของคลิป) */
-  frame(T) {
-    const s = this.at(T), t = clamp(T, 0, this.duration - 1e-4) - s.t0, S = this.stage;
-    S.begin(T); S.lt = t;
+  /** จังหวะภาพแบบอนิเมะ: ep.step / scene.step = วาดท่าใหม่ทุกกี่วินาที (1/12 = 12 ภาพต่อวินาที)  0 หรือไม่ใส่ = ลื่นเต็มที่ */
+  #step(s, t) { const q = this.smooth ? 0 : s.step ?? this.ep.step ?? 0; return q ? Math.floor(t / q + 1e-3) * q + 1e-6 : t; }
+  #local(T, s = this.at(T)) { return clamp(T, 0, this.duration - 1e-4) - s.t0 + 1e-6; }            // +1e-6: เฟรมที่ตรงรอยตัดพอดีนับเป็นช็อตใหม่ทั้งกล้องและท่าทาง
+  /** ชื่อภาพของเวลา T: สองเวลาที่ได้ชื่อเดียวกันคือภาพเดียวกัน ไม่ต้องวาดซ้ำ */
+  key(T) { const s = this.at(T), t = this.#local(T, s), fx = (s.in && t < s.in.dur) || (s.out && s.dur - t < s.out.dur); return `${s.id}:${(fx ? t : this.#step(s, t)).toFixed(4)}`; }
+  /** วาดเวลา T (วินาทีของคลิป)  live = นาฬิกาจริง ใช้ตอนเกมหยุดเวลาเรื่องไว้แต่ตัวละครยังหายใจ/กะพริบตา */
+  frame(T, live = T) {
+    const s = this.at(T), tr = this.#local(T, s), t = this.#step(s, tr), S = this.stage;
+    S.begin(live === T ? s.t0 + t : this.#step(s, live)); S.lt = t; S.T = T;
     S.use(s.set, s.mood ?? 'day', s.mood2, s.moodK ? s.moodK(t) : 0);
     if (s.clock !== undefined) S.clock(s.clock);
     s.act?.(S, t, t / s.dur);
@@ -26,8 +31,8 @@ export class Director {
     if (this.camOverride) this.camOverride(S, t); else cams[i][1](S, t, t - cams[i][0], ((cams[i + 1]?.[0] ?? s.dur) - cams[i][0]));
     this.shot = `${s.id}#${i}`;
     // ทรานซิชันหัว-ท้าย
-    const L = S.R.look, I = s.in, O = s.out, left = s.dur - t;
-    if (I && t < I.dur) this.#trans(L, I, 1 - smooth(t / I.dur));
+    const L = S.R.look, I = s.in, O = s.out, left = s.dur - tr;
+    if (I && tr < I.dur) this.#trans(L, I, 1 - smooth(tr / I.dur));
     if (O && left < O.dur) this.#trans(L, O, 1 - smooth(left / O.dur));
     S.finish();
     S.R.overlay = this.ov.draw(S.ov, T, t, S);

@@ -2,7 +2,7 @@
 
 หน่วยเป็นเมตร, Z ชี้ขึ้น, ตัวละครหันหน้าไปทาง -Y  (พอ export เป็น glTF จะกลายเป็น Y ขึ้น หน้าหัน +Z)
 """
-import math, os, random
+import math, os, random, shutil, subprocess
 import bpy, bmesh
 import numpy as np
 from mathutils import Vector, Matrix, Quaternion, Euler
@@ -756,7 +756,7 @@ def export(path, roots, anim=False, skins=True, morph=True, img='WEBP', quality=
     bpy.context.view_layer.objects.active = roots[0]
     kw = dict(filepath=path, export_format='GLB', use_selection=True, export_apply=False, export_yup=True,
               export_animations=anim, export_skins=skins, export_morph=morph, export_extras=True,
-              export_image_format=img, export_image_quality=quality, export_cameras=False, export_lights=False)
+              export_image_format=img, export_image_quality=quality, export_cameras=False, export_lights=False, export_attributes=True)
     props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
     if 'export_vertex_color' in props:
         kw['export_vertex_color'] = 'ACTIVE'
@@ -767,6 +767,8 @@ def export(path, roots, anim=False, skins=True, morph=True, img='WEBP', quality=
     logging.disable(logging.CRITICAL)
     bpy.ops.export_scene.gltf(**kw)
     logging.disable(logging.NOTSET)
+    if shutil.which('node'):      # บีบไฟล์ให้เกมโหลดเร็ว (รูปทรงเท่าเดิม)
+        subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'pack_models.mjs'), path])
     print(f'EXPORT {os.path.basename(path)}  {os.path.getsize(path) / 1024:.0f} KB  tris={tris(objs)}  nodes={len(objs)}')
 
 

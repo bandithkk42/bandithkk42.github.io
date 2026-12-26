@@ -224,6 +224,7 @@ export class Renderer {
     if (this.w === w && this.h === h) return;
     this.w = w; this.h = h;
     this.gl.setSize(w, h, false);
+    if (this.ink) { this.ink.setSize(w, h); return; }          // ลายเส้นใหม่ใช้ตัววาดของตัวเอง (js/ink/ink.js)
     for (const k of ['rtScene', 'rtAO', 'rtAO2', 'rtC', 'rtD', 'rtF']) this[k]?.dispose();
     this.bl?.forEach(b => { b.a.dispose(); b.b.dispose(); });
     const H = THREE.HalfFloatType, mk = (a, b, opt = {}) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), { type: H, depthBuffer: false, generateMipmaps: false, ...opt });
