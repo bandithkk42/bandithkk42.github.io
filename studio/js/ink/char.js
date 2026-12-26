@@ -37,8 +37,7 @@ export class InkChar {
     for (const n in this.b) { const b = this.b[n]; this.rq[n] = b.getWorldQuaternion(Q()); this.rp[n] = b.getWorldPosition(new Vector3()); this.lq[n] = b.quaternion.clone(); this.lp[n] = b.position.clone(); }
     this.balls = handBalls(this);      // ลูกกลมตามนิ้ว วัดจากเนื้อมือจริง ใช้หาจุดแตะ
     // สัดส่วนเฉพาะตัว (CAST.fit): ขนาดหัว ความยาวคอ ความกว้างไหล่ (เมตร) เลื่อนข้อต่อจากท่าตั้งต้น เนื้อกับเสื้อตามไปเอง
-    const f = this.fit, mv = (n, x, y) => { const b = this.b[n]; if (!b) return; this.lp[n].add(new Vector3(x, y, 0).applyQuaternion(this.#pq(b).clone().invert())); b.position.copy(this.lp[n]); }; this.hs = f?.head ?? 1;
-    if (f) { mv('head', 0, f.neck ?? 0); for (const s of ['L', 'R']) for (const n of ['arm_', 'slv_']) mv(n + s, (s === 'L' ? 1 : -1) * (f.sh ?? 0), f.shy ?? 0); this.b.head.scale.setScalar(this.hs); }
+    this.refit();
     this.sp0 = rig.sp0 ?? 0; this.L1 = this.rp.fore_L.distanceTo(this.rp.arm_L); this.L2 = this.rp.hand_L.distanceTo(this.rp.fore_L);
     // แกนข้อนิ้วของมือขวา = กลับด้าน
     this.ax = { L: {}, R: {} }; for (const k in rig.axes) { const a = rig.axes[k]; this.ax.L[k] = new Vector3(...a).normalize(); this.ax.R[k] = new Vector3(a[0], -a[1], -a[2]).normalize(); }
@@ -47,6 +46,12 @@ export class InkChar {
     for (const s of ['L', 'R']) { const B0 = s === 'L' ? Q() : qa(Y, Math.PI), k = this.sockets[s]; this.b['hand_' + s].add(k); k.quaternion.copy(this.rq['hand_' + s].clone().invert().multiply(B0)); k.position.copy(ANCHOR.grip.clone().applyQuaternion(k.quaternion)); }
     this.b.head.add(this.sockets.head); this.sockets.head.quaternion.copy(this.rq.head.clone().invert());
     this.reset(0); this.apply();
+  }
+  /** ตั้งสัดส่วนเฉพาะตัวใหม่ (เรียกซ้ำได้ คิดจากท่าตั้งต้นทุกครั้ง): { head, neck, sh, shy } */
+  refit(f = this.fit) {
+    this.fit = f; this.hs = f?.head ?? 1; if (!f) return this; this.lp0 ??= {};
+    const mv = (n, x, y) => { const b = this.b[n]; if (!b) return; this.lp[n].copy(this.lp0[n] ??= this.lp[n].clone()).add(new Vector3(x, y, 0).applyQuaternion(this.#pq(b).clone().invert())); b.position.copy(this.lp[n]); };
+    mv('head', 0, f.neck ?? 0); for (const s of ['L', 'R']) for (const n of ['arm_', 'slv_']) mv(n + s, (s === 'L' ? 1 : -1) * (f.sh ?? 0), f.shy ?? 0); this.b.head.scale.setScalar(this.hs); return this;
   }
   show(part, on = true) { this.m[part]?.forEach(o => o.visible = on); return this; }
 

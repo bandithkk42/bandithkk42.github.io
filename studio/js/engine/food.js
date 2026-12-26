@@ -1,11 +1,11 @@
 // เครื่องมือทำอาหาร: ดิบ->สุก ทาเคลือบ กรีดลาย แผ่นม้วนรอบก้อน ของสับ ของผัดในกระทะ ซอสไหล คราบแป้ง
 // ทุกอย่างรับ "ความคืบหน้า" 0-1 จากบทตอน จึงย้อน/ข้ามเวลาได้ และเอาไปใช้กับเมนูอื่นได้
 import * as THREE from 'three';
-import { styleMaterial } from './core.js';
+import { RND, styleMaterial } from './core.js';
 import { arr, clamp, lerp, smooth, seg, hash, rnd, noise, E, TAU } from './util.js';
 
-const NOISE = `
-float ckH( vec2 p ){ return fract( sin( dot( p, vec2( 127.1,311.7 ) ) )*43758.5453 ); }
+const NOISE = RND + `
+#define ckH rnd2
 float ckN( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f = f*f*( 3.-2.*f ); return mix( mix( ckH( i ), ckH( i+vec2( 1,0 ) ), f.x ), mix( ckH( i+vec2( 0,1 ) ), ckH( i+vec2( 1,1 ) ), f.x ), f.y ); }
 vec3 ckBump( vec3 p, vec3 n, float h, float fd ){ vec2 g = vec2( dFdx( h ), dFdy( h ) ); vec3 sx = dFdx( p ), sy = dFdy( p ), r1 = cross( sy, n ), r2 = cross( n, sx ); float d = dot( sx, r1 )*fd; return normalize( abs( d )*n-sign( d )*( g.x*r1+g.y*r2 ) ); }
 `;

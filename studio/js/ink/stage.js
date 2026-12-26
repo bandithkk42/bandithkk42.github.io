@@ -6,7 +6,7 @@ import { inkU, tag, newRegion } from './toon.js';
 import { InkChar } from './char.js';
 import { CAST, dressFor } from './cast.js';
 import { INKSETS } from './sets.js';
-import { dressSet, setWindows } from './world.js';
+import { dressSet, plainSet, setWindows } from './world.js';
 import { inkify, smoothNode, loadFoodTex } from './goods.js';
 import { InkFX } from './fx.js';
 import { InkFood } from './food.js';
@@ -36,11 +36,12 @@ export class InkStage extends Stage {
   makeFX() { return new InkFX(this); }
   makeFood() { return new InkFood(this); }
 
-  async load(o, onStep) { await super.load({ ...o, models: [] }, onStep); await loadFoodTex(this.assets); const M = await Promise.all((o.models ?? []).map(m => this.assets.model(m).then(g => { onStep?.(); return g; }))); for (const g of M) inkify(g.scene); return this; }
-  files({ sets = [], chars = {}, models = [] }) { return [...new Set([...models, ...Object.entries(chars).map(([k, c]) => (CAST[c] ?? CAST[k]).model), ...sets.map(s => INKSETS[s].model)])]; }
+  async load(o, onStep) { await super.load({ ...o, models: [] }, onStep); if (o.models?.length) await loadFoodTex(this.assets); const M = await Promise.all((o.models ?? []).map(m => this.assets.model(m).then(g => { onStep?.(); return g; }))); for (const g of M) inkify(g.scene); return this; }
+  files({ sets = [], chars = {}, models = [] }) { return [...new Set([...models, ...Object.entries(chars).map(([k, c]) => (CAST[c] ?? CAST[k]).model), ...sets.map(s => INKSETS[s].model).filter(Boolean)])]; }
   async loadChar(k, file) { const spec = CAST[file] ?? CAST[k]; const g = await this.assets.model(spec.model); const c = new InkChar(g, k, dressFor(spec)); c.th = spec.th; return c; }
   async loadSet(name) {
-    const def = INKSETS[name], g = await this.assets.model(def.model), set = { def, name, group: new THREE.Group(), nodes: {}, dress: new THREE.Group() }; set.group.add(g.scene, set.dress);
+    const def = INKSETS[name], set = { def, name, group: new THREE.Group(), nodes: {}, dress: new THREE.Group() }; if (!def.model) { set.group.add(plainSet(def)); set.group.visible = false; this.scene.add(set.group); this.sets[name] = set; return; }
+    const g = await this.assets.model(def.model); set.group.add(g.scene, set.dress);
     g.scene.traverse(o => { if (o.name && !(o.name in set.nodes)) set.nodes[o.name] = { n: o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), v: o.visible }; });
     set.mats = await dressSet(g.scene, this.assets.base); set.group.visible = false; this.scene.add(set.group); this.sets[name] = set;
   }

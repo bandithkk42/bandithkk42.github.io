@@ -1,5 +1,6 @@
 // วัสดุแบบภาพวาดอนิเมะ: สีแบนสองโทน เงาขอบคม + ส่งข้อมูลให้ตัววาดเส้นหมึก (ink.js)
 import * as THREE from 'three';
+import { RND } from '../engine/core.js';
 
 const { Color, Vector2, Vector3, Vector4, Matrix4 } = THREE;
 
@@ -20,7 +21,7 @@ export const inkU = {
   uTime: { value: 0 },
 };
 
-const VERT = /* glsl */`
+const VERT = RND + /* glsl */`
 #include <common>
 #include <morphtarget_pars_vertex>
 #include <skinning_pars_vertex>
@@ -37,7 +38,6 @@ out vec3 vC;
 out vec3 vO;
 out vec3 vN, vW, vV; out vec2 vU; out vec4 vP, vR; out vec4 vS;
 uniform mat4 uShadowM; uniform vec4 uShadowK; uniform mat3 uUvT; uniform float uLift;
-float hsh( float n ){ return fract( sin( n*127.1+3.7 )*43758.5453 ); }
 void main(){
   vU = ( uUvT*vec3( uv, 1. ) ).xy; vP = _paint; vR = _region;
 #ifdef UV1
@@ -56,7 +56,7 @@ void main(){
   vL = _light.rgb;
 #endif
 #ifdef USE_INSTANCING
-  vR.xy = fract( vR.xy+vec2( hsh( float( gl_InstanceID ) ), hsh( float( gl_InstanceID )+31.7 ) ) );
+  vR.xy = fract( vR.xy+vec2( rnd1( float( gl_InstanceID ) ), rnd2( vec2( gl_InstanceID,7 ) ) ) );
 #endif
   vO = position;
   #include <beginnormal_vertex>
@@ -82,8 +82,8 @@ void main(){
 }`;
 
 const FRAG = /* glsl */`
-precision highp float; precision highp sampler2DShadow;
-layout( location = 0 ) out vec4 oC; layout( location = 1 ) out vec4 oR; layout( location = 2 ) out vec4 oN;
+precision highp float; precision highp int; precision highp sampler2DShadow;
+${RND}layout( location = 0 ) out vec4 oC; layout( location = 1 ) out vec4 oR; layout( location = 2 ) out vec4 oN;
 in vec3 vO;
 #ifdef CLIP
 uniform vec4 uClip;
@@ -116,9 +116,9 @@ in vec3 vL;
 #if defined( LM ) || defined( VL )
 uniform vec3 uWinD; uniform int uWinN; uniform vec4 uWin[3], uWinK[3]; uniform float uShAmb, uLmI;
 #endif
-float h2( vec2 p ){ return fract( sin( dot( p, vec2( 127.1,311.7 ) ) )*43758.5453 ); }
+#define h2 rnd2
+#define h3 rnd3
 float n2( vec2 p ){ vec2 i = floor( p ), f = p-i; f = f*f*( 3.-2.*f ); return mix( mix( h2( i ), h2( i+vec2( 1,0 ) ), f.x ), mix( h2( i+vec2( 0,1 ) ), h2( i+vec2( 1,1 ) ), f.x ), f.y ); }
-float h3( vec3 p ){ return fract( sin( dot( p, vec3( 127.1,311.7,74.7 ) ) )*43758.5453 ); }
 float n3( vec3 p ){ vec3 i = floor( p ), f = p-i; f = f*f*( 3.-2.*f ); return mix( mix( mix( h3( i ), h3( i+vec3( 1,0,0 ) ), f.x ), mix( h3( i+vec3( 0,1,0 ) ), h3( i+vec3( 1,1,0 ) ), f.x ), f.y ), mix( mix( h3( i+vec3( 0,0,1 ) ), h3( i+vec3( 1,0,1 ) ), f.x ), mix( h3( i+vec3( 0,1,1 ) ), h3( i+vec3( 1,1,1 ) ), f.x ), f.y ), f.z ); }
 float shadowAt( float bk ){
   vec3 c = vS.xyz/vS.w; if( any( lessThan( c.xy, vec2( .002 ) ) ) || any( greaterThan( c.xy, vec2( .998 ) ) ) || c.z > 1. ) return 1.;

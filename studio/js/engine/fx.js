@@ -1,7 +1,7 @@
 // เอฟเฟกต์: ไอน้ำ ควัน ประกาย หัวใจ เกลือพริกไทย น้ำมันกระเด็น  (คำนวณจากเวลาโดยตรง ไม่สะสมสถานะ)
 import * as THREE from 'three';
 import { hash, rnd, clamp, smooth, seg, E, TAU, lerp, arr } from './util.js';
-import { shared, styleMaterial } from './core.js';
+import { RND, shared, styleMaterial } from './core.js';
 
 const KIND = { soft: 0, star: 1, glow: 2, drop: 3, heart: 4, ring: 5, note: 6, puff: 7, flame: 8, petal: 9 };
 const MAXS = 1400;
@@ -22,8 +22,8 @@ export class FX {
       transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation, side: THREE.DoubleSide,
       vertexShader: `attribute vec4 iA, iC, iK; varying vec2 vP; varying vec4 vC; varying vec3 vK;
         void main(){ vP = position.xy; vC = iC; vK = iK.xzw; vec4 mv = viewMatrix*vec4( iA.xyz, 1. ); float s = sin( iK.y ), c = cos( iK.y ); vec2 p = mat2( c, s, -s, c )*position.xy*vec2( 1., iK.x == 8. ? 1.6 : 1. ); mv.xy += p*iA.w; mv.z += iA.w*.25; gl_Position = projectionMatrix*mv; }`,
-      fragmentShader: `varying vec2 vP; varying vec4 vC; varying vec3 vK;
-        float h( vec2 p ){ return fract( sin( dot( p, vec2( 127.1,311.7 ) ) )*43758.5453 ); }
+      fragmentShader: RND + `varying vec2 vP; varying vec4 vC; varying vec3 vK;
+        #define h rnd2
         float n( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f = f*f*( 3.-2.*f ); return mix( mix( h( i ), h( i+vec2( 1,0 ) ), f.x ), mix( h( i+vec2( 0,1 ) ), h( i+vec2( 1,1 ) ), f.x ), f.y ); }
         void main(){ vec2 p = vP; float r = length( p ), a = 0.; vec3 c = vC.rgb; float add = vK.z; int k = int( vK.x+.5 );
           if( k==0 ){ float q = n( p*2.1+vK.y*17. )*.6+n( p*4.7+vK.y*31. )*.4; a = smoothstep( 1., .05, r+( q-.5 )*.85 ); a*=a; }

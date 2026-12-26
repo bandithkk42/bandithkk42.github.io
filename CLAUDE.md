@@ -71,8 +71,16 @@ Paths below are relative to `studio/`. First time on a machine: `bash tools/setu
 - Anime people can be adjusted without Blender in `js/ink/cast.js`: `fit: { head, neck, sh }` (head size, neck length and shoulder width in metres), `face: { ... }` = eyes (`ex` distance, `eye` size, `eyeH`, `iris`), brows (`browW browY browA`, + = kinder), nose and mouth (`ny my mouthW lipK`), `old`, `mous`, `stubble` (all listed at the top of `FaceKit` in `js/ink/face.js`). `ny` and `my` must match the head shape: `KINDS` (girl, woman, man) in `blender/ink_head.py`. Hair: `blender/ink_hair.py` (the lead's fringe is one sheet cut along `EDGE`: angle around the head, height, 1 = tip / 0 = notch; `off` = hair volume in mm); `auntie_hair` and `uncle_hair` in `ink_folk.py` show two other styles.
 - Toon goods, props and wellington models are redrawn in ink automatically; colours and line weights per object are in `js/ink/goods.js`.
 
+## Showing a character to the owner
+
+- `cast.html` = turn a character around, tap a numbered part and write what to change, try sliders for proportions, face and colours (`?who=auntie` opens another one). `node tools/cast_sheet.mjs <who>` makes five picture sheets for the chat with the same numbers (`out/cast-<who>-1..5.jpg`, 15 seconds).
+- The 18 numbers live in `js/ink/parts.js`. When the owner writes "4 bigger" they mean number 4 there. Never change an `id` or a number: what the owner has written is stored under it.
+- `ch.refit({ head, neck, sh })` changes the proportions of a loaded person at once. A value the owner likes goes into `js/ink/cast.js` (`fit`, `face`, colours); hair, clothes and body shapes are sculpted in Blender.
+- The set `paper` is an empty backdrop without a model, for looking at one character or prop.
+
 ## Things that bite
 
+- Random numbers in shaders: use `RND` from `js/engine/core.js` (`rnd1 rnd2 rnd3`, whole-number arithmetic, the same on every graphics card). Never `fract(sin(x) * 43758.)`: every card computes the sine a little differently, so flour, hair shine and leaf shadows landed in other places on the owner's computer.
 - `checkContinuity` lists slices, shells and other things that are meant to appear; only `กระโดด` (jump) entries are mistakes.
 - Fine-leaved plants turn into a black clump when they are far from the camera, because every leaf gets its own outline. Add a new one to `LEAFY` in `js/ink/stage.js` (leaf size in metres): its lines then get thinner with distance.
 - A hand in front of the neck or face lets thin strips of light through between the fingers, and they look like scratches on the skin: turn the light for that shot (`S.light([.45, 1, .75], -1)` in the scene `eat`).

@@ -25,6 +25,12 @@ export async function dressSet(root, base) {
   });
   await Promise.all(jobs); return mats;
 }
+/** ฉากที่ไม่มีโมเดล: พื้นกับฉากหลังสีเดียวกัน (def.floor = สีที่เห็นบนจอ) มองไม่เห็นรอยต่อ เห็นแต่เงาใต้เท้า */
+export function plainSet(def) {
+  const M = Object.values(def.moods)[0], lin = def.floor.map((x, i) => x ** 2.2 / M.key[i]), mat = (shade, side) => toon({ name: 'bg_paper', base: lin, shade, form: [0, 0, 0, 1], bg: true, line: 0, side }), g = new THREE.Group();
+  for (const [geo, m] of [[new THREE.CircleGeometry(15, 48).rotateX(-Math.PI / 2).translate(0, -.008, 0), mat(lin.map((x, i) => x * [.70, .68, .72][i]))], [new THREE.SphereGeometry(15, 32, 16), mat(lin.map((x, i) => x * M.key[i] / M.dark[i]), THREE.BackSide)]]) { const o = tag(new THREE.Mesh(geo, m)); o.frustumCulled = false; g.add(o); }
+  return g;
+}
 /** ตั้งช่องให้แดดส่องเข้า: หน้าต่าง [{x|z: ตำแหน่งผนัง, r:[u0,u1,y0,y1], bar, soft}] หรือช่องฟ้าระหว่างกันสาด {y: สูง, r:[x0,x1,z0,z1]} */
 export function setWindows(list = []) {
   inkU.uWinN.value = Math.min(3, list.length);

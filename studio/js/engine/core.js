@@ -79,6 +79,15 @@ export function patchShaders() {
 gl_FragColor = vec4( clamp( outgoingLight, vec3( 0.0 ), vec3( 24.0 ) ), diffuseColor.a );`);
 }
 
+/** เลขสุ่ม 0-1 ในเชดเดอร์ คิดด้วยจำนวนเต็ม 32 บิต จึงได้ลายเดียวกันทุกการ์ดจอ (ลายแป้ง เงาผม เงาใบไม้)
+ *  อย่าใช้ fract( sin( x )*43758. ): แต่ละเครื่องคิด sin ละเอียดไม่เท่ากัน ลายจะเปลี่ยนไปตามเครื่อง  รับค่าละเอียดขั้นละ 1/16 */
+export const RND = `uint rnI( uint x ){ x ^= x>>16; x *= 0x7feb352du; x ^= x>>15; x *= 0x846ca68bu; return x^( x>>16 ); }
+uint rnQ( float v ){ return uint( int( floor( v*16.+.5 ) ) ); }
+float rnd1( float a ){ return float( rnI( rnQ( a )+0x9e3779b9u )>>8 )/16777216.; }
+float rnd2( vec2 p ){ return float( rnI( rnQ( p.x )+rnI( rnQ( p.y )+0x9e3779b9u ) )>>8 )/16777216.; }
+float rnd3( vec3 p ){ return float( rnI( rnQ( p.x )+rnI( rnQ( p.y )+rnI( rnQ( p.z )+0x9e3779b9u ) ) )>>8 )/16777216.; }
+`;
+
 export const shared = {
   uAmbTint: { value: new THREE.Color(1, 1, 1) },
   uRim: { value: new THREE.Color(.35, .33, .3) },

@@ -14,10 +14,10 @@ void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, f
   float u = vU.x, v = 1.-vU.y, s = 0.; vec2 sd = vR.xy;
   if( vP.a > .02 ){
     float fu = max( fwidth( u ), 1e-4 ), mm = vP.a*64.;
-    if( vP.a < .985 && mm > 27. ){ float q = h2( sd*9. ), a0 = .16+.22*h2( sd*5. ), a1 = a0+.34+.30*q, x = .34+.32*q+.03*sin( v*5. ), w = .40/mm*smoothstep( a0, a0+.12, v )*( 1.-smoothstep( a1-.24, a1, v ) ); s = ( 1.-smoothstep( w, w+fu*1.2, abs( u-x ) ) )*smoothstep( .35, 1., 2.*w/fu ); }
+    if( vP.a < .985 && mm > 27. ){ float q = h2( sd*9. ), k = h2( sd*5. ), a0 = .44+.05*k, a1 = .50+.22*k+.30*q, x = .34+.32*q+.03*sin( v*5. ), w = .40/mm*smoothstep( a0, a0+.12, v )*( 1.-smoothstep( a1-.24, a1, v ) ); s = ( 1.-smoothstep( w, w+fu*1.2, abs( u-x ) ) )*smoothstep( .35, 1., 2.*w/fu ); }
     if( vP.x > .02 ){
       float hl = ( vP.x-.5 )*80., X = u*mm+sd.x*53., e = max( fwidth( hl ), .3 ), m = 0.; hl -= 9.*( vn1( X/17., 3. )-.5 );
-      float big = smoothstep( .26, .60, vn1( X/12.+7., 11. ) );      // ปัดเป็นหย่อม มีช่องว่างระหว่างหย่อม
+      float big = smoothstep( .26, .60, vn1( X/12.+7., 19. ) );      // ปัดเป็นหย่อม มีช่องว่างระหว่างหย่อม
       for( int i=0;i<2;i++ ){ float fi = float( i ), pt = i==0 ? 3.5 : 1.9, k = X/pt+fi*.37+.12*sin( hl*.4 ), id = floor( k ), t = 1.-abs( 2.*( k-id )-1. ), a = h2( vec2( id, 5.+fi ) ), b = h2( vec2( id, 9.+fi ) );
         float up = ( 3.+( i==0 ? 10. : 17. )*a*a )*big*pow( t, .42 ), dn = ( 2.+( i==0 ? 9. : 5. )*b )*big*pow( t, .38 );
         m = max( m, smoothstep( -dn-e, -dn+e*.6, hl )*( 1.-smoothstep( up*.35, up+e, hl ) )*smoothstep( .10, .30, big )*( i==0 ? 1. : step( .50, b )*.75 ) ); }

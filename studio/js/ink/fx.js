@@ -1,6 +1,7 @@
 // เอฟเฟกต์แบบวาดมือ: ไอน้ำเป็นลอน ควัน หยดน้ำมัน เปลวไฟ + เศษของชิ้นเล็กที่มีเส้นขอบ  (คำสั่งเดียวกับ engine/fx.js)
 import * as THREE from 'three';
 import { FX } from '../engine/fx.js';
+import { RND } from '../engine/core.js';
 import { arr, hash, clamp, smooth, seg, E, TAU } from '../engine/util.js';
 import { toon, tag } from './toon.js';
 
@@ -11,8 +12,8 @@ export class InkFX extends FX {
     super(new THREE.Scene()); this.stage = S; this.scene = new THREE.Scene(); this.group.removeFromParent();
     // แผ่นภาพเล็ก ๆ วาดทับหลังลงเส้น มีการเทียบความลึกกับฉากเอง
     const m = this.sprites.material; this.u = { tD: { value: null }, uRes: { value: new THREE.Vector2() } }; Object.assign(m.uniforms, this.u); m.depthTest = false;
-    m.fragmentShader = `uniform sampler2D tD; uniform vec2 uRes; varying vec2 vP; varying vec4 vC; varying vec3 vK;
-      float h( vec2 p ){ return fract( sin( dot( p, vec2( 127.1,311.7 ) ) )*43758.5453 ); }
+    m.fragmentShader = RND + `uniform sampler2D tD; uniform vec2 uRes; varying vec2 vP; varying vec4 vC; varying vec3 vK;
+      #define h rnd2
       float n( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f = f*f*( 3.-2.*f ); return mix( mix( h( i ), h( i+vec2( 1,0 ) ), f.x ), mix( h( i+vec2( 0,1 ) ), h( i+vec2( 1,1 ) ), f.x ), f.y ); }
       float drop( float v ){ return v<=0. || v>=1. ? 0. : 1.26*pow( v, .42 )*pow( 1.-v, 1.05 ); }
       void main(){ if( texture2D( tD, gl_FragCoord.xy/uRes ).r < gl_FragCoord.z ) discard; vec2 p = vP; float r = length( p ), a = 0.; vec3 c = vC.rgb; float add = vK.z; int k = int( vK.x+.5 );

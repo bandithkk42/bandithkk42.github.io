@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ดูตัวละครหลัก</title>
+<meta name="claude:search" content="A 3D character viewer in Thai for an anime-style cooking heroine drawn in ink lines. Drag to turn her around, pinch to zoom, jump to face, hair, hands, clothes or feet, change expression and pose, tap a numbered part to write what should be changed, and try sliders for proportions, eyes, brows, mouth and colours. Cream and red toy style, similar to a character creator or model turnaround sheet.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#fff8ea">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23c9392f'/><circle cx='16' cy='12' r='5.500' fill='%23fff8ea'/><path d='M6 27c1-8 19-8 20 0z' fill='%23fff8ea'/></svg>">
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/cast.css">
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.js","three/addons/":"./lib/three/addons/"}}</script>
+</head>
+<body class="cast">
+<main id="stage">
+  <canvas id="c" aria-label="ตัวละครหลัก ลากเพื่อหมุนดู"></canvas>
+  <svg id="lines" aria-hidden="true"></svg>
+  <div id="pins"></div>
+  <div id="top"></div>
+  <div id="turns"></div>
+</main>
+<section id="dock"></section>
+<div id="over"></div>
+<div id="load">
+  <div class="awning"></div>
+  <h1>ตัวละครหลัก</h1>
+  <div class="lbar"><i></i></div>
+  <p>กำลังเรียกแม่ครัว</p>
+</div>
+<script type="module" src="js/game/cast.js"></script>
+</body>
+</html>
