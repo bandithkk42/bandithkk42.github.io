@@ -37,7 +37,7 @@ export function fallTo(S, P, id, o, t, [t0, t1], { from = [0, .42, 0], spin = [2
 /** ของแต่งโต๊ะรอบเขียง: ชุดเดียวกันทุกช็อต ของจะได้ไม่กระโดด  hide = ชื่อกลุ่มที่ช็อตนี้หยิบไปใช้ */
 export function table(S, t = 0, { hide = [], near = false, fire = 0, pan = false } = {}) {
   const on = k => !hide.includes(k), dx = near ? -.135 : 0, dz = near ? -.11 : 0;   // near = ขยับชามเข้ามาใกล้มือ ให้เห็นในช็อตใกล้
-  if (on('red')) tomatoes(S, [.41 + dx, TOP, .335 + dz]);
+  if (on('red')) tomatoes(S, [.418 + dx, TOP, .335 + dz]);
   if (on('pink')) { const b = S.prop('bowl_pink', 'bp2').at(.62 + dx * 1.3, TOP, .30 + dz * .3); S.settle(S.prop('lettuce', 'lt1').at(.62 + dx * 1.3, TOP + .03, .30 + dz * .3).size(1.05), b); }
   if (on('teal')) { const b = S.prop('bowl_teal').at(.60, TOP, .54), h1 = S.settle(S.prop('herbs', 'hb1').at(.57, TOP + .062, .50).rot(-.25, .5, 0).size(1.05), b); S.settle(S.prop('herbs2', 'hb2').at(.63, TOP + .070, .485).rot(-.3, -.5, .1).size(1.05), [b, h1]); }
   if (on('salt')) S.prop('saltdish').at(-.285, TOP, .345); if (on('pepper')) S.prop('pepperdish').at(-.355, TOP, .265);
@@ -81,8 +81,9 @@ export function mittOn(S, h, side, { at, bar, to, k = 1, ...o }) {
   const q = i => Math.max(0, 1 - Math.abs(k * 3 - i)), B = v3(bar).normalize(), n = v3(to).addScaledVector(B, -v3(to).dot(B)).normalize(), f = B.clone().multiplyScalar(.5).addScaledVector(n, .866), t = B.clone().addScaledVector(f, -.5).normalize();
   S.hold(h, side, S.prop('mitt_' + side + '2')).shape({ curl1: q(1), curl2: q(2), curl3: q(3) }); return h.hand(side, { p: at, f, d: side === 'L' ? f.clone().cross(t) : t.clone().cross(f), pose: 'mitt', anchor: [.074, -.047, 0], ...o });
 }
-/** ผิวของก้อนที่กำลังม้วนด้วยแผ่น (ค่าเดียวกับที่ส่งให้ S.food.film / dough) ให้มือโอบ: touch: { on: rolled(roll, { core }) } */
-export const rolled = (q, { core = q.R, half = .112 } = {}) => new Rod({ c: [q.x0 ?? 0, q.y0 + q.T + q.R, q.z0 + q.s], r: q.R + q.T, core, half, cover: q.s / q.R });
+/** ผิวของก้อนที่กำลังม้วนด้วยแผ่น (ค่าเดียวกับที่ส่งให้ S.food.film / dough) ให้มือโอบ: touch: { on: rolled(roll, { core, lead }) }
+ *  core = รัศมีไส้ก่อนถูกหุ้ม, lead = แผ่นยื่นเลยจุดเริ่มม้วนกี่เมตร (ฟิล์ม .06): ขอบแผ่นวิ่งผ่านใต้นิ้ว นิ้วยกรอก่อนนิดหนึ่ง ขอบจึงไม่ตัดผ่านนิ้ว */
+export const rolled = (q, { core = q.R, half = .112, lead = 0 } = {}) => new Rod({ c: [q.x0 ?? 0, q.y0 + q.T + q.R, q.z0 + q.s], r: q.R + q.T, core, half, cover: (q.s + lead) / q.R + .12 });
 /** ปลายแปรง/ไม้พายแตะผิว: ยิงจากข้างนอก (a) เข้าหาแกน (b) คืนจุดบนผิวที่กดลงไปนิดเดียว  ไม่โดน = จุด b */
 export const onSkin = (S, what, a, b, press = .003) => { const g = S.hit(what, a, b); return g ? g.p.addScaledVector(g.n, -press).toArray() : b; };
 export const SALT = { kind: 'grain', color: [1, .99, .97], size: .0029 }, PEP = { kind: 'grain', color: [.075, .05, .035], size: .0030, vary: .4 };

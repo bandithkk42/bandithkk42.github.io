@@ -105,9 +105,9 @@ export class Deck {
 /** ก้อนกลมยาวแนว X แบบคำนวณตรง ๆ (ก้อนที่กำลังม้วน ซึ่งแผ่นเปลี่ยนรูปทุกเฟรม หรือหางฟิล์มที่บิด)
  *  c = [x, y, z] กลางก้อน, r = รัศมี, half = ครึ่งความยาว, core = รัศมีไส้ตรงที่แผ่นยังพันไปไม่ถึง, cover = พันไปแล้วกี่เรเดียน (นับจากใต้ก้อน ขึ้นหลัง ข้ามหัว) */
 export class Rod {
-  constructor({ c, r, half = .11, core = r, cover = 99 }) { Object.assign(this, { c, r, half, core, cover }); }
+  constructor({ c, r, half = .11, core = r, cover = 99, blend = 1 }) { Object.assign(this, { c, r, half, core, cover, blend }); }
   at(p, far = .06) {
-    const y = p.y - this.c[1], z = p.z - this.c[2], q = Math.hypot(y, z), x = p.x - this.c[0], e = Math.abs(x) - this.half; let R = this.r; if (this.core !== R) { let a = Math.atan2(-z, -y); if (a < -.6) a += Math.PI * 2; const k = clamp((this.cover - a) / .5 + .5, 0, 1); R = this.core + (R - this.core) * k * k * (3 - 2 * k); }
+    const y = p.y - this.c[1], z = p.z - this.c[2], q = Math.hypot(y, z), x = p.x - this.c[0], e = Math.abs(x) - this.half; let R = this.r; if (this.core !== R) { let a = Math.atan2(-z, -y); if (a < -.6) a += Math.PI * 2; const k = clamp((this.cover - a) / this.blend + 1, 0, 1); R = this.core + (R - this.core) * k * k * (3 - 2 * k); }
     const d = q - R, n = new Vector3(0, y / (q || 1), z / (q || 1)); if (e > 0) { if (d <= 0) return e > far ? null : { d: e, n: n.set(Math.sign(x), 0, 0) }; const L = Math.hypot(d, e); return L > far ? null : { d: L, n: n.multiplyScalar(d / L).setX(Math.sign(x) * e / L) }; } return d > far ? null : { d, n };
   }
 }

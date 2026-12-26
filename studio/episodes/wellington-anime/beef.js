@@ -52,11 +52,12 @@ export const beef = [
   {
     id: 'fire', name: 'ตั้งเตาถ่าน ใส่น้ำมัน', dur: 5, speed: 1.35, set: 'kitchen',
     act(S, t) {
-      const h = cook(S, { x: -.46, look: [STOVE[0], TOP + .15, STOVE[2]], face: 'calm' }); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); const pan = stove(S, t, { fire: 1 });
+      const po = t >= 2.4, h = cook(S, { x: po ? -.50 : -.46, z: po ? .10 : .05, lean: po ? .18 : .12, look: [STOVE[0], TOP + .15, STOVE[2]], face: 'calm' }); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); const pan = stove(S, t, { fire: 1 });
       if (t < 2.4) { const k = E.io(seg(t, .35, 1.15)), up = 1 - k; pan.at(PAN[0] - .06 * up, PAN[1] + .12 * up, PAN[2] - .06 * up).rot(.10 * up, .62 + .2 * up, .06 * up); S.grab(h, 'R', pan, 'pan', { pole: h.dir(-.85, .26, -.47), elbow: 0 }); rest(h, 'L', [-.22, TOP + .018, .36]); }
       else {
-        const til = E.io(seg(t, 2.5, 3.0)) * (1 - E.io(seg(t, 4.55, 5))), sw = .030 * Math.sin(t * 2.6), o = S.prop('oil_open').at(0, 0, 0); A.aimTool(o, [PAN[0] - .055 + sw, INPAN + lerp(.20, .145, til), PAN[2] - .02], [-.86, lerp(1.6, .30, til), -.16], .205); o.o.rotateX(PI / 2); const m = o.world(0, .212, 0);
-        S.grab(h, 'R', o, 'bottle', { pole: h.dir(-.8, -.4, -.3) }); const s0 = seg(t, 2.95, 3.1), s1 = seg(t, 4.5, 4.65), at = [m.x + .035, INPAN + .001, m.z + .004]; S.food.stream('oilp', m, at, { r: .0042, color: [.98, .66, .12], k0: s1, k1: s0, dir: [.5, 0, .1], bow: .03, opacity: .92 });
+        const til = E.io(seg(t, 2.5, 3.0)) * (1 - E.io(seg(t, 4.55, 5))), sw = .030 * Math.sin(t * 2.6), o = S.prop('oil_open').at(0, 0, 0); A.aimTool(o, [PAN[0] - .010 + sw, INPAN + lerp(.246, .145, til), PAN[2] - .02], [-.86, lerp(-.42, .30, til), .22], .205); o.o.rotateX(PI / 2); const m = o.world(0, .212, 0);
+        S.grab(h, 'R', o, 'bottle', { pole: h.dir(-.95, -.40, -.25), spin: -1.95, elbow: .5 });      // มืออยู่หลังขวด ศอกห้อยลง แขนจึงไม่ชนก้นขวด
+        const s0 = seg(t, 2.95, 3.1), s1 = seg(t, 4.5, 4.65), at = [m.x + .035, INPAN + .001, m.z + .004]; S.food.stream('oilp', m, at, { r: .0042, color: [.98, .66, .12], k0: s1, k1: s0, dir: [.5, 0, .1], bow: .03, opacity: .92 });
         const g = smooth(seg(t, 3.05, 4.6)), w = .06 * E.out(seg(t, 3.08, 3.40)) + .155 * g; if (t > 3.08) pool(S, 'oil', [lerp(at[0], PAN[0], g), INPAN - .001, lerp(at[2], PAN[2], g)], w, w, OIL); rest(h, 'L', [-.22, TOP + .018, .36]);
         S.fx.steam(t, [PAN[0], INPAN + .02, PAN[2]], { n: 6, r: .07, rise: .22, size: .024, alpha: .14 * seg(t, 3.8, 4.6) });
       }
@@ -64,7 +65,7 @@ export const beef = [
     },
     cams: [
       [0, (S, t, l) => front(S, [STOVE[0] + .01, TOP + .125, STOVE[2]], { a: .30, d: .78, h: .30, fov: 36, push: .08, l: l / 2.4 })],
-      [2.4, (S, t) => eyes(S, [PAN[0] + .01, INPAN, PAN[2] + .03], 46)],
+      [2.4, (S, t) => eyes(S, [PAN[0] - .026, INPAN + .02, PAN[2] + .012], 54)],
     ],
     cues: [[0, 'n_fire', { dur: 5, gain: 1 }], [1.12, 'n_pan'], [3.02, 'n_pour', { dur: 1.6, gain: .75 }], [3.7, 'n_sizzle', { dur: 1.3, gain: .16 }]],
   },

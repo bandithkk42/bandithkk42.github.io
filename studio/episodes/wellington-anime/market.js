@@ -16,7 +16,7 @@ function uncle(S, t, chop = true) {
   const u = S.char('uncle').at(SX - .16, 0, 0, -PI / 2).body({ seed: 1.3, spine: [.12, 0, 0], chest: [.10, 0, 0], scale: 1.05 }).face('smile').lookAt(chop ? [1.77, .95, 0] : [.8, 1.4, 0], .7);
   if (chop) {
     const c = [1.78, CY + .105, -.02], k = Math.max(0, Math.sin(t * TAU * 1.2)) ** .7, b = S.prop('beef_raw', 'ub').at(c).rot(0, PI / 2, 0).size(.9), n = S.prop('knife', 'uk').at(c[0] - .06, c[1] + .080 + .12 * k, c[2] - .055).rot(.25 * k, PI / 2 + .0, 0, 'YXZ');
-    S.grab(u, 'R', n, 'knife', { pole: u.dir(-.8, -.4, -.4) }); u.hand('L', { p: [c[0] + .01, c[1] + .088, c[2] + .075], f: u.dir(-.5, -.35, 1), d: [0, -1, 0], pose: 'claw', anchor: 'palm', pole: u.dir(.8, -.4, -.4) });
+    S.grab(u, 'R', n, 'knife', { pole: u.dir(-.8, -.4, -.4) }); u.hand('L', { p: [c[0] + .01, c[1] + .088, c[2] + .075], f: u.dir(-.5, -.35, 1), d: [0, -1, 0], pose: 'claw', anchor: 'palm', pole: u.dir(.8, -.4, -.4), touch: { on: b, palm: 1, reach: .014 } });
   }
   return u;
 }

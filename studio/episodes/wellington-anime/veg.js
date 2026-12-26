@@ -26,7 +26,7 @@ export function sliceMushroom(S, t, { period = .8, pre = 3, t0 = .15 } = {}) {
     const th = (PI / 2 - al) * a ** 1.8 - (j < 0 ? 0 : b), q = lerp(sj + TH / 2 + .0004, S0 + .052 - j * .0150 + e * Math.cos(al) - TH / 2 * Math.sin(al), E.io(a));      // ไถลออกจากมีดแล้วล้มลงพิงแผ่นก่อนหน้า
     S.prop('mush_cut', 'ms' + (j + pre)).at(on(q, e * Math.cos(th) + TH / 2 * Math.sin(th), .004 * Math.sin(j * 2.3))).rot(th, RY, 0).size(MS * w, MS * (.90 + .10 * w), TH / .0048);
   }
-  [[.150, .575, .4, 1.02], [.105, .625, 1.6, .94], [.190, .640, 2.9, 1.05], [.200, .500, .2, .96]].forEach(([x, z, r, s], i) => S.prop('mush', 'mw' + i).at(x, BT, z).rot(.08 * (i % 3), r, .10 * (i % 2)).size(s));
+  [[.150, .572, .4, 1.02], [.099, .632, 1.6, .94], [.190, .644, 2.9, 1.05], [.202, .496, .2, .96]].forEach(([x, z, r, s], i) => S.sit(S.prop('mush', 'mw' + i).at(x, BT, z).rot(.08 * (i % 3), r, .10 * (i % 2)).size(s), BT));
   // มีด: ใบขนานระนาบตัด ปลายชี้มาทางกล้อง
   const pit = lerp(.07, .36, up), tip = on(sk + .0012, .0185 + .040 * up, .092 + .012 * (1 - up)), kn = A.aimTool(S.prop('knife'), tip, [-MK.x, Math.tan(pit), -MK.z], .215, 0); S.grab(h, 'R', kn, 'knife', { pole: h.dir(-.7, -.6, -.3) });
   // มือซ้าย: ปลายนิ้วกดหลังดอก ถอยตามมีด
