@@ -63,7 +63,7 @@ def build_rig(extra=()):
     # แกนหมุนข้อนิ้ว (พิกัดเกม: x, z, -y) ของมือซ้าย; มือขวาเกมกลับด้านเอง
     g = lambda v: [round(float(v[0]), 5), round(float(v[2]), 5), round(float(-v[1]), 5)]
     o['rig'] = json.dumps({'axes': {f'{f}{k + 1}': g(H.finger_axis(f, k)) for f in FN for k in range(3)}, 'up': {f: g(H.finger_up(f)) for f in FN}, 'corr': {k: [c[0], round(c[2], 3)] for k, c in H.CORR.items()},
-                           'tip': {f: g(H.finger_joints(f)[3] * MM) for f in FN}, 'height': 1.62})
+                           'tip': {f: g(H.finger_joints(f)[3] * MM) for f in FN}, 'sp0': H.SP0, 'height': 1.62})
     return o
 
 
@@ -135,11 +135,11 @@ def arm_data():
     for i, q in enumerate(FN):
         J = H.finger_joints(q)
         s = (P - J[0]) @ nrm(J[1] - J[0])
-        k = H.sstep(*((8, 26) if q != 'thumb' else (24, 46)), s) * (who == i)
+        k = H.sstep(*((12, 22) if q != 'thumb' else (30, 46)), s) * (who == i)          # เริ่มมีเส้นตรงขอบพังผืดพอดี ปลายเส้นจึงไม่แตกเป็นฝอย
         reg = reg * (1 - k[:, None]) + np.array(REG[q]) * k[:, None]
         r = H.FING[q][3] if q != 'thumb' else H.TH_R
         up = H.finger_up(q)
-        for c, a, w in ((J[3], 13, .95), (J[2] + up * r[2] * .8, 7, .42), (J[1] + up * r[1] * .8, 9, .50), (J[0] + up * r[0], 11, .30 if q != 'thumb' else .2)):
+        for c, a, w in ((J[3], 12, .55), (J[2] + up * r[2] * .8, 7, .24), (J[1] + up * r[1] * .8, 9, .32), (J[0] + up * r[0], 11, .20 if q != 'thumb' else .12)):
             blush = np.maximum(blush, w * np.exp(-(np.linalg.norm(P - c, axis=1) / a) ** 2) * ((who == i) | (a == 11)))
     blush = np.maximum(blush, .45 * np.exp(-(np.linalg.norm((P - V(-H.FORE, 26, 4)) / V(1.5, 1, 1), axis=1) / 17) ** 2))
     R = np.c_[reg, np.zeros(len(P)), np.ones(len(P))]
@@ -209,17 +209,17 @@ def make_arm(D, side, rig, skin_m, nail_m, cutx=None):
     return o, q
 
 
-def memo(name, files, fn):
+def memo(name, files, fn, *args):
     """เก็บผลปั้นไว้ใช้ซ้ำ ถ้าโค้ดปั้นไม่เปลี่ยน (แก้ผมไม่ต้องปั้นแขนใหม่)"""
-    import hashlib, pickle
+    import hashlib, inspect, pickle
     d = os.path.dirname(os.path.abspath(__file__))
-    h = hashlib.md5(b''.join(open(os.path.join(d, f), 'rb').read() for f in files)).hexdigest()[:12]
+    h = hashlib.md5(b''.join(open(os.path.join(d, f), 'rb').read() for f in files) + inspect.getsource(fn).encode()).hexdigest()[:12]
     c = os.path.join(d, '..', '.cache', 'ink')
     os.makedirs(c, exist_ok=True)
     p = os.path.join(c, f'part_{name}_{h}.pkl')
     if os.path.exists(p):
         return pickle.load(open(p, 'rb'))
-    r = fn()
+    r = fn(*args)
     for o in os.listdir(c):
         if o.startswith(f'part_{name}_'):
             os.remove(os.path.join(c, o))
@@ -247,20 +247,9 @@ def make(name, q, rig, m, off=(0, 0, 0)):
     return o
 
 
-def shape_face(q, jaw, cheek, neck):
-    """ปรับโครงหน้า: กราม แก้ม คอ (เท่าของเดิม)"""
-    P = q['P']
-    k = 1 + (jaw - 1) * np.exp(-((P[:, 2] + 62) / 34) ** 2) + (cheek - 1) * np.exp(-((P[:, 2] + 28) / 26) ** 2)
-    nk = np.clip((-84 - P[:, 2]) / 26, 0, 1)
-    neck = 1 + (neck - 1) * np.clip((P[:, 2] + 150) / 24, 0, 1)          # ใต้คอเสื้อเท่าเดิม ไม่ทะลุผ้า
-    front = np.clip((40 - P[:, 1]) / 60, 0, 1)
-    P[:, 0] *= (1 + (k - 1) * front) * (1 - nk) + neck * nk
-    P[:, 1] = P[:, 1] * (1 - nk) + (18 + (P[:, 1] - 18) * (1 + (neck - 1) * .7)) * nk
-    return q
-
-
-def face_part():
-    """หัว+คอ+หู พร้อมพิกัดแปะหน้าวาด"""
+def face_part(kind):
+    """หัว+คอ+หู พร้อมพิกัดแปะหน้าวาด   kind = โครงหน้าใน ink_head.KINDS"""
+    HD.use(kind)
     f, s = (lambda P: HD.skin_sdf(P)), (lambda P: HD.skin_sdf(P, 0.))
     v, t = sdf_mesh(f, (-150, -100, -196), (150, 115, 125), 1.7)
     v, t = decimated(v, t, .16)
@@ -269,23 +258,24 @@ def face_part():
     HO = HD.HEAD
     v, t = CL.levelcut(v, t, lambda P: -(26 - 19 * H.sstep(46, 74, np.abs(P[:, 0]))) - CL.collar(P + HO))
     k = np.clip((14 - CL.collar(v + HO)) / 14, 0, 1)
-    for _ in range(3):
-        d = CL.tee_sdf(v + HO) + 5 + 4 * H.sstep(40, 70, np.abs(v[:, 0]))
-        v = v - grad(CL.tee_sdf, v + HO, 2.) * (np.clip(d, 0, 12) * k)[:, None]
+    for _ in range(9):
+        d = CL.tee_base(v + HO) + 7 + 4 * H.sstep(40, 70, np.abs(v[:, 0]))
+        v = v - grad(CL.tee_base, v + HO, 3.) * (np.clip(d, 0, 9) * k)[:, None]
     N = grad(s, v, 7.)
     a = np.arctan2(v[:, 0], -(v[:, 1] - 8)) * 75
     uv = np.c_[(a + 105) / 210, (v[:, 2] + 80) / 126]
-    on = (np.abs(a) < 101) & (v[:, 2] > -80) & (v[:, 2] < 46) & (v[:, 1] < 20) & (HD.head_sdf(v) < 1.5)
+    hd = HD.head_sdf(v)
+    off = np.maximum.reduce([H.sstep(70, 102, np.abs(a)), H.sstep(38, 50, v[:, 2]), H.sstep(-70, -84, v[:, 2]), H.sstep(.5, 2.5, hd), (v[:, 1] > 26) * 1.])      # 0 = ผืนหน้าที่แปะรอยวาด (< .5) ไล่ไปหา 1 เงาจึงกลืนกัน ไม่มีรอยหยัก
     n = len(v)
     ao_ = np.clip(cavity(s, v, grad(s, v, 2.), (8, 16, 30)) * 1.3, 0, 1)
-    ao_ = np.where(HD.head_sdf(v) < 1.5, 1, ao_)
-    hd, nk = HD.head_sdf(v), loft(v, HD.NECK, 2)
+    ao_ = np.where(hd < 1.5, 1, ao_)
+    nk = loft(v, HD.neck_table(), 2)
     wh = np.maximum(H.sstep(-3, 9, nk - hd), H.sstep(-74, -30, v[:, 2]))
     wn = (1 - wh) * H.sstep(-172, -132, v[:, 2])
     W = H.smooth_weights({'head': wh, 'neck': wn, 'chest': np.clip(1 - wh - wn, 0, 1)}, t, n, 14)
     R = np.tile([.5, .5, 0, 1.], (n, 1))
     R[:, 0] -= .36 * (1 - W['head'])                     # คอคนละรหัสกับหน้า ไล่ทีละนิดใต้คาง: เส้นกรามจึงเต็มเส้นเสมอ
-    parts = [dict(P=v, N=N, F=t, uv=uv, R=R, A=np.c_[np.zeros(n), ao_, np.zeros(n), np.where(on, 0., 1.)], W=W)]
+    parts = [dict(P=v, N=N, F=t, uv=uv, R=R, A=np.c_[np.zeros(n), ao_, np.zeros(n), off], W=W)]
     from scipy.spatial import cKDTree
     e, et = sdf_mesh(HD.ear_sdf, (50, -25, -50), (112, 50, 50), 1.1)
     e, et = decimated(e, et, .22)
@@ -297,13 +287,16 @@ def face_part():
         parts.append(dict(P=e * m, N=en * m, F=et if sd > 0 else et[:, ::-1], uv=np.zeros((k, 2)), R=np.tile([.92, .92, 0, 1.], (k, 1)), A=np.c_[eb, np.ones(k), np.zeros(k), np.ones(k)], W={'head': np.ones(k)}))
     tree = cKDTree(v)
     for path, wd, kind in HD.head_strokes():
-        g = (lambda Q: HD.ear_sdf(np.abs(Q) * V(1, 0, 0) + Q * V(0, 1, 1))) if kind == 'ear' else f
-        q, nn, ff = HD.ribbon_on(g, path, wd, .22)
-        if kind != 'ear':                            # เส้นที่อยู่ใต้เสื้อไม่ต้องวาด
+        ear = kind == 'ear'
+        g = (lambda Q: HD.ear_sdf(np.abs(Q) * V(1, 0, 0) + Q * V(0, 1, 1))) if ear else f
+        tap = wd * 1.15 * np.sin(np.pi * np.clip(np.linspace(0, 1, len(path)) * .84 + .10, 0, 1)) ** .8
+        q, _, ff, luv = CL.pen(path, tap, .15, g, 1.5)
+        nn = grad(g, q, 2.) if ear else grad(s, q, 7.)              # แสงเงาบนแถบ = ผิวรอบ ๆ
+        if not ear:                            # เส้นที่อยู่ใต้เสื้อไม่ต้องวาด
             ff = ff[(CL.collar(q + HO) > 1)[ff].all(1)]
         k = len(q)
         i = tree.query(q)[1]
-        parts.append(dict(P=q, N=nn, F=ff, uv=np.zeros((k, 2)), R=np.tile([.92, .92, 0, 1.] if kind == 'ear' else [.14, .5, 0, 1.], (k, 1)), A=np.tile([0, 1, 1, 1.], (k, 1)), W={'head': np.ones(k)} if kind == 'ear' else {b: w[i] for b, w in W.items()}))
+        parts.append(dict(P=q, N=nn, F=ff, uv=luv, R=np.tile([.92, .92, 0, 1.] if ear else [.14, .5, 0, 1.], (k, 1)), A=np.c_[np.zeros(k), np.ones(k) if ear else ao_[i], np.ones(k), np.ones(k)], W={'head': np.ones(k)} if ear else {b: w[i] for b, w in W.items()}))
     return merge(parts)
 
 
@@ -311,6 +304,7 @@ def girl():
     t0 = time.time()
     reset()
     HO = HD.HEAD
+    HD.use('girl')
     bones = []
     for s, S in ((1, '_L'), (-1, '_R')):
         m = V(s, 1, 1)
@@ -326,7 +320,7 @@ def girl():
     sk, nl = mat('skin', '#f8cbaa'), mat('nail', '#f2b0a8')
     for s in 'LR':
         make_arm(D, s, rig, sk, nl)
-    make('face', shape_face(memo('face2', ['ink_head.py', 'ink_cloth.py', 'sdf.py'], face_part), 1.07, 1.035, 1.), rig, sk, HO)
+    make('face', memo('face_girl', ['ink_head.py', 'ink_cloth.py', 'sdf.py'], face_part, 'girl'), rig, sk, HO)
     make('hair', merge(HR.girl_hair(decimated)), rig, mat('hair', '#33201f'), HO)
     make('scrunchie', HR.scrunchie(), rig, mat('band', '#c8343c'), HO)
     print('หัว', round(time.time() - t0, 1), 's')
@@ -339,7 +333,7 @@ def girl():
     r['hang'] = [['lk1_L', .55, 0], ['lk2_L', .85, .4], ['lk3_L', .92, .8], ['lk1_R', .55, 1.4], ['lk2_R', .85, 1.8], ['lk3_R', .92, 2.2], ['pt1', .12, 3], ['pt2', .55, 3.4], ['pt3', .80, 3.8], ['pt4', .90, 4.2]]
     r['hangDir'] = {n: g(nrm(np.array(t) - np.array(h))) for n, h, t, _ in bones}
     base = np.array(SPINE['head'][0])
-    r['mouth'] = g((V(0, -80, -53) + HO) * MM - base)
+    r['mouth'] = g((V(0, -80, HD.K['mouth']) + HO) * MM - base)
     r['eye'] = g((V(0, -60, 0) + HO) * MM - base)
     rig['rig'] = json.dumps(r)
     print({o.name: len(o.data.polygons) for o in rig.children})

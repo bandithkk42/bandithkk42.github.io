@@ -12,7 +12,7 @@ export class Play {
   constructor(app) { this.app = app; }
   enter({ from } = {}) {
     const { app } = this, cfg = this.cfg = app.ep.play, D = app.D; this.pts = []; this.toastT = 0; this.view = 'auto'; this.orbit = { yaw: .5, pitch: .2, dist: 2.1 }; this.loops = new Map(); this.musicAt = null;
-    this.steps = cfg.steps.map((q, i) => { const s = D.scenes.find(z => z.id === q.s); return { ...q, i, A: s.t0 + q.a, B: s.t0 + q.b, H: q.hits?.map(x => s.t0 + x), name: s.name }; });
+    this.steps = cfg.steps.map((q, i) => { const s = D.scenes.find(z => z.id === q.s); return { ...q, i, A: D.when(s, q.a), B: D.when(s, q.b), H: q.hits?.map(x => D.when(s, x)), name: s.name }; });
     this.#dom(); if (from === 'cook' || !cfg.shop) this.#cook(); else this.#shop();
   }
   leave() { this.root.remove(); this.app.D.camOverride = null; this.#hush(); this.app.snd.stopMusic(.3); this.app.snd.stopSfx(); this.app.input.joy = false; }
@@ -66,7 +66,7 @@ export class Play {
     this.foot.replaceChildren(this.card = el('div.card', {}, this.gest = el('div.gest', {}, icon('hand', 40)), el('div.ct', {}, this.cT = el('b'), this.cP = el('span')), this.bar = el('div.bar', {}, el('i'))), this.gauge = el('div.gauge', {}, el('div.zone'), el('div.needle')));
     this.#camBar(VIEWS, this.view, id => { this.view = id; this.W = null; app.D.camOverride = id === 'auto' ? null : S => { const h = S.chars.chef; if (!h?.visible) return this.#auto(S); const w = workPoint(h); this.W = this.W ? U.mix3(this.W, w, .12) : w; if (!useView(S, id, { orbit: this.orbit, W: this.W })) this.#auto(S); }; }); this.dots?.remove(); this.dots = el('div.dots', {}, ...this.steps.map(() => el('i'))); this.list.replaceChildren(); this.root.append(this.dots);
   }
-  #auto(S) { const s = app_scene(this.app.D, this.T), t = this.T - s.t0, c = s.cams; let i = 0; while (i + 1 < c.length && t >= c[i + 1][0]) i++; c[i][1](S, t, t - c[i][0], (c[i + 1]?.[0] ?? s.dur) - c[i][0]); }
+  #auto(S) { const s = app_scene(this.app.D, this.T), t = s.pace.act(this.T - s.t0), c = s.cams; let i = 0; while (i + 1 < c.length && t >= c[i + 1][0]) i++; c[i][1](S, t, t - c[i][0], (c[i + 1]?.[0] ?? s.dur) - c[i][0]); }
   #begin(st) { this.act = st; this.j = 0; this.pend = 0; this.drive = 0; this.used = 0; this.idle = 0; this.hitPts = []; this.started = false; this.card.className = 'card on g-' + st.do; this.cT.textContent = st.th; this.cP.textContent = this.app.input.touch ? st.tip : st.tip + (st.do === 'tap' || st.do === 'stop' ? ' (คลิกหรือ Space)' : ' (หรือกด Space ค้าง)'); this.gauge.classList.toggle('on', st.do === 'stop'); if (st.do === 'stop') this.gauge.firstChild.style.left = (st.best - .075) * 100 + '%'; this.app.snd.sfx('pop', { rate: 1.3, gain: .5 }); }
   #end(p) { const st = this.act; this.pts[st.i] = clamp(p, 0, 1); this.dots.children[st.i].className = p > .85 ? 'g3' : p > .6 ? 'g2' : 'g1'; if (st.do !== 'tap' || p > .85) this.say(p > .85 ? 'เยี่ยม!' : p > .6 ? 'ดีมาก' : 'ผ่าน', p > .85 ? 'good' : ''); if (p > .85) this.app.snd.sfx('sparkle', { gain: .7 }); this.act = null; this.k++; this.card.classList.remove('on'); this.gauge.classList.remove('on'); }
   skip() {

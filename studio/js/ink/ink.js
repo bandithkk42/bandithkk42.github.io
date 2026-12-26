@@ -26,7 +26,7 @@ export class InkPass {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); this.tri = new THREE.Mesh(g, null); this.tri.frustumCulled = false; this.scene.add(this.tri);
     this.fxScene = null;
     // 1) หาเส้นขอบระหว่างพิกเซลติดกัน
-    this.mEdge = pass(`uniform highp sampler2D tD; uniform sampler2D tR, tN, tC; uniform vec2 uNF; uniform vec4 uK; ivec2 S;
+    this.mEdge = pass(`uniform highp sampler2D tD; uniform sampler2D tR, tN, tC; uniform vec2 uNF, uSil; uniform vec4 uK; ivec2 S; float cA;
       float lz( float d ){ return ( uNF.x*uNF.y )/( uNF.y-( uNF.y-uNF.x )*d ); }
       float Z( ivec2 p ){ return lz( texelFetch( tD, clamp( p, ivec2( 0 ), S ), 0 ).r ); }
       vec4 T( sampler2D t, ivec2 p ){ return texelFetch( t, clamp( p, ivec2( 0 ), S ), 0 ); }
@@ -34,18 +34,19 @@ export class InkPass {
         ivec2 q = p+d; vec4 r1 = T( tR, q ), n1 = T( tN, q ); float z1 = Z( q ); float w = z0 < z1 ? r0.a : r1.a;
         vec3 dr = abs( r0.rgb-r1.rgb ); vec2 ds = abs( n0.zw-n1.zw ); float e = step( .04, max( dr.x, max( dr.y, dr.z ) ) ); e = max( e, smoothstep( .10, .22, max( ds.x, ds.y ) ) ); float s = e;
         float dz = abs( z1-z0 ), sl = min( abs( z0-Z( p-d ) ), abs( Z( q+d )-z1 ) ); float fl = step( length( n0.xy-.5 )+length( n1.xy-.5 ), .02 );      // เขตที่วัสดุสั่งไม่ให้มีเส้นยับ (ข้อมือ ข้อศอก): ต้องลึกต่างกันมากจริง ๆ ถึงจะขีด
-        float own = 1.-step( .99, r0.a )*step( .99, r1.a );      // น้ำหนัก 1 เต็ม = เขตที่มีแต่เส้นขอบชิ้น
-        float gap = own*( dz-1.6*sl )/( uK.x*min( z0, z1 )*( 1.+4.*fl ) ), fold = own*length( n0.xy-n1.xy );
+        float own = 1.-step( .99, r0.a )*step( .99, r1.a );      // น้ำหนัก 1 เต็ม = เขตที่มีแต่เส้นขอบชิ้น ไม่มีเส้นจากรอยพับ
+        float gap = max( own*( dz-1.6*sl )/( uK.x*min( z0, z1 )*( 1.+4.*fl ) ), ( 1.-own )*( dz-1.6*sl )/.014 ), fold = own*length( n0.xy-n1.xy );      // เขตน้ำหนัก 1: ขีดเฉพาะตอนซ้อนกันห่างจริง (แขนเสื้อหน้าลำตัว)
         e = max( e, max( smoothstep( 1., 2.2, gap ), uK.z*smoothstep( uK.y, uK.y*1.9, fold ) ) );
-        return vec3( e, s, max( s, max( smoothstep( .25, 1., gap ), smoothstep( uK.y*.55, uK.y, fold ) ) ) )*w; }
+        float cB = T( tC, q ).a, far = max( step( .5, abs( cA-cB ) ), smoothstep( .35, 1.3, ( dz-1.6*sl )/uSil.x ) );      // ขอบนอกของรูปทรง (ข้างหลังห่างออกไป) เส้นหนากว่ารอยต่อ/รอยพับข้างใน
+        return vec3( e, s, max( s, max( smoothstep( .25, 1., gap ), smoothstep( uK.y*.55, uK.y, fold ) ) ) )*w*mix( 1., mix( uSil.y, 1., far ), max( cA, cB ) ); }
       // ร่องลึก (ผิวสองข้างหันเข้าหากัน) เช่น ซอกนิ้ว รอยพับ  นับเฉพาะในชิ้นเดียวกัน (ต่างชิ้นมีเส้นขอบอยู่แล้ว)
       bool same( ivec2 p, vec3 r ){ vec3 k = abs( T( tR, p ).rgb-r ); return max( k.x, max( k.y, k.z ) ) < .04; }
       float val( ivec2 p, ivec2 d ){ return dot( T( tN, p-d*2 ).xy-T( tN, p+d*2 ).xy, vec2( d ) )*2.; }
-      void main(){ S = textureSize( tD, 0 )-1; ivec2 p = ivec2( gl_FragCoord.xy ); vec4 r0 = T( tR, p ), n0 = T( tN, p ); float z0 = Z( p );
+      void main(){ S = textureSize( tD, 0 )-1; ivec2 p = ivec2( gl_FragCoord.xy ); vec4 r0 = T( tR, p ), n0 = T( tN, p ); float z0 = Z( p ); cA = T( tC, p ).a;
         vec3 e = max( E( p, ivec2( 1,0 ), r0, n0, z0 ), E( p, ivec2( 0,1 ), r0, n0, z0 ) );
         if( uK.w > 0. && e.x < .5 && r0.a < .99 ){ for( int i=0;i<2;i++ ){ ivec2 d = i==0 ? ivec2( 1,0 ) : ivec2( 0,1 ); float a = val( p, d ); if( a > .25 && a >= val( p-d, d ) && a > val( p+d, d ) && same( p-d*2, r0.rgb ) && same( p+d*2, r0.rgb ) ) e = max( e, vec3( uK.w*smoothstep( .45, 1.0, a ), 0., smoothstep( .25, .45, a ) )*r0.a ); } }
         o = vec4( e, 1. ); }`,
-      { tD: U(null), tR: U(null), tN: U(null), tC: U(null), uNF: V2(), uK: U(new THREE.Vector4(.004, .30, .75, .6)) });
+      { tD: U(null), tR: U(null), tN: U(null), tC: U(null), uNF: V2(), uSil: V2(), uK: U(new THREE.Vector4(.004, .30, .75, .6)) });
     // 1.5) เก็บเส้นให้เหมือนวาดมือ: เดินตามเส้นไปทั้งสองทาง ช่องขาดเล็ก ๆ ถูกต่อให้ติดกัน เศษเส้นสั้น ๆ หายไป ปลายเส้นค่อย ๆ เรียว (เส้นขอบชิ้นไม่ถูกแตะ)
     this.mClean = pass(`uniform sampler2D tE; uniform float uN; ivec2 S;
       vec3 at( ivec2 p ){ return texelFetch( tE, clamp( p, ivec2( 0 ), S ), 0 ).rgb; }
@@ -71,6 +72,17 @@ export class InkPass {
       void main(){ ivec2 S = textureSize( tX, 0 )-1; float y = gl_FragCoord.y*uS-.5; int x = int( gl_FragCoord.x ); int R = int( ceil( uHw+.5*uS ) ), yi = int( floor( y+.5 ) ); float a = 0.;
         for( int i=-R;i<=R;i++ ){ vec3 q = texelFetch( tX, ivec2( x, clamp( yi+i, 0, S.y ) ), 0 ).rgb; if( q.z < .5 ) continue; float dy = abs( float( yi+i )+.5-y ), d = length( vec2( q.x*16., dy ) ); a = max( a, clamp( ( hw( q.y )-d )/uS+.5, 0., 1. )*smoothstep( .03, .45, q.y ) ); }
         o = vec4( a, 0., 0., 1. ); }`, { tX: U(null), uHw: U(3), uS: U(1.5) });
+    // 2.5) เงาสัมผัส: ซอกนิ้ว ใต้คาง ใต้ชายเสื้อ ของที่วางแตะโต๊ะ ยิ่งชิดยิ่งเข้ม (คิดจากระยะลึกของภาพ จุดสุ่มเรียงเป็นลาย 4x4 แล้วเฉลี่ยทิ้ง จึงไม่มีเม็ดรบกวน)
+    this.mAO = pass(`uniform highp sampler2D tD; uniform vec2 uNF, uR; uniform vec4 uPj;
+      float lz( float d ){ return ( uNF.x*uNF.y )/( uNF.y-( uNF.y-uNF.x )*d ); }
+      vec3 P( vec2 u ){ float z = lz( texture( tD, u ).r ); return vec3( ( u*2.-1.-uPj.zw )*uPj.xy*z, -z ); }
+      void main(){ vec3 p = P( vUv ); float z = -p.z; if( z > uNF.y*.5 ){ o = vec4( 0., 1., 0., 1. ); return; }
+        vec2 e = 1./vec2( textureSize( tD, 0 ) )*1.5, sz = vec2( gl_FragCoord.xy )/vUv; vec3 l = p-P( vUv-vec2( e.x,0. ) ), r = P( vUv+vec2( e.x,0. ) )-p, d = p-P( vUv-vec2( 0.,e.y ) ), u = P( vUv+vec2( 0.,e.y ) )-p;
+        vec3 n = normalize( cross( abs( l.z ) < abs( r.z ) ? l : r, abs( d.z ) < abs( u.z ) ? d : u ) ); float R = uR.x, rp = min( R*uR.y/z, sz.y*.16 ); R = rp*z/uR.y;
+        ivec2 c = ivec2( gl_FragCoord.xy )&3; float j = float( ( c.x*5+c.y*11 )&15 )/16., s = 0., w = 0.;
+        for( int i=0;i<20;i++ ){ float t = ( float( i )+j )/20., a = ( j+float( i )*.618034 )*6.2831853; vec3 v = P( vUv+vec2( cos( a ), sin( a ) )*rp*( .02+.98*t*sqrt( t ) )/sz )-p; float q = dot( v, v ), k = max( 0., 1.-q/( R*R ) ); s += max( 0., dot( v, n )/sqrt( q+1e-9 )-.10 )*k; }
+        o = vec4( s/20., clamp( z/8., 0., 1. ), 0., 1. ); }`, { tD: U(null), uNF: V2(), uR: V2(), uPj: U(new THREE.Vector4()) });
+    this.mAOb = pass(`uniform sampler2D tA; void main(){ ivec2 S = textureSize( tA, 0 )-1, p = ivec2( gl_FragCoord.xy ); float z = texelFetch( tA, p, 0 ).g, s = 0., w = 0.; for( int y=-1;y<=2;y++ ) for( int x=-1;x<=2;x++ ){ vec2 q = texelFetch( tA, clamp( p+ivec2( x,y ), ivec2( 0 ), S ), 0 ).rg; float k = max( .02, 1.-abs( q.g-z )/( .035*z+.0008 ) ); s += q.r*k; w += k; } o = vec4( s/w, 0., 0., 1. ); }`, { tA: U(null) });
     // 3) พื้นหลังแบบปาดพู่กัน (เฉพาะส่วนที่เป็นฉาก) + เบลอเล็กน้อย
     this.mPaint = pass(`uniform sampler2D tC; uniform vec2 uPx; uniform float uR;
       void main(){ vec4 c0 = texture( tC, vUv ); if( uR < .1 ){ o = vec4( c0.rgb*( 1.-c0.a ), 1.-c0.a ); return; }
@@ -83,13 +95,14 @@ export class InkPass {
     this.mBlur = pass(`uniform sampler2D tC; uniform vec2 uD; void main(){ vec4 s = vec4( 0. ); float t = 0.; for( int i=-6;i<=6;i++ ){ float g = exp( -float( i*i )/14. ); s += texture( tC, vUv+uD*float( i ) )*g; t += g; } o = s/t; }`, { tC: U(null), uD: V2() });
     this.mCopy = pass(`uniform sampler2D tC; uniform vec2 uPx; uniform float uT; void main(){ vec4 c = ( texture( tC, vUv+uPx*vec2( -.5,-.5 ) )+texture( tC, vUv+uPx*vec2( .5,-.5 ) )+texture( tC, vUv+uPx*vec2( -.5,.5 ) )+texture( tC, vUv+uPx*vec2( .5,.5 ) ) )*.25; float l = max( c.r, max( c.g, c.b ) ); o = vec4( c.rgb*smoothstep( uT, 1., l ), c.a ); }`, { tC: U(null), uPx: V2(), uT: U(0) });
     // 4) รวม: ฉาก + ตัวละคร + เส้นหมึก
-    this.mComp = pass(`uniform sampler2D tC, tB, tB2, tL; uniform vec2 uPx; uniform vec3 uInk; uniform float uSoft, uInkBg;
+    this.mComp = pass(`uniform sampler2D tC, tB, tB2, tL, tA; uniform vec2 uPx; uniform vec3 uInk, uAoC; uniform vec4 uAo; uniform float uSoft, uInkBg;
       void main(){ vec4 s = vec4( 0. ); vec3 mn = vec3( 1. ); for( int i=0;i<4;i++ ){ vec4 q = texture( tC, vUv+vec2( ( i&1 )==0 ? -.25 : .25, ( i>>1 )==0 ? -.25 : .25 )*uPx ); s += vec4( q.rgb*q.a, q.a ); mn = min( mn, q.rgb ); }
         vec4 b = texture( tB, vUv ), b2 = texture( tB2, vUv ); vec3 bg = b.rgb/max( b.a, .001 ); if( uSoft > 0. ) bg = mix( bg, b2.rgb/max( b2.a, .001 ), uSoft );
-        float a = s.a*.25; vec3 fg = s.rgb/max( s.a, .001 ); vec3 c = mix( bg, fg, a );
+        float a = s.a*.25; vec3 fg = s.rgb/max( s.a, .001 );
+        float ao = smoothstep( uAo.x, uAo.y, texture( tA, vUv ).r ); fg *= mix( vec3( 1. ), uAoC, ao*uAo.z ); bg *= mix( vec3( 1. ), uAoC*uAoC, ao*uAo.w*( 1.-.5*uSoft ) ); vec3 c = mix( bg, fg, a );
         float l = texture( tL, vUv ).r; vec3 lc = mix( uInk, c*c*.42, .30 ); vec3 lb = c*mix( .42, .75, uSoft );
         c = mix( c, mix( lb, lc, smoothstep( .02, .5, a+step( .98, texture( tC, vUv+vec2( uPx.x*2.,0. ) ).a )+step( .98, texture( tC, vUv-vec2( uPx.x*2.,0. ) ).a )+step( .98, texture( tC, vUv+vec2( 0.,uPx.y*2. ) ).a )+step( .98, texture( tC, vUv-vec2( 0.,uPx.y*2. ) ).a ) ) ), l*mix( uInkBg, 1., step( .01, a ) ) );
-        o = vec4( c, a ); }`, { tC: U(null), tB: U(null), tB2: U(null), tL: U(null), uPx: V2(), uInk: U(new THREE.Vector3(.125, .075, .07)), uSoft: U(0), uInkBg: U(.7) });
+        o = vec4( c, a ); }`, { tC: U(null), tB: U(null), tB2: U(null), tL: U(null), tA: U(null), uAoC: U(new THREE.Vector3(.80, .66, .68)), uAo: U(new THREE.Vector4(.06, .42, 1, 1)), uPx: V2(), uInk: U(new THREE.Vector3(.125, .075, .07)), uSoft: U(0), uInkBg: U(.7) });
     // 5) แสงฟุ้ง + ไล่สีบรรยากาศ + จางเข้าออก
     this.mFinal = pass(`uniform sampler2D tC, tG, tO; uniform float uGlow, uSat, uCon, uExp, uVig, uFade, uGrain, uAspect, uIris, uTime, uHasO, uFlash; uniform vec3 uTint, uFadeC, uIrisC; uniform vec4 uParaA, uParaB; uniform vec2 uIrisP, uParaD;
       float h( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898,78.233 ) )+uTime*7.13 )*43758.5453 ); }
@@ -105,18 +118,18 @@ export class InkPass {
   }
 
   static defaults() {
-    return { ink: 4.4, inkColor: [.125, .075, .07], inkBg: .75, crease: .75, creaseAt: .30, valley: .6, depthAt: .004, paint: 3, soft: 0, glow: .16, glowAt: .35, paraA: [1, .82, .55, 0], paraB: [.62, .52, .60, 0], paraD: [-.5, .8] };
+    return { ink: 5.4, inner: .62, outAt: .022, ao: .050, aoC: [.80, .665, .69], aoK: [.04, .34, .85, 1.2], inkColor: [.125, .075, .07], inkBg: .75, crease: .75, creaseAt: .30, valley: .6, depthAt: .004, paint: 3, soft: 0, glow: .16, glowAt: .35, paraA: [1, .82, .55, 0], paraB: [.62, .52, .60, 0], paraD: [-.5, .8] };
   }
 
   setSize(w, h) {
     if (this.w === w && this.h === h) return; this.w = w; this.h = h;
-    for (const k of ['rt', 'rE', 'rK', 'rX', 'rL', 'rP', 'rB1', 'rB2', 'rC', 'rG1', 'rG2']) this[k]?.dispose();
+    for (const k of ['rt', 'rE', 'rK', 'rX', 'rL', 'rP', 'rB1', 'rB2', 'rC', 'rG1', 'rG2', 'rA', 'rA2']) this[k]?.dispose();
     const N = THREE.NearestFilter, L = THREE.LinearFilter, mk = (a, b, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, Math.round(a)), Math.max(1, Math.round(b)), { depthBuffer: false, generateMipmaps: false, minFilter: L, magFilter: L, ...o });
     const W = Math.round(w * this.ss), H = Math.round(h * this.ss), depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType);
     this.rt = mk(W, H, { count: 3, depthBuffer: true, depthTexture }); for (const i of [1, 2]) this.rt.textures[i].minFilter = this.rt.textures[i].magFilter = N;
     this.rE = mk(W, H, { minFilter: N, magFilter: N }); this.rK = mk(W, H, { minFilter: N, magFilter: N, format: THREE.RedFormat }); this.rX = mk(w, H, { minFilter: N, magFilter: N, type: THREE.HalfFloatType }); this.rL = mk(w, h, { format: THREE.RedFormat });
     this.rP = mk(w, h, { type: THREE.HalfFloatType }); this.rB1 = mk(w / 2, h / 2, { type: THREE.HalfFloatType }); this.rB2 = mk(w / 2, h / 2, { type: THREE.HalfFloatType });
-    this.rC = mk(w, h, { depthBuffer: true }); this.rG1 = mk(w / 4, h / 4); this.rG2 = mk(w / 4, h / 4);
+    this.rA = mk(w / 2, h / 2, { type: THREE.HalfFloatType, minFilter: N, magFilter: N }); this.rA2 = mk(w / 2, h / 2, { format: THREE.RedFormat }); this.rC = mk(w, h, { depthBuffer: true }); this.rG1 = mk(w / 4, h / 4); this.rG2 = mk(w / 4, h / 4);
   }
   #blit(m, t) { this.tri.material = m; this.gl.setRenderTarget(t); this.gl.render(this.scene, this.cam); }
 
@@ -131,13 +144,14 @@ export class InkPass {
     const sc = sun.shadow.camera, wide = sc.right - sc.left; inkU.uShadowK.value.set(1 / sun.shadow.mapSize.x, L.shadowSoft ?? 1.6, (L.shadowBias ?? .0022) / (sc.far - sc.near), (L.shadowNormal ?? .0022) * Math.max(1, wide / 1.6));
     gl.autoClear = true; gl.setRenderTarget(this.rt); gl.render(scene, cam); this.tris = gl.info.render.triangles;
     const px = Math.min(w, h * .75) / 1080, hw = Math.max(.75, L.ink * px * .5) * ss;
-    let u = this.mEdge.uniforms; u.tD.value = this.rt.depthTexture;[u.tC.value, u.tR.value, u.tN.value] = this.rt.textures; u.uNF.value.set(cam.near, cam.far); u.uK.value.set(L.depthAt, L.creaseAt, L.crease, L.valley); this.#blit(this.mEdge, this.rE);
+    let u = this.mEdge.uniforms; u.tD.value = this.rt.depthTexture;[u.tC.value, u.tR.value, u.tN.value] = this.rt.textures; u.uNF.value.set(cam.near, cam.far); u.uK.value.set(L.depthAt, L.creaseAt, L.crease, L.valley); u.uSil.value.set(L.outAt, L.inner); this.#blit(this.mEdge, this.rE);
+    const pe = cam.projectionMatrix.elements; u = this.mAO.uniforms; u.tD.value = this.rt.depthTexture; u.uNF.value.set(cam.near, cam.far); u.uR.value.set(L.ao, pe[5] * this.rA.height / 2); u.uPj.value.set(1 / pe[0], 1 / pe[5], -pe[8], -pe[9]); this.#blit(this.mAO, this.rA); u = this.mAOb.uniforms; u.tA.value = this.rA.texture; this.#blit(this.mAOb, this.rA2);
     u = this.mClean.uniforms; u.tE.value = this.rE.texture; u.uN.value = Math.min(32, Math.max(4, (L.stroke ?? 19) * px * ss)); this.#blit(this.mClean, this.rK);
     u = this.mDx.uniforms; u.tE.value = this.rK.texture; u.uHw.value = hw; u.uS.value = ss; this.#blit(this.mDx, this.rX);
     u = this.mDy.uniforms; u.tX.value = this.rX.texture; u.uHw.value = hw; u.uS.value = ss; this.#blit(this.mDy, this.rL);
     u = this.mPaint.uniforms; u.tC.value = this.rt.textures[0]; u.uPx.value.set(1 / w, 1 / h); u.uR.value = L.paint * Math.max(px, .5); this.#blit(this.mPaint, this.rP);
     if (L.soft > 0) { u = this.mBlur.uniforms; const s = L.soft * px / 3; u.tC.value = this.rP.texture; u.uD.value.set(s / w, 0); this.#blit(this.mBlur, this.rB1); u.tC.value = this.rB1.texture; u.uD.value.set(0, s / h); this.#blit(this.mBlur, this.rB2); }
-    u = this.mComp.uniforms; u.tC.value = this.rt.textures[0]; u.tB.value = this.rP.texture; u.tB2.value = this.rB2.texture; u.tL.value = this.rL.texture; u.uPx.value.set(1 / w, 1 / h); u.uInk.value.fromArray(L.inkColor); u.uSoft.value = Math.min(1, L.soft / 4); u.uInkBg.value = L.inkBg; this.#blit(this.mComp, this.rC);
+    u = this.mComp.uniforms; u.tC.value = this.rt.textures[0]; u.tB.value = this.rP.texture; u.tB2.value = this.rB2.texture; u.tL.value = this.rL.texture; u.tA.value = this.rA2.texture; u.uAoC.value.fromArray(L.aoC); u.uAo.value.fromArray(L.aoK); u.uPx.value.set(1 / w, 1 / h); u.uInk.value.fromArray(L.inkColor); u.uSoft.value = Math.min(1, L.soft / 4); u.uInkBg.value = L.inkBg; this.#blit(this.mComp, this.rC);
     if (this.fxScene) { gl.autoClear = false; gl.setRenderTarget(this.rC); gl.render(this.fxScene, cam); gl.autoClear = true; }
     u = this.mCopy.uniforms; u.tC.value = this.rC.texture; u.uPx.value.set(2 / w, 2 / h); u.uT.value = L.glowAt; this.#blit(this.mCopy, this.rG1);
     u = this.mBlur.uniforms; u.tC.value = this.rG1.texture; u.uD.value.set(1.6 / this.rG1.width, 0); this.#blit(this.mBlur, this.rG2); u.tC.value = this.rG2.texture; u.uD.value.set(0, 1.6 / this.rG1.height); this.#blit(this.mBlur, this.rG1);

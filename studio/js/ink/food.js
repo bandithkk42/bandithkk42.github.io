@@ -1,7 +1,7 @@
 // เครื่องมือทำอาหารแบบลายเส้น: คำสั่งเดียวกับ engine/food.js (cook / slices / spread / film / dough / decal / stream / pile / panStir) แต่ใช้วัสดุภาพวาด
 import * as THREE from 'three';
 import { Food, Sheet, slabGeo, gridGeo, COOK0 } from '../engine/food.js';
-import { arr, clamp, lerp, smooth, hash, noise, E } from '../engine/util.js';
+import { arr, clamp, lerp, smooth, hash, noise, E, TAU } from '../engine/util.js';
 import { toon, tag } from './toon.js';
 import { smoothNode } from './goods.js';
 
@@ -105,9 +105,31 @@ export class InkFood extends Food {
     const s = this.once('film', () => { const q = this.sheet(gridGeo(40, 64), toon({ name: 'film', base: '#e9f3f6', shade: '#c7d6de', glass: .16, glassLine: .55, side: THREE.DoubleSide, user: 'void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){ vec2 e = min( vU, 1.-vU ); reg.a *= 1.-smoothstep( .004, .02, min( e.x, e.y ) ); }', spec: [1, .90, .01, 9], specN: .5 })); q.m.renderOrder = 7; q.m.castShadow = false; return q; });
     s.set((x, y, z) => [x * w * lerp(.2, 1, E.out(k)), (z + .5) * d * lerp(.05, 1, E.out(k)) + (roll.pad ?? 0) - (roll.pre ?? .06), .0003 + .0009 * noise(x * 14 + 5, 3) ** 2 + .02 * (1 - k) * Math.abs(Math.sin(z * 20))], roll);
   }
-  dough({ w = .36, d = .36, th = .0045, x = 0, z = 0, wave = 1 }, roll = {}) {
+  /** ฟิล์มหุ้มก้อนทั้งชิ้น ปลายสองข้างบิดเป็นเกลียวแบบลูกอม ให้มือกำได้เห็นจริง (ก้อนนอนแนว X แกนอยู่ที่ y z)
+   *  R = รัศมีก้อน, half = ไหล่ก้อน, neck = [เริ่มเป็นเกลียวแน่น, ปลายเริ่มบาน], end = ปลายสุด, r1 = รัศมีเกลียว, twist = ความชันเกลียว, spin = มุมที่ก้อนกลิ้งไป */
+  candy({ y, z, R = .0566, half = .106, neck = [.150, .238], end = .264, r1 = .0085, flare = .021, twist = 1, spin = 0 }) {
+    const NU = 84, NV = 160, H = NV / 2, s = this.once('candy', () => {
+      const q = this.sheet(gridGeo(NU, NV), toon({ name: 'film_twist', base: '#f4fafc', shade: '#a9bfce', glass: 1, glassLine: .9, side: THREE.DoubleSide, spec: [1, .88, .012, 9], specN: .4, uniforms: { uSh: U(new THREE.Vector2(half, neck[0])) },
+        alb: 'uniform vec2 uSh; void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ float k = smoothstep( uSh.x, uSh.y-.006, abs( vO.x ) ), f = cos( vU.x*43.98 ), ln = smoothstep( -.50, -.86, f )*smoothstep( .06, .40, k ); al = mix( .13, .64, k ); tex *= mix( vec3( 1. ), vec3( .30, .33, .42 ), ln ); al = max( al, ln*.92 ); }',
+        user: 'void userCel( inout vec3 c, inout vec4 reg, inout vec2 sub, vec3 n, float lit, float sh, vec3 V ){ reg.a *= mix( .04, 1., smoothstep( uSh.x+.0115, uSh.x+.0150, abs( vO.x ) ) ); }' })); q.m.renderOrder = 7; q.m.castShadow = false; return q;
+    });
+    const X = [], Q = [], T = [], L = []; for (let i = 0; i <= H; i++) {      // วงแหวนถี่ตรงคอที่บิด
+      const w = i / H, x = w < .12 ? lerp(0, .100, w / .12) : w < .62 ? lerp(.100, neck[0] + .015, (w - .12) / .5) : w < .85 ? lerp(neck[0] + .015, neck[1], (w - .62) / .23) : lerp(neck[1], end, (w - .85) / .15), g = clamp((x - half) / (neck[0] - half)), e = smooth((x - neck[1]) / (end - neck[1]));
+      X.push(x); Q.push(lerp(r1 + (R - r1) * (1 - g) ** 1.6, flare, e)); L.push(lerp(lerp(.0, .30, smooth(g * 1.3)), .42, e)); T.push(i ? T[i - 1] + (x - X[i - 1]) * (g > 0 ? 2 / (Q[i] + Q[i - 1]) : 0) * (1 - .8 * e) : 0);
+    }
+    s.set((u, _, v) => {
+      const w = Math.round(v * NV), i = Math.abs(w), side = w < 0 ? -1 : 1, a = (u + .5) * TAU, f = a * 7, r = Q[i] * (1 + L[i] * (.72 * Math.cos(f) + .28 * Math.cos(a * 3 + side))), q = spin + side * twist * T[i], ly = .97 * r * Math.cos(a), lz = r * Math.sin(a), c = Math.cos(q), n = Math.sin(q);
+      return [side * (X[i] + (i > H * .85 ? .005 * Math.cos(a * 5 + side) * (i / H - .85) / .15 : 0)), z + lz * c + ly * n, y + ly * c - lz * n];
+    }, {});
+    if (!this.S.dry) { const N = s.g.attributes.normal, W = NU + 1; for (let j = 0; j <= NV; j++) { const a = j * W, b = a + NU, x = N.getX(a) + N.getX(b), yy = N.getY(a) + N.getY(b), zz = N.getZ(a) + N.getZ(b), l = Math.hypot(x, yy, zz) || 1; N.setXYZ(a, x / l, yy / l, zz / l); N.setXYZ(b, x / l, yy / l, zz / l); } }      // รอยต่อเรียบ
+    return s;
+  }
+  dough({ w = .36, d = .36, th = .0045, x = 0, z = 0, wave = 1, pin = null }, roll = {}) {      // pin = ไม้คลึงที่กดอยู่ { z, y กลางไม้, r, half ครึ่งความยาว, v ทิศที่กลิ้ง -1..1 }: แป้งยุบตามไม้ นูนขึ้นข้างหน้า
+
     const s = this.once('dough', () => { const m = this.mat('dough').userData.toon; return this.sheet(slabGeo(46, 96), toon({ ...m, name: 'dough_sheet', rim: [.025, .06], vcol: false, base: '#fff6e2', shadeK: [.80, .66, .56] })); }), m = Math.min(w, d);
-    s.set((u, t, v) => { const e = Math.min(.5 - Math.abs(u), .5 - Math.abs(v)) * m, rd = Math.min(th * .5, .016), k = Math.sqrt(1 - (1 - clamp(e / rd)) ** 2), ed = 1 + .035 * noise(Math.atan2(v, u) * 2.6 + 4, 2) * smooth(1 - e / (m * .5)); return [x + u * w * ed, (v + .5) * d + (v * d * (ed - 1)) + z, th * (.5 + (t - .5) * k) + .0009 * wave * noise(u * 9 + v * 7 + 3, 4) * k * (t ? 1 : 0)]; }, { R: .05, T: th, ...roll }); return s;
+    s.set((u, t, v) => { const e = Math.min(.5 - Math.abs(u), .5 - Math.abs(v)) * m, rd = Math.min(th * .5, .016), k = Math.sqrt(1 - (1 - clamp(e / rd)) ** 2), ed = 1 + .035 * noise(Math.atan2(v, u) * 2.6 + 4, 2) * smooth(1 - e / (m * .5)), X = x + u * w * ed, Z = (v + .5) * d + (v * d * (ed - 1)) + z; let h = th * (.5 + (t - .5) * k) + .0009 * wave * noise(u * 9 + v * 7 + 3, 4) * k * (t ? 1 : 0);
+      if (pin && t > .5) { const q = (Z - pin.z) / pin.r, s = smooth((pin.half + .012 - Math.abs(X)) / .014), g = x => Math.exp(-(x * x)); h += s * k * th * .24 * (g((q - 1.25) / .5) * (.5 + .5 * pin.v) + g((q + 1.25) / .5) * (.5 - .5 * pin.v)); if (Math.abs(q) < 1) h = lerp(h, Math.min(h, pin.y - (roll.y0 ?? 0) - pin.r * Math.sqrt(1 - q * q) + .0003), s); }
+      return [X, Z, h]; }, { R: .05, T: th, ...roll }); return s;
   }
   /** คราบแบบวาด ขอบคม: แป้ง น้ำมัน ซอส น้ำ */
   decal(key, p, { w = .3, d = .3, color = [.96, .95, .92], k = 1, seed = 0, ry = 0, hard = .5, scale = 7, opacity = .85, gloss = 0, line = 0, nz = 1.3, rim = 0 } = {}) {
@@ -116,8 +138,8 @@ export class InkFood extends Food {
       const q = new THREE.Mesh(gridGeo(1, 1), m); q.renderOrder = 2; q.visible = false; tag(q); this.S.scene.add(q); this.S.extra.push({ reset() { q.visible = false; } }); return { q, m, u }; });
     if (k <= .002) return; const { q, m, u } = o; p = arr(p); q.visible = true; q.position.set(p[0], p[1] + .0004, p[2]); q.rotation.y = ry; q.scale.set(w, 1, d); m.uniforms.uBase.value.setRGB(...color); m.uniforms.uShade.value.setRGB(color[0] * .72, color[1] * .66, color[2] * .70); u.uK.value = k; u.uQ.value.set(scale, seed * 7.3, hard, opacity); u.uN.value.set(nz, rim); return q;
   }
-  /** ซอสข้นเงา วนตามแรงคน มีประกายกับฟองเดือด  r = รัศมี, tool = [x,z] ของช้อน (เมตรจากกลาง) , boil 0-1 */
-  sauce(key, p, r, t, { color = [.27, .085, .032], hi = [.50, .19, .070], deep = [.125, .036, .016], glint = [1, .80, .58], spin = 1, tool = [9, 9], boil = .6, parent = null, flat = [1, 1], ry = 0 } = {}) {
+  /** ซอสข้นเงา วนตามแรงคน มีประกายกับฟองเดือด  r = รัศมี, tool = [x,z] ของช้อน (เมตรจากกลาง) , boil 0-1, on(x, z) = ความสูงผิวที่รองรับ (ขอบจานที่เชิดขึ้น: ซอสไหลขึ้นตามผิว ไม่ถูกจานตัด) */
+  sauce(key, p, r, t, { color = [.27, .085, .032], hi = [.50, .19, .070], deep = [.125, .036, .016], glint = [1, .80, .58], spin = 1, tool = [9, 9], boil = .6, parent = null, flat = [1, 1], ry = 0, on = null } = {}) {
     const o = this.once('sauce_' + key, () => { const u = { uT: U(0), uTl: U(new THREE.Vector2()), uHi: U(new THREE.Vector3()), uDp: U(new THREE.Vector3()), uGl: U(new THREE.Vector3()), uBo: U(0), uSp: U(1) }, m = toon({ name: 'sauce', base: '#ffffff', shadeK: [.62, .50, .50], offset: -5, line: .8, uniforms: u,
         alb: `uniform float uT, uBo, uSp; uniform vec2 uTl; uniform vec3 uHi, uDp, uGl;
           void userAlb( inout vec3 tex, inout float al, inout vec4 gA ){ vec2 p = vO.xz; float r = length( p ), rot = uSp*uT*( 1.5-.9*r ); mat2 R = mat2( cos( rot ), -sin( rot ), sin( rot ), cos( rot ) ); vec2 q = R*p; vec2 c = r > .001 ? q/r : vec2( 1.,0. );
@@ -131,8 +153,8 @@ export class InkFood extends Food {
             vec2 k = p*6.5; vec2 ci = floor( k ); float hh = h2( ci+3.1 ), ph = fract( uT*( .7+.6*hh )+hh*9. ); vec2 bc = ci+.5+( vec2( hh, h2( ci+8.7 ) )-.5 )*.5; float bd = length( k-bc ), br = .30*smoothstep( 0.,.75,ph )*( .5+.6*h2( ci+1.7 ) ); float on = step( 1.-uBo, h2( ci+5.5 ) )*step( ph,.80 )*step( r,.86 );
             tex = mix( tex, uHi*1.25, on*smoothstep( br, br-.03, bd ) ); tex = mix( tex, uDp, on*smoothstep( .035,.012,abs( bd-br ) ) ); tex = mix( tex, uGl, on*smoothstep( .055,.03, length( k-bc-vec2( -.35,-.35 )*br ) )*step( .10, br ) );
             tex = mix( tex, uHi, smoothstep( .955,.975,r ) ); }` });
-      const q = new THREE.Mesh(new THREE.CircleGeometry(1, 72).rotateX(-Math.PI / 2), m); q.visible = false; q.frustumCulled = false; tag(q); this.S.scene.add(q); this.S.extra.push({ reset() { q.visible = false; if (q.parent !== o0.S.scene) o0.S.scene.add(q); } }); const o0 = this; return { q, u }; });
-    const { q, u } = o; if (parent && q.parent !== parent) parent.add(q); p = arr(p); q.visible = true; q.position.set(...p); q.rotation.y = ry; q.scale.set(r * flat[0], 1, r * flat[1]); const m = q.material.uniforms; m.uBase.value.setRGB(...color); m.uShade.value.setRGB(color[0] * .62, color[1] * .50, color[2] * .50); u.uT.value = t; u.uTl.value.set(tool[0] / r, tool[1] / r); u.uHi.value.set(...hi); u.uDp.value.set(...deep); u.uGl.value.set(...glint); u.uBo.value = boil; u.uSp.value = spin; return q;
+      const g = new THREE.RingGeometry(.0005, 1, 72, on ? 14 : 1).rotateX(-Math.PI / 2), q = new THREE.Mesh(g, m); q.visible = false; q.frustumCulled = false; tag(q); this.S.scene.add(q); this.S.extra.push({ reset() { q.visible = false; if (q.parent !== o0.S.scene) o0.S.scene.add(q); } }); const o0 = this; return { q, u }; });
+    const { q, u } = o; if (parent && q.parent !== parent) parent.add(q); p = arr(p); q.visible = true; q.position.set(...p); q.rotation.y = ry; q.scale.set(r * flat[0], 1, r * flat[1]); if (on) { const P = q.geometry.attributes.position, c = Math.cos(ry), n = Math.sin(ry); for (let i = 0; i < P.count; i++) { const x = P.getX(i) * r * flat[0], z = P.getZ(i) * r * flat[1]; P.setY(i, Math.max(0, on(p[0] + x * c + z * n, p[2] - x * n + z * c) - p[1])); } P.needsUpdate = true; } const m = q.material.uniforms; m.uBase.value.setRGB(...color); m.uShade.value.setRGB(color[0] * .62, color[1] * .50, color[2] * .50); u.uT.value = t; u.uTl.value.set(tool[0] / r, tool[1] / r); u.uHi.value.set(...hi); u.uDp.value.set(...deep); u.uGl.value.set(...glint); u.uBo.value = boil; u.uSp.value = spin; return q;
   }
   stream(key, a, b, { r = .0036, color = [.13, .035, .015], k0 = 0, k1 = 1, bow = .02, dir = [0, 0, 1], opacity = 1 } = {}) {
     const N = 26, M = 12, o = this.once('stream_' + key, () => { const g = new THREE.CylinderGeometry(1, 1, 1, M, N, false), q = new THREE.Mesh(g, toon({ name: 'stream', base: '#ffffff', shadeK: [.60, .46, .42], spec: [.95, .90, .02, 0], ...(opacity < 1 ? { glass: opacity, glassLine: 1 } : {}) })); q.frustumCulled = false; q.castShadow = true; q.visible = false; tag(q); this.S.scene.add(q); this.S.extra.push({ reset() { q.visible = false; } }); return { q, b: g.attributes.position.array.slice() }; });

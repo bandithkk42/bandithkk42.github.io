@@ -18,13 +18,19 @@ export class Prop {
     const o = this.o; if (o.parent !== this.home) this.home.add(o);
     o.visible = false; o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
     for (const k in this.nodes) { const r = this.nodes[k]; r.n.position.copy(r.p); r.n.quaternion.copy(r.q); r.n.scale.copy(r.s); r.n.visible = r.v; }
+    if (this.hid) { for (const n of this.hid) n.visible = true; this.hid.length = 0; }
+    if (this.shp) { for (const n of this.shp) n.morphTargetInfluences.fill(0); this.shp = null; }
     if (this.onReset) this.onReset(this);
   }
   at(x, y, z) { if (Array.isArray(x)) [x, y, z] = x; else if (x.isVector3) ({ x, y, z } = x); this.o.visible = true; this.o.position.set(x, y, z); return this; }
   rot(x = 0, y = 0, z = 0, order = 'YXZ') { this.o.rotation.set(x, y, z, order); return this; }
-  quat(q) { this.o.quaternion.copy(q); return this; }
+  quat(q) { Array.isArray(q) ? this.o.quaternion.fromArray(q) : this.o.quaternion.copy(q); return this; }
   size(k, y, z) { this.o.scale.set(k, y ?? k, z ?? k); return this; }
   show(v = true) { this.o.visible = v; return this; }
+  /** ปรับรูปร่างด้วย shape key ที่ปั้นไว้: prop.shape({ curl1: .5 }) (คืนรูปเดิมเองทุกเฟรม) */
+  shape(o) { const M = this.shp ??= []; this.o.traverse(n => { const d = n.morphTargetDictionary; if (!d) return; for (const k in o) if (k in d) n.morphTargetInfluences[d[k]] = o[k]; if (!M.includes(n)) M.push(n); }); return this; }
+  /** ซ่อนชิ้นส่วนตามชื่อวัสดุ เช่น กระดาษห่อเนย: S.prop('butter').hide(/foil/) */
+  hide(re) { this.hid ??= []; this.o.traverse(n => { if (n.isMesh && n.visible && re.test([n.material].flat()[0].name)) { n.visible = false; this.hid.push(n); } }); return this; }
   node(n) { const r = this.nodes[n]; if (!r) throw new Error(`${this.name} ไม่มีชิ้นส่วน ${n}`); return r.n; }
   /** จุดในพร็อพ -> โลก */
   world(x, y, z) { this.o.updateWorldMatrix(true, false); return new Vector3(x, y, z).applyMatrix4(this.o.matrixWorld); }
@@ -127,7 +133,7 @@ export class Stage {
 
   /** เริ่มเฟรม */
   begin(t) {
-    this.t = t;
+    this.t = t; this.speed = 1;      // speed = ความเร็วของท่าในฉากนี้ (ผู้กำกับตั้งให้)
     for (const k in this.items) this.items[k].reset();
     for (const k in this.chars) { this.chars[k].reset(t); this.chars[k].visible = false; if (this.chars[k].defaults) this.chars[k].defaults(this.chars[k]); }
     for (const k in this.sets) { const s = this.sets[k]; if (!s.group.visible && !s.dirty) continue; for (const n in s.nodes) { const r = s.nodes[n]; r.n.position.copy(r.p); r.n.quaternion.copy(r.q); r.n.scale.copy(r.s); r.n.visible = r.v; } s.group.visible = false; s.dirty = false; }
@@ -198,12 +204,13 @@ export class Stage {
     const y2 = new Vector3().crossVectors(z, x), q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y2, z)), p = new Vector3(g.p[0], g.p[1], g.p[2] * k);
     if (g.at) p.addScaledVector(z, -g.at); if (g.o) p.sub(new Vector3(...g.o).applyQuaternion(q)); return { p, q };
   }
-  /** มือตามไปจับพร็อพที่ขยับเอง (สั่งตำแหน่งพร็อพก่อน):  S.grab(chef,'R',knife,'knife') ; ofs = เลื่อนจุดจับในพิกัดพร็อพ */
-  grab(ch, side, prop, grip, { pose, pole, ofs } = {}) {
+  /** มือตามไปจับพร็อพที่ขยับเอง (สั่งตำแหน่งพร็อพก่อน):  S.grab(chef,'R',knife,'knife') ; ofs = เลื่อนจุดจับในพิกัดพร็อพ, spin = หมุนมือรอบด้ามกลม (เรเดียน), pole = ศอกชี้ไปทางไหน, elbow: 0 = ชี้ตาม pole เป๊ะ */
+  grab(ch, side, prop, grip, { pose, pole, ofs, spin, elbow, touch } = {}) {
     const g = typeof grip === 'string' ? this.grips[grip] : grip, { p, q } = this.#grip(side, g); prop.o.updateWorldMatrix(true, false);
     const W = new Matrix4().compose(prop.o.getWorldPosition(new Vector3()), prop.o.getWorldQuaternion(new Quaternion()), new Vector3(1, 1, 1)); if (ofs) W.multiply(new Matrix4().makeTranslation(...ofs));
+    if (spin) { const o = new Vector3(...(g.o ?? [0, 0, g.at ?? 0])), T = new Matrix4().makeTranslation(o); W.multiply(T).multiply(new Matrix4().makeRotationAxis(new Vector3(g.ax === 'x' ? 1 : 0, g.ax === 'y' ? 1 : 0, g.ax ? 0 : 1), spin)).multiply(T.invert()); }
     const m = W.multiply(new Matrix4().compose(p, q, new Vector3(1, 1, 1)).invert()), P = new Vector3(), Q = new Quaternion(), S = new Vector3(); m.decompose(P, Q, S);
-    ch.hand(side, { p: P, f: new Vector3(1, 0, 0).applyQuaternion(Q), d: new Vector3(0, -1, 0).applyQuaternion(Q), pose: pose ?? g.pose, ...(pole ? { pole } : {}) }); return prop;
+    ch.hand(side, { p: P, f: new Vector3(1, 0, 0).applyQuaternion(Q), d: new Vector3(0, -1, 0).applyQuaternion(Q), pose: pose ?? g.pose, touch: touch ?? { on: prop, reach: .010 }, ...(pole ? { pole } : {}), ...(elbow !== undefined ? { elbow } : {}) }); return prop;
   }
   /** ถ้ามืออยู่ท่า g ({p,f,d}) พร็อพที่จับแบบ grip จะอยู่ตรงไหน (โลก) -> { p, q } ใช้เลื่อนพร็อพเข้าหามือ */
   poseInHand(side, g, grip) {

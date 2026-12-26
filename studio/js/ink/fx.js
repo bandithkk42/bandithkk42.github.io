@@ -39,15 +39,15 @@ export class InkFX extends FX {
   flush() { super.flush(); const I = this.stage.R.ink; if (I?.rt) { this.u.tD.value = I.rt.depthTexture; this.u.uRes.value.set(I.w, I.h); } }
 
   /** ไอน้ำลอยเป็นลอน */
-  steam(t, p, o = {}) { const { n = 10, life = 3.2, rise = .30, r = .05, size = .034, grow = 2.2, alpha = .30, drift = [.02, 0, 0], seed = 0, k = 1, color = [1, .99, .96] } = o; p = arr(p);
+  steam(t, p, o = {}) { const { n = 10, life = 3.2, rise = .30, r = .05, size = .034, grow = 2.2, alpha = .30, drift = [.02, 0, 0], seed = 0, k = 1, color = [1, .99, .96] } = o; p = arr(p); t /= this.stage.speed;      // ไอน้ำลอยตามธรรมชาติ ไม่เร่งตามมือ
     for (let i = 0; i < n; i++) { const q = t / life + i / n + hash(i, seed) * .3, c = Math.floor(q), u = q - c, s = i * 13.7 + c * 3.1 + seed, a = hash(s, 1) * TAU, d = Math.sqrt(hash(s, 2)) * r, w = Math.sin(t * 1.1 + s * 5 + u * 6) * .020 * (.4 + u * 1.4);
       this.sprite('wisp', [p[0] + Math.cos(a) * d + drift[0] * u + w, p[1] + rise * u * (.75 + .5 * hash(s, 3)), p[2] + Math.sin(a) * d + drift[2] * u], size * (.7 + grow * u) * (.7 + .5 * hash(s, 4)), color, alpha * k * smooth(u / .22) * (1 - smooth(seg(u, .40, 1))), s + u * .7, 0, hash(s, 5)); } }
   /** น้ำมันเดือดกระเด็น + ฟองเล็กรอบชิ้นที่ทอด */
   sizzle(t, p, r = .1, k = 1, { n = 26, color = [1, .90, .62], h = .05, seed = 0, rate = 2.2, size = .0016 } = {}) { p = arr(p);
     for (let i = 0; i < n * k; i++) { const o = t * rate * (.7 + .6 * hash(i, seed)) + hash(i, 9), c = Math.floor(o), u = o - c, s = i * 7.3 + c * 1.9 + seed, a = hash(s, 1) * TAU, q = Math.sqrt(hash(s, 2)) * r, v = .3 + .7 * hash(s, 3), d = q + u * .03 * v; this.sprite('drop', [p[0] + Math.cos(a) * d, p[1] + 4 * h * v * u * (1 - u), p[2] + Math.sin(a) * d], size * (.7 + .9 * hash(s, 4)), color, .95 * (1 - u ** 4), 0, 0); } }
   /** เปลวไฟถ่าน/ฟืน */
-  flames(t, p, r, k = 1, { n = 12, size = .05, seed = 0, color = [1, .46, .10], depth = 0 } = {}) { p = arr(p);
-    for (let i = 0; i < n; i++) { const u = (i + .5) / n, f = .62 + .38 * Math.sin(t * (9 + 4 * hash(i, seed)) + i * 2.1) * Math.sin(t * 6.3 + i * 1.3), s = size * (.6 + .8 * hash(i, seed + 2)) * f * k; this.sprite('flame', [p[0] + (u * 2 - 1) * r + Math.sin(t * 3 + i) * .004, p[1] + s * 1.02, p[2] + (hash(i, seed + 3) - .5) * 2 * (depth || r * .5)], s, color, 1, 0, 0, hash(i, seed + 1) + Math.floor(t * 8) * .13); } }
+  flames(t, p, r, k = 1, { n = 12, size = .05, seed = 0, color = [1, .46, .10], depth = 0 } = {}) { p = arr(p); t /= this.stage.speed;
+    for (let i = 0; i < n; i++) { const u = (i + .5) / n, f = .62 + .38 * Math.sin(t * (9 + 4 * hash(i, seed)) + i * 2.1) * Math.sin(t * 6.3 + i * 1.3), s = size * (.6 + .8 * hash(i, seed + 2)) * f * k; this.sprite('flame', [p[0] + (u * 2 - 1) * r + Math.sin(t * 3 + i) * .004, p[1] + s * 1.02, p[2] + (hash(i, seed + 3) - .5) * 2 * (depth || r * .5)], s, color, 1, 0, 0, hash(i, seed + 1) + t * 1.04); } }
   /** ฝุ่นแป้งฟุ้ง */
   dust(t, t0, p, o = {}) { const { n = 9, life = 1.2, r = .12, size = .030, color = [1, .98, .94], alpha = .55, rise = .05, seed = 0 } = o, u = (t - t0) / life; if (u <= 0 || u >= 1) return; p = arr(p);
     for (let i = 0; i < n; i++) { const s = i + seed * 17, a = (i + hash(s, 1)) / n * TAU, d = r * E.out3(u) * (.4 + .7 * hash(s, 2)); this.sprite('wisp', [p[0] + Math.cos(a) * d, p[1] + rise * u * (.4 + hash(s, 3)) + .008, p[2] + Math.sin(a) * d], size * (.6 + 1.5 * E.out(u)) * (.7 + .5 * hash(s, 4)), color, alpha * (1 - smooth(u)) * smooth(u / .08), s, 0, hash(s, 5)); } }

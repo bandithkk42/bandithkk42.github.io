@@ -53,47 +53,50 @@ def knot(c, k=1.):
     return blob(f, c - V(46, 24, 84), c + V(46, 46, 26), 2.0)
 
 
+def on(q):
+    q['W'] = {'head': np.ones(len(q['P']))}
+    return q
+
+
 def auntie_hair():
-    parts = [dict(cap(decimated), W=None)]
-    parts[0]['W'] = {'head': np.ones(len(parts[0]['P']))}
-    B0, r = V(0, 104, 66), 44.
+    """รวบมวยหลัง ผมหน้าปัดสองข้างออกมาใต้ผ้าโพกหัว"""
+    parts = [on(cap(decimated, 11.))]
+    B0, r = V(0, 106, 70), 46.
     f = lambda P: ellip(P, B0, (r, r * .86, r * .92)) - 2.2 * np.sin(5 * np.arctan2(P[:, 0], P[:, 2] - B0[2]) + (P[:, 1] - B0[1]) * .06)
-    parts.append(blob(f, B0 - 58, B0 + 58, 2.6, CODES[3], .3, (B0, V(0, .9, .4))))
+    parts.append(blob(f, B0 - 60, B0 + 60, 2.6, CODES[3], .3, (B0, V(0, .9, .4))))
+    # ผมหน้า: แสกเยื้องไปทางขวา ปัดออกสองข้างเป็นช่อซ้อนกัน
+    for s, pts, w, k in ((1, [(-10, 34, 12), (4, 22, 16), (24, 11, 15), (44, -3, 10), (57, -20, 7)], 34, 0), (1, [(2, 36, 11), (22, 25, 15), (44, 13, 14), (62, -4, 10), (70, -24, 7)], 32, 2), (1, [(20, 38, 9), (42, 28, 13), (62, 14, 12), (74, -6, 9), (77, -22, 7)], 28, 5),
+                         (-1, [(8, 34, 10), (18, 23, 14), (34, 12, 14), (50, -3, 10), (60, -20, 7)], 32, 1), (-1, [(24, 37, 9), (42, 27, 13), (60, 14, 12), (72, -6, 9), (77, -24, 7)], 30, 6)):
+        parts.append(on(fringe([(s * a, e, o) for a, e, o in pts], w, 6, CODES[k], n=26, root=.55, peak=.40)))
     for s in (1, -1):                                       # ปอยข้างหู
-        for az, el, x, y, z, w in ((66, 20, 72, -26, -46, 10), (74, 14, 74, -12, -34, 8)):
-            q = fringe([(s * (az - 6), 44, 10), (s * az, el, 8.5), (s * az, -8, 7), ('p', s * x, y, z)], w, 4, CODES[int(az) % 7], n=20)
-            q['W'] = {'head': np.ones(len(q['P']))}
-            parts.append(q)
-    for az, k in ((-34, 0), (-14, 2), (9, 5), (30, 1)):         # ผมหน้าเสยขึ้น
-        q = fringe([(az, 30, 5), (az * 1.05, 44, 9), (az * .9, 62, 12), (az * .5, 78, 10)], 34, 6, CODES[k], n=22, root=.5)
-        q['W'] = {'head': np.ones(len(q['P']))}
-        parts.append(q)
+        for az, el, x, y, z, w in ((70, 18, 74, -28, -58, 11), (77, 12, 76, -12, -44, 8)):
+            parts.append(on(fringe([(s * (az - 4), 34, 9), (s * az, el, 9), (s * az, -10, 7), ('p', s * x, y, z)], w, 4, CODES[int(az) % 7], n=20)))
     return parts
 
 
 def uncle_hair():
-    parts = [dict(cap(decimated), W=None)]
-    parts[0]['W'] = {'head': np.ones(len(parts[0]['P']))}
-    P = parts[0]['P']
+    """ผมสั้นชี้ฟูเหนือผ้าคาดหัว มีปอยหน้าตกลงมาทับผ้า กับจอน"""
+    q = on(cap(decimated, 11.))
+    P = q['P']
     P[:] = P - np.clip(P[:, 1:2] - 96, 0, 99) * V(0, .92, .45)        # ไม่มีหางม้า
+    parts = [q]
     rng = np.random.default_rng(6)
+
     def add(pts, w, h, k, **kw):
-        q = fringe(pts, w, h, CODES[k % 8], n=22, **kw)
-        q['W'] = {'head': np.ones(len(q['P']))}
-        parts.append(q)
-    for i, az in enumerate(np.linspace(-62, 62, 9)):                  # หน้าม้าสั้นชี้ฟู
-        j = rng.normal(0, 3)
-        add([(az * .6, 74, 11), (az * .86 + j, 56, 15), (az + j * 1.5, 41, 14), (az * 1.04 + j * 2.4, 29 + rng.normal(0, 3), 9)], 27, 7, i)
+        parts.append(on(fringe(pts, w, h, CODES[k % 8], n=22, **kw)))
     for i, az in enumerate(np.linspace(75, 285, 13)):                 # ข้างและหลัง
         a = (az + 180) % 360 - 180
         j = rng.normal(0, 3)
-        lo = np.interp(abs(a), [70, 100, 180], [-2, -10, -34])
-        add([(a, 66, 10), (a + j, 40, 14), (a + j, 18, 13), (a + j * 2, lo, 5)], 31, 7, i + 2)
-    for i in range(10):                                             # กระหม่อม
-        a = i * 36 + rng.normal(0, 6)
-        add([(a, 88, 9), (a, 76, 17), (a + 8, 62, 18), (a + 14, 50, 12)], 30, 8, i + 1)
+        lo = np.interp(abs(a), [70, 100, 180], [-4, -14, -36])
+        add([(a, 62, 14), (a + j, 40, 18), (a + j, 16, 16), (a + j * 2, lo, 5)], 33, 8, i + 2)
+    # ช่อใหญ่ไม่กี่ช่อ ปัดขึ้นไปข้างหลัง ปลายแหลมชี้ออกให้โครงหัวฟู (ช่อเล็กเยอะ ๆ จะดูเป็นเกล็ด)
+    for i, (a, e0, a1, e1, up, w) in enumerate(((-78, 26, -96, 62, 27, 46), (-48, 27, -62, 70, 30, 48), (-16, 28, -30, 78, 32, 50), (18, 28, 34, 78, 32, 50), (50, 27, 64, 70, 30, 48), (80, 26, 98, 62, 27, 46), (-34, 52, -70, 86, 36, 46), (6, 54, 10, 88, 38, 48), (42, 52, 80, 84, 35, 46), (-120, 40, -140, 66, 24, 48), (122, 40, 142, 66, 24, 48), (180, 48, 180, 72, 22, 54))):
+        q = lambda t: (a + (a1 - a) * t, e0 + (e1 - e0) * t)
+        add([(*q(0), 9), (*q(.35), 17), (*q(.72), up - 8), (*q(1), up)], w, 11, i, root=.8, peak=.30)
+    for i, (az, e1, w) in enumerate(((-33, 5, 26), (-12, -2, 30), (12, 3, 28), (32, 8, 22))):        # ปอยหน้า
+        add([(az * .8, 56, 20), (az * .9, 40, 25), (az, 24, 24), (az * 1.12 + 3, e1, 11)], w, 6, i + 1, root=.6)
     for s in (1, -1):                                               # จอน
-        add([(s * 74, 30, 8), (s * 77, 12, 7), (s * 78, -4, 5), (s * 77, -16, 3)], 15, 4, 3)
+        add([(s * 74, 26, 10), (s * 77, 10, 9), (s * 78, -8, 6), (s * 77, -24, 3)], 17, 5, 3)
     return parts
 
 
@@ -115,9 +118,11 @@ def apron(bib=(92, 1232), low=430, wide=1.0):
     parts = [dict(P=v, N=N, F=t, uv=np.zeros((n, 2)), R=np.tile([.5, .5, 0, 1.], (n, 1)), A=np.tile([0, 1, 0, 1.], (n, 1)))]
 
     def strip(path, w, flat=True, ink=0., lift=1.6, code=(.5, .5)):
-        q, nn, ff = ribbon_on(f, path, w, lift, flat)
+        q, nn, ff, uv = CL.pen(path, w, lift, f) if ink else (*ribbon_on(f, path, w, lift, flat), None)
         k = len(q)
-        parts.append(dict(P=q, N=nn, F=ff, uv=np.zeros((k, 2)), R=np.tile([*code, 0, 1.], (k, 1)), A=np.tile([0, 1, ink, 1.], (k, 1))))
+        if uv is None:
+            uv = np.zeros((k, 2))
+        parts.append(dict(P=q, N=nrm(grad(f, q, 5.) * .5 + grad(f, q, 13.) * .5), F=ff, uv=uv, R=np.tile([*code, 0, 1.], (k, 1)), A=np.tile([0, 1, ink, 1.], (k, 1))))
     for s in (1, -1):
         strip([V(s * (bib[0] - 12) * (1 - .22 * u), -120 + 70 * u ** 2, bib[1] - 14 + 108 * u) for u in np.linspace(0, 1, 16)], 20, code=(.62, .5))
     a = np.linspace(-1.42, 1.42, 40)
@@ -140,19 +145,20 @@ def apron(bib=(92, 1232), low=430, wide=1.0):
     sd = H.sstep(-90, 90, P[:, 0])
     hip = 1 - h
     W = {'chest': s, 'spine': h * (1 - s), 'hips': hip * (.25 + .75 * k), 'leg_L': hip * (.75 - .75 * k) * sd, 'leg_R': hip * (.75 - .75 * k) * (1 - sd)}
-    return dict(P=P, N=np.concatenate(N), F=np.concatenate(F), uv=np.zeros((b, 2)), R=np.concatenate([q['R'] for q in parts]), A=np.concatenate([q['A'] for q in parts]), W=W)
+    return dict(P=P, N=np.concatenate(N), F=np.concatenate(F), uv=np.concatenate([q['uv'] for q in parts]), R=np.concatenate([q['R'] for q in parts]), A=np.concatenate([q['A'] for q in parts]), W=W)
 
 
-def person(name, hair, band, faceK, bust=True):
+def person(name, hair, band, kind, bust=True):
     t0 = time.time()
     reset()
+    HD.use(kind)
     HO = HD.HEAD
     rig = build_rig([])
     D = memo('arm84', ['ink_hand.py', 'sdf.py'], arm_data)
     sk, nl = mat('skin', '#e8b48c'), mat('nail', '#e0a08c')
     for s in 'LR':
         make_arm(D, s, rig, sk, nl)
-    make('face', shape_face(memo('face', ['ink_head.py', 'ink_cloth.py', 'sdf.py'], face_part), *faceK), rig, sk, HO)
+    make('face', memo('face_' + kind, ['ink_head.py', 'ink_cloth.py', 'sdf.py'], face_part, kind), rig, sk, HO)
     make('hair', merge(hair()), rig, mat('hair', '#4a3a34'), HO)
     make('headband', merge(band()), rig, mat('band', '#d8843c'), HO)
     CL.BUST = bust
@@ -166,7 +172,7 @@ def person(name, hair, band, faceK, bust=True):
     g = lambda v: [round(float(v[0]), 4), round(float(v[2]), 4), round(float(-v[1]), 4)]
     r['hang'], r['hangDir'] = [], {}
     base = np.array(SPINE['head'][0])
-    r['mouth'] = g((V(0, -80, -53) + HO) * MM - base)
+    r['mouth'] = g((V(0, -80, HD.K['mouth']) + HO) * MM - base)
     r['eye'] = g((V(0, -60, 0) + HO) * MM - base)
     rig['rig'] = json.dumps(r)
     print({o.name: len(o.data.polygons) for o in rig.children})
@@ -175,11 +181,11 @@ def person(name, hair, band, faceK, bust=True):
 
 
 def auntie():
-    person('auntie', auntie_hair, lambda: [headband((40, 27, 2), (60, 54, 30), 19.5), knot(V(0, 104, 4))], (1.075, 1.05, 1.06))
+    person('auntie', auntie_hair, lambda: [headband((25, 21, -2), (48, 46, 24), 21), knot(V(0, 106, 0))], 'woman')
 
 
 def uncle():
-    person('uncle', uncle_hair, lambda: [headband((30, 19, -6), (47, 38, 14), 16.5, 2.0, 5), knot(V(8, 112, -4), 1.05)], (1.13, 1.05, 1.22), False)
+    person('uncle', uncle_hair, lambda: [headband((15, 11, -10), (32, 28, 8), 21, 2.0, 5), knot(V(8, 114, -8), 1.05)], 'man', False)
 
 
 if __name__ == '__main__':
