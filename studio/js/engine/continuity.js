@@ -127,6 +127,28 @@ export function checkTouch(D, { from = 0, to = D.duration, at = [.2, .75], float
   const list = M => Object.values(M).sort((a, b) => b.mm - a.mm); return { float: list(F), sink: list(G) };
 }
 
+/** มือที่สั่งให้จับ/แตะของ แต่นิ้วไม่ได้แตะจริง (ลอยอยู่ข้างของ): ทุกช็อต หลายเวลา  คืน [{ at, on, far: { นิ้ว: มม. }, t }] เรียงจากนิ้วที่แตะน้อยสุด
+ *  near = ถือว่าแตะถ้าห่างไม่เกินกี่ มม.  need = อย่างน้อยกี่นิ้ว (นับนิ้วโป้งด้วย)  มือที่อยู่นอกจอไม่นับ */
+export function checkGrip(D, { from = 0, to = D.duration, at = [.12, .4, .65, .9], near = 2.5, need = 3 } = {}) {
+  const S = D.stage, render = S.render, draw = D.ov.draw, V = THREE.Vector3, F = {}, FN = ['thumb', 'index', 'middle', 'ring', 'pinky'], v = new V();
+  const pads = (c, s) => (c['_pads' + s] ??= (() => { const m = c.m['limb_' + s][0], g = m.geometry, I = g.attributes.skinIndex, W = g.attributes.skinWeight, B = m.skeleton.bones.map(b => b.name), L = { hand: [] }; FN.forEach(f => (L[f] = [])); for (let i = 0; i < I.count; i++) { let w = 0, k = 0; for (let j = 0; j < 4; j++) if (W.getComponent(i, j) > w) { w = W.getComponent(i, j); k = I.getComponent(i, j); } const n = B[k].replace(/[123]?_[LR]$/, ''); L[n]?.push(i); } for (const n in L) { const st = Math.max(1, Math.floor(L[n].length / (n === 'hand' ? 160 : 90))); L[n] = L[n].filter((_, i) => i % st === 0); } return L; })());
+  S.render = () => { }; D.ov.draw = () => null; D.smooth = true;
+  try {
+    for (const s of D.scenes) s.cams.forEach(([a], i) => at.forEach(w => {
+      const T = D.when(s, a + ((s.cams[i + 1]?.[0] ?? s.dur) - a) * w); if (T < from || T >= to) return; D.frame(T); S.scene.updateMatrixWorld(true); const sk = new Map();
+      for (const k in S.chars) {
+        const c = S.chars[k]; if (!c.visible || !c.balls || !c.m.limb_R) continue;
+        for (const h of ['R', 'L']) {
+          const p = c.p[h]; if (!p?.ik || p.free || p.pose === 'mitt' || !p.touch || (p.mix && p.mix.k < .98)) continue; const n = c.b['hand_' + h].getWorldPosition(new V()); if (n.clone().applyMatrix4(S.cam.matrixWorldInverse).z > -.05) continue; n.project(S.cam); if (Math.abs(n.x) > 1.25 || Math.abs(n.y) > 1.15) continue;
+          const on = [p.touch].flat().filter(q => q && (q.k ?? 1) > .98).flatMap(q => [q.on ?? q].flat()).filter(q => q?.o); if (!on.length) continue; const m = c.m['limb_' + h][0], P = pads(c, h), far = {}; for (const q of on) if (!sk.has(q)) sk.set(q, new Skin(q));
+          for (const f in P) { let d = .03; for (const i of P[f]) { m.getVertexPosition(i, v).applyMatrix4(m.matrixWorld); for (const q of on) { const r = sk.get(q).at(v, d); if (r && r.d < d) d = r.d; } } far[f] = +(d * 1000).toFixed(1); }
+          const hit = FN.filter(f => far[f] <= near).length; if (hit >= need) continue; const key = s.id + '#' + i + (k === S.ep?.lead ? '' : ' ' + k) + ' ' + h; if (!F[key] || hit < F[key].hit) F[key] = { at: key, on: on.map(q => q.name).join('+'), hit, far, t: +T.toFixed(2), a: +(a + ((s.cams[i + 1]?.[0] ?? s.dur) - a) * w).toFixed(2) };
+        }
+      }
+    }));
+  } finally { S.render = render; D.ov.draw = draw; D.smooth = false; }
+  return Object.values(F).sort((a, b) => a.hit - b.hit);
+}
 /** นิ้วหรือข้อมือที่กระตุก: ความเร็วเปลี่ยนกะทันหันหรือกลับทิศระหว่างเฟรมของช็อตเดียวกัน (ทั้งคลิป 2 นาที ราว 1 นาทีครึ่ง)
  *  คืน [{ at: 'ฉาก#ช็อต ใคร.ข้าง นิ้ว', mm: ความเร็วเปลี่ยนกี่ มม. ต่อเฟรม, back: กลับทิศกี่ มม., t, n: กี่เฟรม }] เรียงจากแรงสุด  นิ้ววัดเทียบกับมือ จึงควรเกือบไม่มีเลย  ข้อมือ (wrist) ที่ขึ้นชื่อคือท่าที่ออกแบบให้เร็ว เช่น สับ เคาะ หรือมืออยู่นอกภาพ */
 export function checkTwitch(D, { fps = 30, from = 0, to = D.duration, finger = 8, wrist = 40 } = {}) {
