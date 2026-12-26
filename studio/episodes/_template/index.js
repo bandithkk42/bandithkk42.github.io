@@ -2,6 +2,7 @@
 //   ดูตัวอย่างเต็ม ๆ ได้ที่ episodes/wellington-anime/  (ท่าหั่น ผัด โรยเกลือ ม้วน ฯลฯ หยิบมาใช้ได้เลย เหมือน sliceMushroom ข้างล่าง)
 //   กติกาเดียวที่ต้องจำ: ทุกอย่างคิดจากเวลา t เท่านั้น ห้ามจำค่าจากเฟรมก่อน (เฟรมไหนก็ถ่ายเดี่ยว ๆ ได้)
 import { U, A, seg, lerp, E, TOP, BT, slab, cook, table, eyes, front, rest } from '../../js/ink/kit.js';      // ชุดครัวกลาง: ท่ายืน จัดโต๊ะ มุมกล้อง
+import { waveHand } from '../../js/ink/emotes.js';
 import { sliceMushroom } from '../wellington-anime/veg.js';
 
 export default {
@@ -19,7 +20,7 @@ export default {
         table(S, t); slab(S); S.prop('mush', 'm0').at(-.05, BT, .47).size(1.08); S.prop('mush', 'm1').at(.05, BT, .50).rot(0, 1.3, .1).size(1.0);
         const h = cook(S, { look: null, lean: .03, face: t < 3 ? 'happy' : 'smile' }).body({ head: [-.02, 0, .05 * Math.sin(t * 2)] });
         for (const q of ['L', 'R']) rest(h, q, [(q === 'L' ? 1 : -1) * .235, TOP + .018, .33]);      // มือซ้ายของตัวละครอยู่ฝั่ง +x
-        A.during(h, 'R', t, .5, 3.0, () => h.hand('R', { p: h.local(-.27, 1.33, .30), f: h.dir(-.10 + .24 * Math.sin(t * 9), 1, .05), d: h.dir(0, 0, 1), pose: 'open', pole: h.dir(-.8, -.6, -.2) }));      // โบกมือช่วง .5-3 วินาที เข้า-ออกนุ่มเอง
+        A.during(h, 'R', t, .5, 3.0, () => h.hand('R', waveHand(h, 'R', t)));      // โบกมือช่วง .5-3 วินาที เข้า-ออกนุ่มเอง (ท่าอื่นที่มีให้ ดูใน js/ink/emotes.js)
         S.shadowBox([0, 1.05, .30], .72); S.light([-.45, 1, .62]);
       },
       cams: [[0, (S, t, l) => { S.R.look.soft = 2; return S.camera([.06 - .04 * l, 1.42, 1.98 - .03 * l], [-.03, 1.16, .1], 41, { hand: .4 }); }]],
