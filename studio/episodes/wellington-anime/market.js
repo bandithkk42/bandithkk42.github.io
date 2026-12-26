@@ -60,7 +60,7 @@ export const market = [
       tray(S, PICK); const up = E.io(seg(t, .6, 1.05)) * (1 - E.io(seg(t, 1.45, 1.9))), qh = new Qn().setFromEuler(new THREE.Euler(.15 + .75 * up, .5 * up * Math.sin((t - 1) * 4.2) + 1.2, 0, 'YXZ')); let held = null;
       M.forEach((m, j) => { const [t0, t1] = T[j], q = S.prop('mushroom', 'pk' + j), k = E.in(seg(t, t1, t1 + .12)), g = E.io(seg(t, t0 + .05, t0 + .45)), Q = m.q0.clone().slerp(qh, g).slerp(m.q1, E.io(seg(t, t1 - .35, t1 + .10))), s = lerp(m.s, m.s1, seg(t, t0 + .1, t1)), c = t < t0 ? m.c0 : t < t1 ? new V3(...p) : new V3(...drop[j]).lerp(m.c1, k); q.quat(t < t0 ? m.q0 : Q).size(s).at(c.clone().sub(new V3(0, .028 * s, 0).applyQuaternion(q.o.quaternion))); if (t > t0 - .12 && t < t1) held = [q, smooth(seg(t, t0 - .12, t0)) * (1 - smooth(seg(t, t1 - .05, t1)))]; });
       h.hand('R', { p, f: h.dir(lerp(.22, -.30, rc), -.80 + .35 * up, .56), d: h.dir(.55, -.42, -.55), pose: ['cup', 'dust', held ? .35 * held[1] : 0], anchor: 'pinch3', pole: h.dir(-.9, -.35, -.2), ...(held && { touch: { on: held[0], k: held[1], reach: .045, fingers: ['thumb', 'index', 'middle', 'ring'] } }) });
-      S.shadowBox([-1.45, .95, .05], .70); S.light([.95, .9, .34]);
+      S.shadowBox([-1.45, .95, .05], .70); S.light([.95, .9, .34], 1);
     },
     cams: [[0, (S, t) => { const k = E.io(seg(t, 1.35, 1.95)) * (1 - E.io(seg(t, 2.10, 2.55))) + E.io(seg(t, 2.85, 3.4)); return eyes(S, [lerp(-1.60, -1.35, k), lerp(.86, .80, k), lerp(-.020, .120, k)], 58); }]],
     cues: [[.40, 'n_pick', { gain: .8 }], [1.98, 'n_drop', { gain: .8 }], [2.44, 'n_pick', { gain: .8, rate: 1.06 }], [3.38, 'n_drop', { gain: .8, rate: 1.08 }]],
@@ -101,7 +101,7 @@ export const market = [
         if (k > 0) { const was = h.snap(q); h.hand(q, { p: h.local(m * .004, 1.255 - .02 * bow, .175 + .06 * Math.sin(PI * k) / Math.max(k, .3)), f: h.dir(-m * .02, 1, .16), d: h.dir(-m, 0, 0), pose: 'flat', anchor: [.075, -.0135, 0], pole: h.dir(...U.mix3(U.norm(p0), U.norm(p1), k)), elbow: 1 - k }).ease(q, was, k); }
       }
       onArm(S, h, 'ablmthp', { k: lerp(.42, .15, k), sw: .05 * Math.sin(t * 3) });      // ยกมือไหว้ หูตะกร้าไหลลงไปที่ข้อพับศอก
-      auntie(S, t); others(S, t + 1, -5, -8); S.shadowBox([.8, 1.1, 0], .75); S.light([1, .9, .34]);
+      auntie(S, t); others(S, t + 1, -5, -8); S.shadowBox([.8, 1.1, 0], .75); S.light([1, .9, .34], -1);
     },
     cams: [[0, (S, t, l) => { S.R.look.soft = 2.4; return S.camera([2.02 - .05 * l, 1.38, .36], [.80, 1.215, -.005], 38, { hand: .35 }); }]],
     cues: [[.25, 'n_cloth', { gain: .7 }], [.55, 'n_creak', { gain: .35 }], [1.95, 'n_cloth', { gain: .5, rate: .94 }]],

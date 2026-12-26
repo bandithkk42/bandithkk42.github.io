@@ -39,7 +39,8 @@ export const beef = [
       table(S, t, { hide: ['stove'] }); slab(S); seasoned(S, t); const h = cook(S, { x: t < 4.5 ? -.03 : 0, look: BC, face: t < 4.5 ? 'down' : 'calm' });
       if (t < 2.45) { const w = E.io(seg(t, 0, .35)), x = .075 * Math.sin(t * 4.2); pinch(h, 'R', [lerp(-.16, x, w), BT + .215 + .012 * Math.sin(t * 26) * w, .470]); rest(h, 'L', [.205, BT + .038, .400]); }
       else if (t < 4.5) { const x = -.024 + .050 * Math.sin(t * 3.4); pinch(h, 'R', [x, BT + .150 + .010 * Math.sin(t * 26), .490]); rest(h, 'L', [.205, BT + .038, .400]); }
-      else { const u = t - 4.5, k = Math.abs(Math.sin(u * 5.2)), n = Math.sin(u * 2.6), q = S.items.beef_raw; for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1; h.hand(s, { p: [m * (.072 + .008 * n), BC[1] + .049 + .030 * (1 - k) ** 1.5, .455 + .012 * m * n], f: h.dir(-m * .22, -.18, 1), d: h.dir(0, -1, -.22), pose: 'press', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3), touch: { on: q, reach: .022, palm: 1, fall: .02 } }); } q.size(1, 1 - .035 * k ** 6, 1); }
+      else { const u = t - 4.5, f = (u * 5.2 / PI + .5) % 1, up = Math.max(0, (4 * f * (1 - f) - .22) / .78), n = Math.sin(u * 2.6), q = S.items.beef_raw;      // ตบเบา ๆ: ช้าตรงยอด คมตอนแตะ แล้วแนบเนื้อไว้แวบหนึ่ง
+        for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1; h.hand(s, { p: [m * (.072 + .008 * n), BC[1] + .049 + .030 * up, .455 + .012 * m * n], f: h.dir(-m * .22, -.18, 1), d: h.dir(0, -1, -.22), pose: 'press', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3), touch: { on: q, reach: .022, palm: 1, fall: .02, k: 1 - smooth(seg(up, .10, .55)) } }); } q.size(1, 1 - .035 * (1 - smooth(seg(up, 0, .35))), 1); }
       S.shadowBox([0, .95, .42], .62); S.light([-.85, .9, .6]);
     },
     cams: [

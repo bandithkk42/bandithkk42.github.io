@@ -118,7 +118,7 @@ export class InkPass {
   }
 
   static defaults() {
-    return { ink: 5.4, inner: .62, outAt: .022, ao: .040, aoC: [.80, .665, .69], aoK: [.05, .42, .85, .95], inkColor: [.125, .075, .07], inkBg: .75, crease: .75, creaseAt: .30, valley: .6, depthAt: .004, paint: 3, soft: 0, glow: .16, glowAt: .35, paraA: [1, .82, .55, 0], paraB: [.62, .52, .60, 0], paraD: [-.5, .8] };
+    return { ink: 5.4, inner: .62, outAt: .022, ao: .050, aoC: [.80, .665, .69], aoK: [.04, .34, .85, 1.2], inkColor: [.125, .075, .07], inkBg: .75, crease: .75, creaseAt: .30, valley: .6, depthAt: .004, paint: 3, soft: 0, glow: .16, glowAt: .35, paraA: [1, .82, .55, 0], paraB: [.62, .52, .60, 0], paraD: [-.5, .8] };
   }
 
   setSize(w, h) {

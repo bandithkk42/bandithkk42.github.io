@@ -53,11 +53,11 @@ export const FOODTEX = { beef_raw: 'ink_f_beef_raw', beef_seared: 'ink_f_beef_se
 const ftex = {};
 export async function loadFoodTex(assets) { await Promise.all(Object.entries(FOODTEX).map(async ([k, f]) => { const t = await assets.texture(f + '.webp', k !== 'pastry_mask'); t.anisotropy = 8; ftex[k] = t; })); }
 const done = new Map();
-export function inkMaterial(m) {
-  if (m.userData.toon) return m; if (done.has(m.uuid)) return done.get(m.uuid);
+export function inkMaterial(m, plain = false) {
+  const key = m.uuid + (plain ? '|plain' : ''); if (m.userData.toon) return m; if (done.has(key)) return done.get(key);
   const L = look(m.name), c = m.color ?? new THREE.Color(1, 1, 1), clear = m.transparent;
-  const t = toon({ name: m.name, base: c, map: ftex[m.name] ?? m.map ?? null, vcol: !!m.vertexColors, side: clear ? THREE.FrontSide : m.side, ...(clear ? { glass: Math.max(.18, m.opacity), glassLine: 1 } : {}), ...L });
-  done.set(m.uuid, t); return t;
+  const t = toon({ name: m.name, base: c, map: ftex[m.name] ?? m.map ?? null, vcol: !!m.vertexColors, side: clear ? THREE.FrontSide : m.side, ...(clear ? { glass: Math.max(.18, m.opacity), glassLine: 1 } : {}), ...(plain ? { plain } : {}), ...L });
+  done.set(key, t); return t;
 }
 /** บางโมเดลหันหน้าผิวเข้าใน (เงาจะผิด) -> กลับให้ถูก  คืน true ถ้ากลับ */
 export function fixWinding(g) {
@@ -100,7 +100,9 @@ export function smoothNode(node, k) {
 }
 export const flipped = [];
 /** แปลงทั้งไฟล์ */
+/** ของแบน ขอบบาง: วาดแต่เส้นขอบนอก (ชื่อชิ้นในโมเดล) */
+const PLAINS = /^plate/;
 export function inkify(root) {
-  root.traverse(o => { if (!o.isMesh) return; if (fixWinding(o.geometry)) flipped.push(o.name); o.material = Array.isArray(o.material) ? o.material.map(inkMaterial) : inkMaterial(o.material); o.castShadow = !o.material.transparent; tag(o); });
+  root.traverse(o => { if (!o.isMesh) return; if (fixWinding(o.geometry)) flipped.push(o.name); const plain = PLAINS.test(o.name); o.material = Array.isArray(o.material) ? o.material.map(m => inkMaterial(m, plain)) : inkMaterial(o.material, plain); o.castShadow = !o.material.transparent; tag(o); });
   return root;
 }

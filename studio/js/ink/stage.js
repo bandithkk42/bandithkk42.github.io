@@ -14,6 +14,8 @@ import { INKGRIPS } from './grips.js';
 import { Skin, Deck, conform, lowest, gapAlong } from './touch.js';
 
 const { Vector3, Quaternion } = THREE;
+/** ไฟปั้นทรงเสื้อผ้า แขน มือ [ข้าง, บน, หน้า, แรง]: เฉียดผิวจากข้างบนเยื้องข้างเสมอไม่ว่ากล้องอยู่ไหน (ข้าง = ข้างเดียวกับแสงหลักของช็อต) */
+const BODY_LIGHT = [.62, .72, .20, 1];
 const lerp = (a, b, k) => a + (b - a) * k, EXTRA = { saturation: 1.03, contrast: 1.02, exposure: 1, vignette: .16, fade: 0, fadeColor: [0, 0, 0], flash: 0, iris: 1, irisX: .5, irisY: .5, irisColor: [0, 0, 0], grain: 0, tint: [1, 1, 1], focus: 1, aperture: 0, maxCoc: 0 };
 const defaults = () => ({ ...InkPass.defaults(), ...EXTRA });
 
@@ -55,8 +57,8 @@ export class InkStage extends Stage {
     Object.assign(this.R.look, m.look); this.shadowBox(m.shadow.c, m.shadow.r); return s;
   }
   clock() { }
-  /** ทิศแสงของช็อตนี้ (ให้เงาบนหน้า/มือสวยตามมุมกล้อง) */
-  light(d) { this.mood = { ...this.mood, sunD: d }; return this; }
+  /** ทิศแสงของช็อตนี้ (ให้เงาบนหน้า/มือสวยตามมุมกล้อง)  side = เงาบนเสื้อผ้ามาจากข้างไหนของจอ (-1 ซ้าย, 1 ขวา; ไม่ใส่ = ข้างเดียวกับแสงหลัก) ใส่เมื่อแสงหลักส่องมาจากหลังกล้อง */
+  light(d, side) { this.mood = { ...this.mood, sunD: d, side }; return this; }
   /** ลายแดดบนฉาก: แรง ขนาด เลื่อน */
   sunSpots(k, scale, x, z) { inkU.uGobo.value.set(k, scale ?? inkU.uGobo.value.y, x ?? inkU.uGobo.value.z, z ?? inkU.uGobo.value.w); return this; }
   /** สีแสงของช็อตนี้ (หน้าเตาอบ ไฟถ่าน พลบค่ำ): key = ด้านสว่าง dark = ด้านเงา */
@@ -115,6 +117,7 @@ export class InkStage extends Stage {
     const m = this.mood, { c, r } = this.sb, D = new Vector3(...m.sunD).normalize(), s = this.L.sun, C0 = new Vector3(...c); s.target.position.copy(C0); s.position.copy(C0).addScaledVector(D, 4);
     const sc = s.shadow.camera; sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.near = .5; sc.far = 8; sc.updateProjectionMatrix(); s.updateMatrixWorld(); s.target.updateMatrixWorld();
     this.fx.flush(); this.scene.updateMatrixWorld(true); this.cam.updateMatrixWorld(true);
+    const [bx, by, bz, bk] = BODY_LIGHT, E = this.cam.matrixWorld.elements, sx = D.x * E[0] + D.y * E[1] + D.z * E[2]; inkU.uBody.value.set(bx * (m.side ?? Math.max(-1, Math.min(1, sx * 3))), by, bz, bk);
     for (const k in this.chars) if (this.chars[k].visible && this.fpvOn !== this.chars[k]) this.chars[k].drawFace(this.cam);
   }
   render() { this.beforeRender?.(this); this.R.ink.render(this.scene, this.cam, this.t, this.R.look, this.L.sun, null, this.R.overlay); this.R.tris = this.R.ink.tris; }

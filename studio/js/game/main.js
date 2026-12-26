@@ -44,6 +44,7 @@ class App {
 
   // ------------------------------------------------------------ โหมด
   go(mode, opt = {}) {
+    if (mode === 'play' && !this.ep.play) mode = 'menu';      // ตอนที่ไม่มีโหมดเล่น
     if (this.rec.on) this.toggleRec(); this.cur?.leave?.(); this.ui.replaceChildren(); this.input.take(); this.input.joy = false; this.mode = mode; const M = { menu: () => new Menu(this), play: () => new Play(this), free: () => new Free(this), watch: () => new Player(this, false), studio: () => new Player(this, true) }; const c = (M[mode] ?? M.menu)(); document.body.dataset.mode = mode; this.cur = c; c.enter(opt); this.ms = []; this.input.taps = 0;
   }
   // ------------------------------------------------------------ จอ

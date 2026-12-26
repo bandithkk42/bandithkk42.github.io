@@ -13,6 +13,7 @@ export const inkU = {
   uLmMix: { value: 0 },
   uGobo: { value: new Vector4(0, 1, 0, 0) },             // เงาใบไม้บนฉาก: แรง, ขนาด, เลื่อน x,z
   uSunW: { value: new Vector3(0, 1, 0) },                // ทิศแสงหลัก (โลก)
+  uBody: { value: new Vector4(.62, .72, .20, 1) },       // ไฟปั้นทรงเสื้อผ้า เทียบกับกล้อง: ข้าง (+ = มาจากขวาจอ), บน, หน้า, แรง (0 = ใช้แสงหลักอย่างเดียว)
   uWinD: { value: new Vector3(0, 1, 0) },                // ทิศที่แดดลอดหน้าต่างเข้ามา (ตั้งให้สวยได้ ไม่ต้องตรงกับไฟหลัก)
   uWinN: { value: 0 }, uWin: { value: [new Vector4(), new Vector4(), new Vector4()] }, uWinK: { value: [new Vector4(), new Vector4(), new Vector4()] },   // ช่องหน้าต่างที่แดดส่องเข้า: (u0,u1,v0,v1), (แกน 0=x 1=z, ตำแหน่ง, กว้างกรอบกลาง, นุ่ม)
   uShAmb: { value: .60 },                                // เงาของตกบนฉาก (คูณแสงอบ)
@@ -89,7 +90,7 @@ uniform vec4 uClip;
 #endif
 in vec3 vN, vW, vV; in vec2 vU; in vec4 vP, vR, vS;
 float gSheen = 1., gGloss = 0., gWarm = 0.;
-uniform vec3 uBase, uShade, uDeep, uRid, uSun, uKey, uDark, uSunC, uAmbC, uBlush, uSpecC, uEmit; uniform float uTh, uSoft, uLineW, uCls, uAoK, uOp, uTime; uniform vec4 uSpec, uShadowK, uGobo, uForm; uniform float uSpecN; uniform vec3 uSpecA;
+uniform vec3 uBase, uShade, uDeep, uRid, uSun, uKey, uDark, uSunC, uAmbC, uBlush, uSpecC, uEmit; uniform float uTh, uSoft, uLineW, uCls, uAoK, uOp, uTime; uniform vec4 uSpec, uShadowK, uGobo, uForm, uBody; uniform float uBodyK; uniform float uSpecN; uniform vec3 uSpecA;
 uniform sampler2DShadow uShadow;
 #ifdef SPOT
 uniform mat4 uShadowM;
@@ -144,6 +145,7 @@ float sunIn( vec3 p ){
 #endif
 #include_user
 void main(){
+  if( isnan( gl_FragCoord.z ) || gl_FragCoord.z <= 0. ) discard;      // สามเหลี่ยมบางเท่าเส้นผม ตัววาดคิดความลึกไม่ออก จุดนั้นจะแลบทะลุของที่บังอยู่
 #ifdef CLIP
   if( dot( uClip.xyz, CLIP_P ) > uClip.w ) discard;
 #endif
@@ -160,7 +162,11 @@ void main(){
   #ifdef RIM
   float nk = smoothstep( RIM.x, RIM.y, min( min( vU.x, 1.-vU.x ), min( vU.y, 1.-vU.y ) ) );      // ขอบแผ่นบาง ๆ: เหลือเส้นขอบนอกเส้นเดียว ไม่มีเส้นซ้อนชิดกัน
   #else
+  #ifdef PLAIN
+  const float nk = 0.;      // ไม่มีเส้นรอยพับในเนื้อชิ้น มีแต่เส้นขอบนอก (ขอบจานบาง ๆ: เส้นไม่ขาดเป็นหยัก)
+  #else
   const float nk = 1.;
+  #endif
   #endif
   #endif
 #endif
@@ -179,7 +185,11 @@ void main(){
 #else
   const vec4 gA = vec4( 1., 0., 0., 0. );
 #endif
-  vec3 V = normalize( -vV ); float nl = dot( n, uSun ), sh = shadowAt( sb ); vec3 c; vec4 reg = vec4( uRid, min( uLineW*vR.a, .98 ) );
+  vec3 V = normalize( -vV ); float nl = dot( n, uSun ), sh = shadowAt( sb );
+  #ifdef BODY
+  if( uBody.w > 0. ){ vec3 up = mat3( viewMatrix )[1]; nl = dot( n, normalize( mix( uSun, normalize( vec3( uBody.x, 0., 0. )+up*uBody.y+vec3( 0., -up.z, up.y )*uBody.z ), uBody.w*uBodyK ) ) ); }      // เสื้อผ้า: แสงเฉียดผิวจากข้างบนเยื้องข้าง ใต้อก ท้อง และข้างตัวจึงตกเป็นเงาก้อนใหญ่ เห็นรูปร่าง
+  #endif
+  vec3 c; vec4 reg = vec4( uRid, min( uLineW*vR.a, .98 ) );
   #ifdef PIT
   reg.a = vR.a < .93 ? 1. : .98;      // 1 = เขตที่มีแต่เส้นขอบชิ้น ไม่มีเส้นยับ (ใต้แขน รอยพับที่วาดไว้): ขอบเสื้อเต็มเส้นตลอด ไม่ขาดเป็นช่วง
   #endif
@@ -200,6 +210,12 @@ void main(){
   #endif
 #else
   float sf = mix( .16, uSoft, wk ), lv = nl+( vP.g-1. )*uAoK;
+  #ifdef BODY
+  sf = mix( .16, clamp( fwidth( lv )*1.4, .008, uSoft ), wk );      // ขอบเงาคมเหมือนตัดด้วยพู่กัน แต่รอยยับตื้น ๆ ค่อย ๆ ขึ้น ไม่โผล่เป็นจุด
+  #ifdef WRIST
+  sf = mix( .20, sf, smoothstep( .015, .075, abs( abs( vO.x )-ELBOW ) ) );      // ข้อศอก: ผิวยับตอนงอ ให้เงานุ่มเหมือนข้อมือ ไม่แตกเป็นขีด
+  #endif
+  #endif
   #ifdef FACE_TH
   lv += FACE_TH*( 1.-vP.a )*step( vP.z, .75 );      // หน้า: ขอบเงาเลื่อนไปที่แก้มด้านไกล ไม่พาดกลางหน้า
   #endif
@@ -251,14 +267,14 @@ export function toon(o = {}) {
   const d = { SHADOW_LO: (o.shLo ?? .32).toFixed(3), SHADOW_HI: (o.shHi ?? .68).toFixed(3) };
   if (o.map) d.MAP = ''; if (o.cut) d.CUT = ''; if (o.spec) d.SPEC = ''; if (o.blush) d.BLUSH = ''; if (o.matcap) d.MATCAP = ''; if (o.lm) { d.LM = ''; d.UV1 = ''; } if (o.vl) d.VL = ''; if (o.lm2) d.LM2 = ''; if (o.uv1) d.UV1 = '';
   if (o.glass !== undefined) { d.GLASS = ''; d.GLASS_LINE = (o.glassLine ?? 1).toFixed(2); }
-  if (o.wrist) { d.WRIST = o.wrist.toFixed(4); d.ELBOW = (o.elbow ?? 0).toFixed(4); } if (o.spot) d.SPOT = o.spot.toFixed(4); if (o.pit) d.PIT = `vec2( ${o.pit.map(v => v.toFixed(4))} )`; if (o.pen) d.PEN = o.pen.toFixed(5); if (o.faceTh) d.FACE_TH = o.faceTh.toFixed(3); if (o.rim) d.RIM = `vec2( ${o.rim.map(v => v.toFixed(4))} )`; if (o.alb) d.USER_ALB = ''; if (o.clip) { d.CLIP = ''; d.CLIP_P = o.clip === 2 ? 'abs( vO )' : 'vO'; }
+  if (o.wrist) { d.WRIST = o.wrist.toFixed(4); d.ELBOW = (o.elbow ?? 0).toFixed(4); } if (o.spot) d.SPOT = o.spot.toFixed(4); if (o.pit) d.PIT = `vec2( ${o.pit.map(v => v.toFixed(4))} )`; if (o.pen) d.PEN = o.pen.toFixed(5); if (o.faceTh) d.FACE_TH = o.faceTh.toFixed(3); if (o.body) d.BODY = ''; if (o.plain) d.PLAIN = ''; if (o.rim) d.RIM = `vec2( ${o.rim.map(v => v.toFixed(4))} )`; if (o.alb) d.USER_ALB = ''; if (o.clip) { d.CLIP = ''; d.CLIP_P = o.clip === 2 ? 'abs( vO )' : 'vO'; }
   if (o.user) d[o.lm || o.vl ? 'USER_LM' : 'USER'] = '';
   const m = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('#include_user', (o.alb ?? '') + '\n' + (o.user ?? '')), defines: d, side: o.side ?? THREE.FrontSide, vertexColors: !!o.vcol,
     uniforms: {
       ...inkU, uBase: { value: base }, uShade: { value: shade }, uDeep: { value: new Color(...(o.deep ?? [.74, .60, .62])) }, uForm: { value: new Vector4(...(o.form ?? FORM)) }, uRid: { value: new Vector3() }, uTh: { value: o.th ?? .06 }, uSoft: { value: o.soft ?? .022 }, uLineW: { value: o.line ?? 1 }, uCls: { value: o.bg ? 0 : 1 }, uAoK: { value: o.aoK ?? .9 }, uOp: { value: o.glass ?? 1 },
       uBlush: { value: col(o.blush ?? '#ffffff') }, uSpec: { value: new Vector4(...(o.spec ?? [0, 1, .01, 0])) }, uSpecC: { value: col(o.specC ?? '#ffffff') }, uSpecN: { value: o.specN ?? .10 }, uSpecA: { value: new Vector3(...(o.specA ?? [1, 1, 1])) }, uEmit: { value: col(o.emit ?? '#000000') }, uLift: { value: o.lift ?? 0 },
-      uMap: { value: o.map ?? null }, uUvT: { value: o.map?.matrix ?? new THREE.Matrix3() }, uMat: { value: o.matcap ?? null }, uMatK: { value: new Vector3(...(o.matK ?? [1, 0, 1])) }, uLm: { value: null }, uLm2: { value: null }, uLmI: { value: 1 }, ...(o.uniforms ?? {}),
+      uMap: { value: o.map ?? null }, uBodyK: { value: o.body ?? 0 }, uUvT: { value: o.map?.matrix ?? new THREE.Matrix3() }, uMat: { value: o.matcap ?? null }, uMatK: { value: new Vector3(...(o.matK ?? [1, 0, 1])) }, uLm: { value: null }, uLm2: { value: null }, uLmI: { value: 1 }, ...(o.uniforms ?? {}),
     },
   });
   if (o.glass !== undefined) Object.assign(m, { transparent: true, depthWrite: o.glassDepth ?? false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
