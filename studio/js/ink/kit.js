@@ -39,7 +39,7 @@ export const eyes = (S, look, fov = 50, { soft = 1.5, ...o } = {}) => { S.R.look
 /** มือวางพัก */
 export const rest = (h, side, p, { pose = 'relax', f, d } = {}) => { const k = side === 'L' ? -1 : 1; return h.hand(side, { p, f: f ?? h.dir(k * .35, -.12, 1), d: d ?? [0, -1, -.1], pose, anchor: 'palm' }); };
 /** หยิบ/โปรยด้วยปลายนิ้วสามนิ้ว ชี้ลง ข้อมือห้อยสบาย ๆ เห็นหลังมือ */
-export const pinch = (h, side, p, { pose = 'dust', f, d, pole } = {}) => { const k = side === 'L' ? -1 : 1; return h.hand(side, { p, f: f ?? h.dir(k * .38, -.62, .68), d: d ?? h.dir(-k * .20, -.70, -.62), pose, anchor: 'pinch3', pole: pole ?? h.dir(-k * .9, -.25, -.2) }); };
+export const pinch = (h, side, p, { pose = 'dust', f, d, pole } = {}) => { const k = side === 'L' ? -1 : 1; return h.hand(side, { p, f: f ?? h.dir(k * .62, -.60, .50), d: d ?? h.dir(-k * .30, -.78, -.55), pose, anchor: 'pinch3', pole: pole ?? h.dir(-k * .9, .30, -.2) }); };
 /** ผิวบนของก้อนเนื้อแนว X */
 export const over = (c, r = .046, half = .108, base = BT) => (x, z) => Math.abs(z - c[2]) < r && Math.abs(x - c[0]) < half ? c[1] + Math.sqrt(r * r - (z - c[2]) ** 2) : base;
 export const SALT = { kind: 'grain', color: [1, .99, .97], size: .0029 }, PEP = { kind: 'grain', color: [.075, .05, .035], size: .0030, vary: .4 };

@@ -108,7 +108,8 @@ export const finale = [
         ovenFire(S, t); fireGlow(S, t, .5); S.fx.steam(t, tr.world(0, .11, 0), { n: 14, r: .11, rise: .34, size: .032, alpha: .30 }); S.shadowBox([-1.65, 1.05, 1.02], .85); S.light([.35, 1, .55]);
       } else {
         const u = t - 2.25, dn = E.io(seg(u, .1, .85)), h = cook(S, { lean: .04 + .18 * dn * (1 - .55 * seg(u, 1.0, 1.45)), z: .04 + .05 * dn, look: [0, TOP + .10, .5], w: .7, face: faces(u, [[0, 'smile'], [.9, 'happy']]) }), p = [0, lerp(.99, TOP, dn), lerp(.42, .50, dn)], tr = welly(S, p, 1); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1; S.hold(h, q, S.prop('mitt_' + q + '2')); h.hand(q, { p: [k * .222, p[1] + .006, p[2] - .02], f: h.dir(-k * .22, -.10, 1), d: h.dir(-k * .80, .55, 0), pose: 'mitt', anchor: 'grip', pole: h.dir(k * .8, -.5, -.3) }); }
-        if (u > 1.0) for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1, was = h.snap(q); h.hand(q, { p: h.local(k * .20, 1.02, .24), f: h.dir(-k * .25, .75, .5), d: h.dir(-k * .8, 0, -.5), pose: 'mitt', anchor: 'grip' }).ease(q, was, E.io(seg(u, 1.0, 1.45))); }
+        // วางถาดแล้วยกสองมือขึ้นดีใจ
+        if (u > 1.0) for (const q of ['L', 'R']) { const k = q === 'L' ? 1 : -1, was = h.snap(q); h.hand(q, { p: h.local(k * .19, 1.31 + .010 * Math.sin(u * 5.5), .20), f: h.dir(k * .06, .98, .12), d: h.dir(-k * .40, 0, .90), pose: 'mitt', anchor: 'grip', pole: h.dir(k * .5, -.85, -.1) }).ease(q, was, E.io(seg(u, 1.0, 1.55))); }
         { const k = E.io(seg(u, .9, 1.35)); h.body({ head: [-.04 * k, 0, .06 * k * Math.sin(u * 3)] }); } S.fx.steam(t, [p[0], p[1] + .12, p[2]], { n: 16, r: .11, rise: .42, size: .036, alpha: .26 }); S.shadowBox([0, .98, .36], .75); S.light([-.45, 1, .62]);
       }
     },
