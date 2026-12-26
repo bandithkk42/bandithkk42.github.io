@@ -1,5 +1,5 @@
 // กลับถึงครัว: วางตะกร้า เรียงวัตถุดิบ
-import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, front, eyes, rest, pinch, HANDS } from './common.js';
+import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, front, eyes, rest, pinch, HANDS, faces } from './common.js';
 
 /** ตะกร้าจ่ายตลาด  has = ของที่ซื้อมาแล้ว: b ขนมปัง a หน่อไม้ฝรั่ง l ผักกาด m เห็ด t มะเขือเทศ h สมุนไพร p ห่อเนื้อ */
 export function basket(S, key = 'bk', has = 'balmthp') {
@@ -18,7 +18,7 @@ export const start = [
   {
     id: 'home', name: 'กลับถึงครัว', dur: 3.5, speed: 1.25, set: 'kitchen',
     act(S, t) {
-      table(S, t, { hide: ['stove', 'salt', 'pepper', 'red'] }); const dn = E.io(seg(t, .15, .95)), h = cook(S, { x: 0, z: .02, look: [0, TOP + .2, .45], w: .6, lean: .03 + .06 * dn * (1 - seg(t, 1.4, 1.9)), face: t < 1.6 ? 'smile' : 'happy' }), b = basket(S).at(0, lerp(.97, TOP, dn), .44).rot(0, .12, 0).size(.86);
+      table(S, t, { hide: ['stove', 'salt', 'pepper', 'red'] }); const dn = E.io(seg(t, .15, .95)), h = cook(S, { x: 0, z: .02, look: [0, TOP + .2, .45], w: .6, lean: .03 + .06 * dn * (1 - seg(t, 1.4, 1.9)), face: faces(t, [[0, 'smile'], [1.6, 'happy']]) }), b = basket(S).at(0, lerp(.97, TOP, dn), .44).rot(0, .12, 0).size(.86);
       for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, w = b.world(m * .188, .085, -.02); h.hand(q, { p: w, f: h.dir(-m * .28, -.05, 1), d: h.dir(-m * .90, .20, 0), pose: 'cup', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); if (t > 1.2) { const was = h.snap(q); rest(h, q, [m * .255, TOP + .018, .34]); h.ease(q, was, E.io(seg(t, 1.2, 1.75))); } }
       if (t > 1.9) h.body({ head: [0, 0, .05 * Math.sin(t * 2.4)] }); S.shadowBox([0, 1.02, .38], .72); S.light([-.45, 1, .62]);
     },

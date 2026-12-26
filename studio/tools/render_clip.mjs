@@ -24,10 +24,10 @@ const server = http.createServer((q, s) => {
 async function shoot() {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   let pw; for (const p of [process.env.PLAYWRIGHT, 'playwright', '/opt/node22/lib/node_modules/playwright'].filter(Boolean)) { try { pw = require(p); break; } catch { } } if (!pw) { console.error('ต้องติดตั้ง playwright ก่อน: npm i -g playwright'); process.exit(1); }
-  let br, pg, info;
+  let br, pg, info, stop = false; for (const q of ['SIGTERM', 'SIGINT']) process.on(q, async () => { stop = true; enc?.kill('SIGKILL'); await br?.close().catch(() => { }); process.exit(0); });      // kill <pid> หยุดถ่ายได้จริง ท่อนที่เสร็จแล้วยังอยู่
   const open = async () => {
     if (br) await br.close().catch(() => { });
-    br = await pw.chromium.launch({ env: { ...process.env, CHROMIUM_WEBGL_RENDERER: process.env.RENDER_GL ?? 'lavapipe', CHROMIUM_LAVAPIPE_THREADS: 'auto' } }); pg = await br.newPage({ viewport: { width: 400, height: 600 } });
+    br = await pw.chromium.launch({ handleSIGTERM: false, handleSIGINT: false, env: { ...process.env, CHROMIUM_WEBGL_RENDERER: process.env.RENDER_GL ?? 'lavapipe', CHROMIUM_LAVAPIPE_THREADS: 'auto' } }); pg = await br.newPage({ viewport: { width: 400, height: 600 } });
     pg.on('pageerror', e => console.error('[หน้าเว็บ]', e.message)); pg.on('console', m => { if (m.type() === 'error') console.error('[หน้าเว็บ]', m.text().slice(0, 400)); });
     await pg.goto(`http://127.0.0.1:${server.address().port}/render.html?ep=${ep}&w=${W}&h=${H}&fps=${FPS}`); await pg.waitForFunction('window.READY||window.FAILED', null, { timeout: 180000 }); if (await pg.evaluate('window.FAILED')) process.exit(1);
     info = await pg.evaluate('window.INFO');
@@ -43,7 +43,7 @@ async function shoot() {
     for (let k = 0; ms === null; k++) {
       enc = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-', '-vf', 'vflip,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '11', '-g', '30', tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
       enc.stdin.on('error', () => { }); const end = new Promise(r => enc.on('close', r));
-      try { ms = await pg.evaluate(([s, x, y]) => window.shoot(s, x, y), [i, a, b]); } catch (e) { console.error(`ท่อน ${i} สะดุด: ${e.message.split('\n')[0]}`); if (k >= 2) process.exit(1); }
+      try { ms = await pg.evaluate(([s, x, y]) => window.shoot(s, x, y), [i, a, b]); } catch (e) { if (stop) await new Promise(() => { }); console.error(`ท่อน ${i} สะดุด: ${e.message.split('\n')[0]}`); if (k >= 2) process.exit(1); }
       enc.stdin.end(); if (await end && ms !== null) { console.error('ffmpeg ผิดพลาดที่ท่อน ' + i); process.exit(1); }
       if (ms === null) await open();
     }

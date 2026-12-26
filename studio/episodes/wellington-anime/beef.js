@@ -1,5 +1,5 @@
 // เนื้อ: โรยเกลือพริกไทย ตั้งเตา จี่ ทามัสตาร์ด
-import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, stove, front, eyes, rest, pinch, over, SALT, PEP, STOVE, PAN, INPAN, V, pool, OIL, BUTTER } from './common.js';
+import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, stove, front, eyes, rest, pinch, over, SALT, PEP, STOVE, PAN, INPAN, V, pool, OIL, BUTTER, faces } from './common.js';
 
 const BC = [0, BT + .0428, .47], G = over(BC);
 // ------------------------------------------------------------ โรยเกลือ พริกไทย นวด
@@ -53,7 +53,7 @@ export const beef = [
     id: 'fire', name: 'ตั้งเตาถ่าน ใส่น้ำมัน', dur: 5, speed: 1.35, set: 'kitchen',
     act(S, t) {
       const h = cook(S, { x: -.46, look: [STOVE[0], TOP + .15, STOVE[2]], face: 'calm' }); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); const pan = stove(S, t, { fire: 1 });
-      if (t < 2.4) { const k = E.io(seg(t, .35, 1.15)), up = 1 - k; pan.at(PAN[0] - .06 * up, PAN[1] + .12 * up, PAN[2] - .06 * up).rot(.10 * up, .62 + .2 * up, .06 * up); if (t < 1.65) S.grab(h, 'R', pan, 'pan', { pole: h.dir(-.8, -.4, -.3) }); else { S.grab(h, 'R', pan, 'pan', { pole: h.dir(-.8, -.4, -.3) }); } rest(h, 'L', [-.22, TOP + .018, .36]); }
+      if (t < 2.4) { const k = E.io(seg(t, .35, 1.15)), up = 1 - k; pan.at(PAN[0] - .06 * up, PAN[1] + .12 * up, PAN[2] - .06 * up).rot(.10 * up, .62 + .2 * up, .06 * up); S.grab(h, 'R', pan, 'pan', { pole: h.dir(-.85, .26, -.47), elbow: 0 }); rest(h, 'L', [-.22, TOP + .018, .36]); }
       else {
         const til = E.io(seg(t, 2.5, 3.0)) * (1 - E.io(seg(t, 4.55, 5))), sw = .030 * Math.sin(t * 2.6), o = S.prop('oil_open').at(0, 0, 0); A.aimTool(o, [PAN[0] - .055 + sw, INPAN + lerp(.20, .145, til), PAN[2] - .02], [-.86, lerp(1.6, .30, til), -.16], .205); o.o.rotateX(PI / 2); const m = o.world(0, .212, 0);
         S.grab(h, 'R', o, 'bottle', { pole: h.dir(-.8, -.4, -.3) }); const s0 = seg(t, 2.95, 3.1), s1 = seg(t, 4.5, 4.65), at = [m.x + .035, INPAN + .001, m.z + .004]; S.food.stream('oilp', m, at, { r: .0042, color: [.98, .66, .12], k0: s1, k1: s0, dir: [.5, 0, .1], bow: .03, opacity: .92 });
@@ -73,7 +73,7 @@ export const beef = [
     act(S, t) {
       const sm = t >= 7.2, h = cook(S, { x: -.44, z: .05, look: sm ? null : [PC[0], PC[1] + .04, PC[2]], lean: sm ? .22 : .12, face: 'down' }); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); searing(S, t, h);
       if (t < 5.35) rest(h, 'L', [-.20, TOP + .018, .36]); else if (t < 7.2) { rest(h, 'L', [-.20, TOP + .018, .36]); if (t >= 5.7) rest(h, 'R', [-.72, TOP + .10, .20]); }
-      if (sm) { const u = t - 7.2, s = pulse(u, .25, 1.35, .3), w = Math.sin(u * 5); h.body({ head: [.10 - .16 * s, -.05, 0], neck: [.10, 0, 0] }).face(u < 1.3 ? 'smell' : 'smile'); h.hand('L', { p: [-.40 + .04 * w, 1.13 + .02 * w, .36], f: h.dir(-.72, .30 + .16 * w, .35), d: h.dir(-.35, .15, -1), pose: 'relax', anchor: 'palm', pole: h.dir(.8, -.5, .1) }); rest(h, 'R', [-.74, TOP + .018, .34]); }
+      if (sm) { const u = t - 7.2, s = pulse(u, .25, 1.35, .3), w = Math.sin(u * 5); h.body({ head: [.10 - .16 * s, -.05, 0], neck: [.10, 0, 0] }).face(faces(u, [[0, 'smell'], [1.3, 'smile']])); h.hand('L', { p: [-.40 + .04 * w, 1.13 + .02 * w, .36], f: h.dir(-.72, .30 + .16 * w, .35), d: h.dir(-.35, .15, -1), pose: 'relax', anchor: 'palm', pole: h.dir(.8, -.5, .1) }); rest(h, 'R', [-.74, TOP + .018, .34]); }
       S.shadowBox([-.45, 1.0, .40], .68); S.light([-.35, 1, .66]);
     },
     cams: [

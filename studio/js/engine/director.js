@@ -21,7 +21,7 @@ export class Director {
     this.camOverride = null;
   }
   setEpisode(ep) {
-    this.ep = ep; ep.setup?.(this.stage); let t = 0;
+    this.ep = ep; this.elb = null; ep.setup?.(this.stage); let t = 0;
     this.scenes = ep.scenes.map((s, i) => { const p = pace(s.dur, s.speed ?? ep.speed), o = { ...s, i, pace: p, t0: t, t1: t + p.len }; t += p.len; return o; });
     this.duration = t;
   }
@@ -33,17 +33,32 @@ export class Director {
   #local(T, s = this.at(T)) { return clamp(T, 0, this.duration - 1e-4) - s.t0 + 1e-6; }            // +1e-6: เฟรมที่ตรงรอยตัดพอดีนับเป็นช็อตใหม่ทั้งกล้องและท่าทาง
   /** ชื่อภาพของเวลา T: สองเวลาที่ได้ชื่อเดียวกันคือภาพเดียวกัน ไม่ต้องวาดซ้ำ */
   key(T) { const s = this.at(T), c = this.#local(T, s), fx = (s.in && c < s.in.dur) || (s.out && s.pace.len - c < s.out.dur); return `${s.id}:${(fx ? c : this.#step(s, c)).toFixed(4)}`; }
-  /** วาดเวลา T (วินาทีของคลิป)  live = นาฬิกาจริง ใช้ตอนเกมหยุดเวลาเรื่องไว้แต่ตัวละครยังหายใจ/กะพริบตา */
-  frame(T, live = T) {
-    const s = this.at(T), c = this.#local(T, s), q = this.#step(s, c), t = s.pace.act(q), S = this.stage;      // c = วินาทีในคลิปนับจากต้นฉาก, t = วินาทีของท่า
-    S.begin(live === T ? s.t0 + q : this.#step(s, live)); S.lt = t; S.T = T; S.speed = s.pace.rate(q);
+  /** ช็อตที่เท่าไรของฉาก ณ วินาทีของท่า t */
+  #cut(s, t) { let i = 0; while (i + 1 < s.cams.length && t >= s.cams[i + 1][0]) i++; return i; }
+  /** ตั้งเวที ท่าทาง และกล้อง ของวินาทีที่ q ในฉาก (ยังไม่วาด)  now = เวลาของลมหายใจ/การกะพริบตา  elb = ทิศศอกที่เฉลี่ยไว้แล้ว */
+  #pose(s, q, now, T, elb, free) {
+    const t = s.pace.act(q), S = this.stage, cams = s.cams, i = this.#cut(s, t);
+    S.begin(now); S.lt = t; S.T = T; S.speed = s.pace.rate(q); for (const k in elb) if (S.chars[k]) S.chars[k].elb = elb[k];
     S.use(s.set, s.mood ?? 'day', s.mood2, s.moodK ? s.moodK(t) : 0);
     if (s.clock !== undefined) S.clock(s.clock);
     s.act?.(S, t, t / s.dur);
-    // กล้องของช็อต
-    const cams = s.cams; let i = 0; while (i + 1 < cams.length && t >= cams[i + 1][0]) i++;
-    if (this.camOverride) this.camOverride(S, t); else cams[i][1](S, t, t - cams[i][0], ((cams[i + 1]?.[0] ?? s.dur) - cams[i][0]));
-    this.shot = `${s.id}#${i}`;
+    if (free) free(S, t); else cams[i][1](S, t, t - cams[i][0], ((cams[i + 1]?.[0] ?? s.dur) - cams[i][0]));      // กล้องของช็อต
+    return i;
+  }
+  /** ข้อศอกเคลื่อนนุ่ม: ดูทิศศอกของเวลาใกล้ ๆ ในช็อตเดียวกัน (ทุก 1/15 วินาที คิดครั้งเดียวแล้วจำไว้) แล้วเฉลี่ย ศอกจึงไม่สะบัดตามข้อมือ  ผลขึ้นกับเวลาอย่างเดียว */
+  #elbows(s, q) {
+    const S = this.stage; if (!S.isInk) return null; const i = this.#cut(s, s.pace.act(q)), a = s.pace.clip(s.cams[i][0]), b = s.cams[i + 1] ? s.pace.clip(s.cams[i + 1][0]) : s.pace.len, n = Math.max(1, Math.round((b - a) * 15)), h = (b - a) / n, sig = .11, u = (q - a) / h, r = 2.6 * sig / h;
+    const mem = (this.elb ??= new Map()), id = s.i + '#' + i; if (!mem.has(id)) mem.set(id, []); const M = mem.get(id), out = {};
+    for (let j = Math.max(0, Math.ceil(u - r)); j <= Math.min(n, Math.floor(u + r)); j++) {
+      if (!M[j]) { const c = clamp(a + j * h, a + 1e-5, b - 1e-5); S.dry = true; try { this.#pose(s, c, s.t0 + c, s.t0 + c); } finally { S.dry = false; } const o = M[j] = {}; for (const k in S.chars) { const e = S.chars[k].visible && S.chars[k].elbows?.(); if (e) o[k] = e; } }
+      const w = Math.exp(-.5 * ((u - j) * h / sig) ** 2); for (const k in M[j]) for (const d in M[j][k]) { const v = M[j][k][d], o = (out[k] ??= {})[d] ??= [0, 0, 0]; for (let x = 0; x < 3; x++) o[x] += w * v[x]; }
+    }
+    return out;
+  }
+  /** วาดเวลา T (วินาทีของคลิป)  live = นาฬิกาจริง ใช้ตอนเกมหยุดเวลาเรื่องไว้แต่ตัวละครยังหายใจ/กะพริบตา */
+  frame(T, live = T) {
+    const s = this.at(T), c = this.#local(T, s), q = this.#step(s, c), S = this.stage, elb = this.#elbows(s, q);      // c = วินาทีในคลิปนับจากต้นฉาก
+    this.shot = `${s.id}#${this.#pose(s, q, live === T ? s.t0 + q : this.#step(s, live), T, elb, this.camOverride)}`; const t = S.lt;
     // ทรานซิชันหัว-ท้าย
     const L = S.R.look, I = s.in, O = s.out, left = s.pace.len - c;
     if (I && c < I.dur) this.#trans(L, I, 1 - smooth(c / I.dur));

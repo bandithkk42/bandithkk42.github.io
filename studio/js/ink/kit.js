@@ -32,6 +32,8 @@ export function table(S, t = 0, { hide = [], near = false, fire = 0, pan = false
   if (on('towel')) S.prop('towel').at(-.80, TOP, .68).rot(0, .35, 0);
   if (on('stove')) stove(S, t, { fire, pan });
 }
+/** สีหน้าที่ค่อย ๆ เปลี่ยน ไม่สลับทันที: faces(t, [[0, 'smile'], [.75, 'smell'], [2.55, 'happy']])  ใช้ได้ทั้ง h.face(...) และ cook({ face })  r = ช่วงเปลี่ยน (วินาทีของท่า) */
+export const faces = (t, keys, r = .22) => { let i = 0; while (i < keys.length - 1 && t >= keys[i + 1][0] - r / 2) i++; const k = i ? smooth(seg(t, keys[i][0] - r / 2, keys[i][0] + r / 2)) : 1; return k < 1 ? [keys[i - 1][1], keys[i][1], k] : keys[i][1]; };
 /** ตาแม่ครัว */
 export const eyes = (S, look, fov = 50, { soft = 1.5, ...o } = {}) => { S.R.look.soft = soft; return S.fpv(S.chars.girl, look, fov, o); };
 /** มือวางพัก */

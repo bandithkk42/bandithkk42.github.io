@@ -70,14 +70,15 @@ float cookK = 0., coatK = 0., coatS = 0., scoreK = 0.;` + NOISE)
 /** แผ่นที่นอนราบบนโต๊ะ แล้วม้วนตามก้อนได้ (แฮม ฟิล์ม แป้ง สาหร่าย ฯลฯ) */
 export class Sheet {
   constructor(S, geo, mat) {
-    this.g = geo.index ? geo.clone() : geo; this.b = this.g.attributes.position.array.slice(); this.n = this.b.length / 3;
+    this.S = S; this.g = geo.index ? geo.clone() : geo; this.b = this.g.attributes.position.array.slice(); this.n = this.b.length / 3;
     this.g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.b), 3).setUsage(THREE.DynamicDrawUsage));
     this.m = new THREE.Mesh(this.g, mat); this.m.castShadow = this.m.receiveShadow = true; this.m.frustumCulled = false; this.m.visible = false; S.scene.add(this.m);
     S.extra.push(this);
   }
   reset() { this.m.visible = false; }
-  /** fn(x,y,z,i) -> [x กว้าง, d ระยะตามแนวม้วน, h ความสูงเหนือโต๊ะ];  roll: {x0,y0,z0,s,R,T} */
+  /** fn(x,y,z,i) -> [x กว้าง, d ระยะตามแนวม้วน, h ความสูงเหนือโต๊ะ];  roll: {x0,y0,z0,s,R,T}  (S.dry = ผู้กำกับแค่ขอดูท่าทาง ไม่ต้องดัดแผ่น) */
   set(fn, r) {
+    if (this.S.dry) return this;
     const P = this.g.attributes.position.array, b = this.b;
     for (let i = 0; i < this.n; i++) {
       const [x, d, h] = fn(b[i * 3], b[i * 3 + 1], b[i * 3 + 2], i), q = rollPoint(x, d, h, r);

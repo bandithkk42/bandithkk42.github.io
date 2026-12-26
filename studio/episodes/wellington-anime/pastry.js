@@ -29,7 +29,8 @@ export const pastry = [
       const F = S.food, R = .0585, T = .0048, s = kf(t, [[1.35, .052], [3.55, .400]]), roll = { x0: 0, y0: Y0, z0: .318, R, T, s: t >= .72 ? s : -1, pinch: E.io(seg(t, 2.85, 3.5)) }, C = Y0 + T + R; base(S, t); flour(S); const ln = seg(s, .07, .40), h = cook(S, { z: .05 + .07 * ln, lean: .12 + .22 * ln, look: [0, TOP + .03, .318 + s], face: 'down' });
       if (t < 3.6) {
         F.dough({ w: .375, d: .375, th: T }, roll); const dn = E.in(seg(t, .15, .70)), c = [0, C + .17 * (1 - dn), .318 + s - .05 * (1 - dn)]; A.rollAt(S.prop('hamlog'), c, (s - .052) / R, { r: .0525 });
-        const rl = E.io(seg(t, .85, 1.12)), g = E.io(seg(t, 1.1, 1.4)); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, al = .85; h.hand(q, t < 1.1 ? { p: [m * (.128 + .035 * rl), c[1] + .010 + .045 * rl, c[2] + .004], f: h.dir(-m * .20, -.30, 1), d: h.dir(-m, -.18, -.1), pose: ['cup', 'relax', rl], anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) } : { p: [m * lerp(.150, .080, g), lerp(C + .05, C + (R + .014) * Math.sin(al) + .008, g), c[2] - lerp(.05, (R + .014) * Math.cos(al), g)], f: h.dir(-m * .12, -.02, 1), d: h.dir(0, -.85, .45), pose: 'press', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); }
+        // วางก้อนลง -> มือลอยอ้อมปลายก้อนขึ้นไปวางข้างบน เป็นเส้นโค้งเดียว แล้วกดม้วน
+        const g = E.io(seg(t, .80, 1.38)), al = .85, bez = (a, b, d) => a * (1 - g) ** 2 + 2 * b * g * (1 - g) + d * g * g; for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: [m * bez(.128, .195, .080), bez(c[1] + .010, C + .105, C + (R + .014) * Math.sin(al) + .008), c[2] + bez(.004, -.020, -(R + .014) * Math.cos(al))], f: U.mix3([-m * .20, -.30, 1], [-m * .12, -.02, 1], g), d: U.mix3([-m, -.18, -.1], [0, -.85, .45], g), pose: ['cup', 'press', g], anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); }
       } else {
         h.body({ z: .125 }); const p = F.cook('well', 'tex_baked', { cook: 0 }, { mask: 'tex_mask' }).at(0, TOP, .70), u = t - 3.6, pt = Math.abs(Math.sin(u * 6.4)) * smooth(seg(u, .1, .35)); p.size(1, 1 - .02 * (1 - pt), 1); for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; h.hand(q, { p: [m * .085, C + .066 + .030 * pt, .690], f: h.dir(-m * .20, -.22, 1), d: h.dir(0, -1, -.25), pose: 'cup', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); }
       }
@@ -77,8 +78,8 @@ export const pastry = [
     id: 'score', name: 'กรีดลาย', dur: 4, speed: 1.25, set: 'kitchen',
     act(S, t) {
       base(S, t); const b = t < 2 ? 0 : 1, q = S.food.scoreAt(b, clamp((t - b * 2 - .06) / .385, 0, 4.999)), h = cook(S, { x: -.06, look: [0, TOP + .08, .50], face: 'focus' }); raw(S, { coat: 1, score: q.score });
-      const dn = smooth(clamp(q.p[2] / .052)), kn = A.aimTool(S.prop('knife'), [q.p[0], q.p[1] + W[1] + .001 + q.lift, q.p[2] + W[2]], b ? [-.50, .44, -.74] : [lerp(-.46, -.34, dn), lerp(.56, .92, dn), lerp(-.70, -.20, dn)], .219, 0);      // ฝั่งไกล: ตั้งมีดชันขึ้นตามความโค้ง ใบไม่ตัดผ่านเนื้อก้อน
- S.grab(h, 'R', kn, 'knifeTip', { pole: h.dir(-.8, -.5, -.3) }); rest(h, 'L', [.232, TOP + .020, .42]);
+      const dn = smooth(clamp(q.p[2] / .052)), kn = A.aimTool(S.prop('knife'), [q.p[0], q.p[1] + W[1] + .001 + q.lift, q.p[2] + W[2]], b ? [-.50, .44, -.74] : U.mix3([-.60, .74, -.30], [-.50, .84, -.20], dn), .219, 0);      // ด้ามเอนไปทางแขน ข้อมือจึงตรง  ปลายจังหวะตั้งมีดชันขึ้นตามความโค้ง ใบไม่ตัดผ่านเนื้อก้อน
+      S.grab(h, 'R', kn, 'knifeTip', { pole: h.dir(-.8, -.5, -.3) }); rest(h, 'L', [.232, TOP + .020, .42]);
     },
     cams: [
       [0, (S, t, l) => front(S, [-.012, TOP + .135, .48], { a: .16, d: .78, h: .44, fov: 37, push: .06, l: l / 2 })],

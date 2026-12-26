@@ -49,7 +49,7 @@ export class InkChar {
   show(part, on = true) { this.m[part]?.forEach(o => o.visible = on); return this; }
 
   reset(t = 0) {
-    this.t = t; this.visible = true; for (const n in this.m) for (const o of this.m[n]) o.visible = true;
+    this.t = t; this.elb = null; this.visible = true; for (const n in this.m) for (const o of this.m[n]) o.visible = true;
     this.p = { x: 0, y: 0, z: 0, ry: 0, scale: 1, hx: 0, hy: 0, hz: 0, hips: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], look: null, lookW: 1, breathe: 1, seed: 0, L: { fk: [.04, .10, .16], pose: 'relax' }, R: { fk: [.04, .10, .16], pose: 'relax' }, legs: null, walk: null, sit: 0, face: {}, blink: true, sway: 0 };
     return this;
   }
@@ -67,6 +67,8 @@ export class InkChar {
   local(x, y, z) { const p = this.p, c = Math.cos(p.ry), s = Math.sin(p.ry), k = p.scale; return new Vector3(p.x + (x * c + z * s) * k, p.y + y * k, p.z + (-x * s + z * c) * k); }
   dir(x, y, z) { const c = Math.cos(this.p.ry), s = Math.sin(this.p.ry); return new Vector3(x * c + z * s, y, -x * s + z * c); }
   headQ() { return this.b.head.getWorldQuaternion(Q()).multiply(this.rq.head.clone().invert()); }
+  /** ทิศที่ศอกชี้ออก (แกนลำตัว, ยาว = น้ำหนัก แขนเกือบเหยียดตรงนับน้อย) ของแขนที่ทำงานอยู่ ณ ท่านี้  ผู้กำกับเอาไปเฉลี่ยตามเวลา -> this.elb */
+  elbows() { const e = this.el = {}; this.apply(); this.el = null; return e.L || e.R ? e : null; }
   /** จุดบนหัว (เมตรจากข้อต่อคอ) -> โลก ตามท่าที่สั่งไว้แล้ว */
   onHead(x, y, z) { this.apply(); return new Vector3(x, y, z).multiplyScalar(this.p.scale * this.hs).applyQuaternion(this.headQ()).add(this.b.head.getWorldPosition(new Vector3())); }
   mouth(up = 0, out = 0) { const m = this.rig.mouth ?? [0, .035, .085]; return this.onHead(m[0], m[1] + up, m[2] + out); }
@@ -157,12 +159,13 @@ export class InkChar {
     const x = clamp((L1 * L1 - L2 * L2 + d * d) / (2 * d), -L1, L1), h = Math.sqrt(Math.max(L1 * L1 - x * x, 0)), E = new Vector3(), f = new Vector3(), e = new Vector3(), H = new Vector3(), X0 = new Vector3(s, 0, 0), H0 = new Vector3(0, -s, 0), R0 = Q().setFromRotationMatrix(new Matrix4().makeBasis(X0, H0, new Vector3().crossVectors(X0, H0))).invert(), fr = z => Q().setFromRotationMatrix(new Matrix4().makeBasis(z, H, new Vector3().crossVectors(z, H))).multiply(R0);
     // บานพับศอก: แกนตั้งฉากระนาบแขน
     const bend = P => { E.copy(S).addScaledVector(dir, x).addScaledVector(P, h); f.copy(W).sub(E).normalize(); e.copy(E).sub(S).normalize(); H.crossVectors(e, f); if (H.lengthSq() < 1e-5) H.crossVectors(P, e).negate(); H.normalize(); };
-    if (a.elbow !== 0 && (a.ik || a.mix) && h > .02 * k) {      // ศอกขยับหาที่ที่ข้อมือไม่หัก (ถ่วงน้ำหนักทุกมุมรอบแกนไหล่-ข้อมือ จึงเลื่อนต่อเนื่องตามเวลา ไม่กระโดด)
-      const n = pole.clone(), b = new Vector3().crossVectors(dir, n), out = this.dir(s, 0, 0), c0 = [], P = new Vector3(); let lo = 1e9;
-      for (let i = 0; i < 36; i++) { const q = i * Math.PI / 18; P.copy(n).multiplyScalar(Math.cos(q)).addScaledVector(b, Math.sin(q)); bend(P); const w = wrist(fr(f).invert().multiply(Dh), s), c = strain(w) + .40 * (1 - Math.cos(q)) + over((E.y - S.y) / k + .05, .07) + over(-E.clone().sub(S).dot(out) / k, .05); c0.push([c, q]); lo = Math.min(lo, c); }
+    const fx = (a.ik || a.mix) && this.elb?.[side]; let ok = false; if (fx) { const P = this.dir(...fx); P.addScaledVector(dir, -P.dot(dir)); if (ok = P.length() > .02 * Math.hypot(...fx)) pole.copy(P.normalize()); }      // ผู้กำกับเฉลี่ยทิศศอกตามเวลาไว้ให้แล้ว
+    if (!ok && a.elbow !== 0 && (a.ik || a.mix) && h > .02 * k) {      // ศอกขยับหาที่ที่ข้อมือไม่หัก โดยไม่ชี้ขึ้นหรือชี้ไปข้างหน้าแบบที่คนไม่ทำ (ถ่วงน้ำหนักทุกมุมรอบแกนไหล่-ข้อมือ จึงเลื่อนต่อเนื่องตามเวลา ไม่กระโดด)
+      const n = pole.clone(), b = new Vector3().crossVectors(dir, n), out = this.dir(s, 0, 0), fwd = this.dir(0, 0, 1), up = new Vector3(0, 1, 0).addScaledVector(dir, -dir.y), c0 = [], P = new Vector3(); let lo = 1e9;
+      for (let i = 0; i < 36; i++) { const q = i * Math.PI / 18; P.copy(n).multiplyScalar(Math.cos(q)).addScaledVector(b, Math.sin(q)); bend(P); const w = wrist(fr(f).invert().multiply(Dh), s), c = strain(w) + .40 * (1 - Math.cos(q)) + over((E.y - S.y) / k + .05, .07) + over(-E.clone().sub(S).dot(out) / k, .05) + over(P.dot(up) - .15, .75) + over(P.dot(fwd) - .25, .6); c0.push([c, q]); lo = Math.min(lo, c); }
       let cx = 0, cy = 0; for (const [c, q] of c0) { const w = Math.exp(-(c - lo) / .07); cx += w * Math.cos(q); cy += w * Math.sin(q); } const q = Math.atan2(cy, cx) * (a.elbow ?? 1); pole.copy(n).multiplyScalar(Math.cos(q)).addScaledVector(b, Math.sin(q));
     }
-    bend(pole);
+    bend(pole); if (this.el && (a.ik || a.mix)) { const c = Math.cos(this.p.ry), n = Math.sin(this.p.ry), m = clamp(h / (.10 * k), .03, 1); this.el[side] = [(pole.x * c - pole.z * n) * m, pole.y * m, (pole.x * n + pole.z * c) * m]; }
     const Da = fr(e), Df = fr(f); this.#world('arm_' + side, Da); if (B['slv_' + side]) { const c0 = clav.getWorldQuaternion(Q()).multiply(this.rq['clav_' + side].clone().invert()); this.#world('slv_' + side, Q().setFromUnitVectors(X0.clone().applyQuaternion(c0), e).multiply(c0)); } this.#world('fore_' + side, Df);
     const rel = Df.clone().invert().multiply(Dh), wr = wrist(rel, s), { tw, wf, wl } = wr;
     for (const [n, m] of [['fore1_', .48], ['fore2_', .95]]) if (B[n + side]) this.#world(n + side, Df.clone().multiply(qa(X, tw * m)));
