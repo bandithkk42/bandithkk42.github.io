@@ -22,10 +22,13 @@ export class Tree {
         if (L > 1e-14) { T.push(P[a], P[a + 1], P[a + 2], ux, uy, uz, vx, vy, vz); N.push(x / L, y / L, z / L); W.push(w[i0], w[i1], w[i2]); const r = find(w[i0]); par[find(w[i1])] = r; par[find(w[i2])] = r; }
       }
     }
-    // แต่ละก้อนที่ต่อกัน: ปริมาตรติดลบ = โมเดลกลับด้าน ให้หันผิวออก; ขอบเปิดเยอะ = แผ่นบาง (ใบไม้) ไม่มีข้างใน
-    const nt = N.length / 3, V = new Map(), E = new Map(); for (let k = 0; k < nt; k++) { const r = find(W[k * 3]), q = k * 9; let o = V.get(r); if (!o) V.set(r, o = { v: 0, n: 0, e: 0 }); o.n++; o.v += (T[q] * N[k * 3] + T[q + 1] * N[k * 3 + 1] + T[q + 2] * N[k * 3 + 2]) * Math.hypot(T[q + 4] * T[q + 8] - T[q + 5] * T[q + 7], T[q + 5] * T[q + 6] - T[q + 3] * T[q + 8], T[q + 3] * T[q + 7] - T[q + 4] * T[q + 6]); for (let c = 0; c < 3; c++) { const a = W[k * 3 + c], b = W[k * 3 + (c + 1) % 3], key = a < b ? a * 2097152 + b : b * 2097152 + a; E.set(key, (E.get(key) ?? 0) + 1); } }
-    for (const [key, n] of E) if (n === 1) V.get(find(Math.floor(key / 2097152))).e++;
-    this.sheet = new Uint8Array(nt); for (let k = 0; k < nt; k++) { const o = V.get(find(W[k * 3])); if (o.e > o.n * .12) this.sheet[k] = 1; else if (o.v < 0) for (let a = 0; a < 3; a++) N[k * 3 + a] *= -1; }
+    // หันทุกหน้าให้ไปทางเดียวกันทั้งก้อน (โมเดลหลายวัสดุบางช่วงกลับด้าน) แล้วดูทั้งก้อน: ปริมาตรติดลบ = กลับด้านทั้งก้อน ให้หันผิวออก; ขอบเปิดเยอะหรือแบนข้างเดียว = แผ่นบาง (ใบไม้ แอ่งซอส) ไม่มีข้างใน
+    const nt = N.length / 3, V = new Map(), E = new Map(), nb = new Int32Array(nt * 3).fill(-1), key = (a, b) => a < b ? a * 2097152 + b : b * 2097152 + a;
+    for (let k = 0; k < nt; k++) for (let c = 0; c < 3; c++) { const a = W[k * 3 + c], b = W[k * 3 + (c + 1) % 3]; if (a === b) continue; const q = key(a, b), e = E.get(q); if (!e) E.set(q, { n: 1, k, c, d: a < b }); else { e.n++; if (e.n === 2) { const same = e.d === (a < b) ? 1 : 0; nb[k * 3 + c] = e.k * 2 + same; nb[e.k * 3 + e.c] = k * 2 + same; } } }
+    const turn = new Int8Array(nt), todo = []; for (let i = 0; i < nt; i++) { if (turn[i]) continue; turn[i] = 1; todo.push(i); while (todo.length) { const k = todo.pop(); for (let c = 0; c < 3; c++) { const o = nb[k * 3 + c]; if (o < 0 || turn[o >> 1]) continue; turn[o >> 1] = o & 1 ? -turn[k] : turn[k]; todo.push(o >> 1); } } }
+    for (let k = 0; k < nt; k++) { if (turn[k] < 0) for (let a = 0; a < 3; a++) N[k * 3 + a] *= -1; const q = k * 9, r = find(W[k * 3]), ar = Math.hypot(T[q + 4] * T[q + 8] - T[q + 5] * T[q + 7], T[q + 5] * T[q + 6] - T[q + 3] * T[q + 8], T[q + 3] * T[q + 7] - T[q + 4] * T[q + 6]); let o = V.get(r); if (!o) V.set(r, o = { v: 0, n: 0, e: 0, a: 0, x: 0, y: 0, z: 0 }); o.n++; o.a += ar; o.x += N[k * 3] * ar; o.y += N[k * 3 + 1] * ar; o.z += N[k * 3 + 2] * ar; o.v += (T[q] * N[k * 3] + T[q + 1] * N[k * 3 + 1] + T[q + 2] * N[k * 3 + 2]) * ar; }
+    const rim = new Set(); for (const e of E.values()) if (e.n === 1) { V.get(find(W[e.k * 3])).e++; rim.add(W[e.k * 3 + e.c]).add(W[e.k * 3 + (e.c + 1) % 3]); }
+    this.sheet = new Uint8Array(nt); this.open = new Uint8Array(nt); for (let k = 0; k < nt; k++) { const o = V.get(find(W[k * 3])); if (rim.size && (rim.has(W[k * 3]) || rim.has(W[k * 3 + 1]) || rim.has(W[k * 3 + 2]))) this.open[k] = 1; if (o.e > o.n * .12 || (o.e && Math.hypot(o.x, o.y, o.z) > o.a * .7)) this.sheet[k] = 1; else if (o.v < 0) for (let a = 0; a < 3; a++) N[k * 3 + a] *= -1; }
     const K = this.n = N.length / 3; this.T = new Float32Array(T); this.N = new Float32Array(N); const C = new Float32Array(K * 3), S = this.T;
     for (let k = 0; k < K; k++) for (let a = 0; a < 3; a++) C[k * 3 + a] = S[k * 9 + a] + (S[k * 9 + 3 + a] + S[k * 9 + 6 + a]) / 3;
     const id = Uint32Array.from({ length: K }, (_, k) => k), B = [], L = [], make = (s, e) => {
@@ -38,7 +41,7 @@ export class Tree {
     if (K) make(0, K); this.id = id; this.B = new Float32Array(B); this.L = new Int32Array(L); this.stack = new Int32Array(128); this.box = K ? new Box3(new Vector3(B[0], B[1], B[2]), new Vector3(B[3], B[4], B[5])) : new Box3();
   }
   /** จุดใกล้สุดในรัศมี r (หน่วยของโมเดล)  ผลอยู่ที่ this.q (จุดบนผิว) this.f (ทิศหน้าผิว) this.s (+1 ข้างนอก -1 ข้างใน)  คืนระยะ หรือ -1 ถ้าไม่มี */
-  near(x, y, z, r) {
+  near(x, y, z, r, slack = 0) {
     const { T, N, B, L, id, stack } = this; if (!this.n) return -1; let best = r * r, qn = -1, hit = -1, qx = 0, qy = 0, qz = 0, sg = 1, sp = 0; stack[sp++] = 0;
     const far = m => { const b = m * 6, dx = x < B[b] ? B[b] - x : x > B[b + 3] ? x - B[b + 3] : 0, dy = y < B[b + 1] ? B[b + 1] - y : y > B[b + 4] ? y - B[b + 4] : 0, dz = z < B[b + 2] ? B[b + 2] - z : z > B[b + 5] ? z - B[b + 5] : 0; return dx * dx + dy * dy + dz * dz; };
     while (sp) {
@@ -52,9 +55,10 @@ export class Tree {
         }
         const ex = px - ux * v - vx * w, ey = py - uy * v - vy * w, ez = pz - uz * v - vz * w, d = ex * ex + ey * ey + ez * ez; if (d > best * 1.00001 + 1e-16) continue;
         const dn = ex * N[k * 3] + ey * N[k * 3 + 1] + ez * N[k * 3 + 2], an = d > 1e-18 ? Math.abs(dn) / Math.sqrt(d) : 1;      // จุดใกล้สุดอยู่บนขอบร่วมของหลายหน้า: ใช้หน้าที่หันหาจุดตรงที่สุดตัดสินว่าอยู่ข้างในหรือข้างนอก
-        if (d < best * .99999 - 1e-16 || an > qn) { best = Math.min(best, d); qn = an; sg = dn < 0 && !this.sheet[k] ? -1 : 1; hit = k; qx = x - ex; qy = y - ey; qz = z - ez; }
+        if ((!slack && d < best * .99999 - 1e-16) || an > qn) { if (!slack) best = Math.min(best, d); qn = an; sg = dn < 0 && !this.sheet[k] ? -1 : 1; hit = k; qx = x - ex; qy = y - ey; qz = z - ez; }
       }
     }
+    if (hit >= 0 && slack === 0 && this.open[hit] && !this.sheet[hit]) { const d = Math.sqrt(best), X0 = [qx, qy, qz]; this.near(x, y, z, d + .0012, .0012); (this.q ??= new Vector3()).set(...X0); return d; }      // รอยต่อระหว่างวัสดุไม่สนิท: ให้หน้าข้างรอยต่อที่หันหาจุดตรงที่สุดตัดสินข้างในข้างนอก
     if (hit < 0) return -1; this.s = sg; (this.q ??= new Vector3()).set(qx, qy, qz); (this.f ??= new Vector3()).set(N[hit * 3], N[hit * 3 + 1], N[hit * 3 + 2]); return Math.sqrt(best);
   }
 }
@@ -86,7 +90,7 @@ export class Deck {
   constructor({ y, x0, x1, z0, z1, h = .05 }) { this.c = new Vector3((x0 + x1) / 2, y - h / 2, (z0 + z1) / 2); this.e = new Vector3((x1 - x0) / 2, h / 2, (z1 - z0) / 2); }
   at(p, r = .06) {
     const x = p.x - this.c.x, y = p.y - this.c.y, z = p.z - this.c.z, a = Math.abs(x) - this.e.x, b = Math.abs(y) - this.e.y, c = Math.abs(z) - this.e.z, n = new Vector3();
-    if (a <= 0 && b <= 0 && c <= 0) { if (y > 0 || b > Math.max(a, c)) n.set(0, y < 0 ? -1 : 1, 0); else if (a > c) n.set(Math.sign(x), 0, 0); else n.set(0, 0, Math.sign(z)); const d = n.y ? b : Math.max(a, c); return { d, n }; }
+    if (a <= 0 && b <= 0 && c <= 0) { const d = y - this.e.y, e = Math.max(a, c); if (d > e) n.set(0, 1, 0); else if (a > c) n.set(Math.sign(x), 0, 0); else n.set(0, 0, Math.sign(z)); return { d: Math.max(d, e), n }; }      // จมอยู่ในโต๊ะ: ขึ้นข้างบนหรือออกข้าง ไม่มีวันทะลุลงใต้โต๊ะ
     n.set(Math.max(a, 0) * Math.sign(x), Math.max(b, 0) * Math.sign(y), Math.max(c, 0) * Math.sign(z)); const d = n.length(); return d > r ? null : { d, n: n.divideScalar(d || 1) };
   }
 }
@@ -99,6 +103,12 @@ export class Rod {
     const y = p.y - this.c[1], z = p.z - this.c[2], q = Math.hypot(y, z), x = p.x - this.c[0], e = Math.abs(x) - this.half; let R = this.r; if (this.core !== R) { let a = Math.atan2(-z, -y); if (a < -.6) a += Math.PI * 2; const k = clamp((this.cover - a) / .5 + .5, 0, 1); R = this.core + (R - this.core) * k * k * (3 - 2 * k); }
     const d = q - R, n = new Vector3(0, y / (q || 1), z / (q || 1)); if (e > 0) { if (d <= 0) return e > far ? null : { d: e, n: n.set(Math.sign(x), 0, 0) }; const L = Math.hypot(d, e); return L > far ? null : { d: L, n: n.multiplyScalar(d / L).setX(Math.sign(x) * e / L) }; } return d > far ? null : { d, n };
   }
+}
+
+/** ก้อนรีแบบคำนวณตรง ๆ (แก้ม หน้าผาก ไหล่ ที่ขยับตามโครงกระดูก)  c = กลาง (โลก), q = การหมุน, r = [รัศมี x, y, z] */
+export class Ball {
+  constructor({ c, q, r }) { this.c = c.clone(); this.q = q.clone(); this.i = q.clone().invert(); this.r = r; }
+  at(p, far = .06) { const [a, b, c] = this.r, v = p.clone().sub(this.c).applyQuaternion(this.i), k0 = Math.hypot(v.x / a, v.y / b, v.z / c), n = new Vector3(v.x / (a * a), v.y / (b * b), v.z / (c * c)), k1 = n.length() || 1, d = k0 * (k0 - 1) / k1; return d > far ? null : { d, n: n.divideScalar(k1).applyQuaternion(this.q) }; }
 }
 
 /** ลูกกลมตามนิ้วและฝ่ามือ วัดจากเนื้อมือจริงตอนโหลด (มือซ้าย เมตรจากข้อมือ X ปลายนิ้ว Y หลังมือ Z โป้ง)  g = ท่อน (0 ฝ่ามือ, 1-3 ข้อนิ้ว)  w = แรงดูดเข้าหาผิว */
@@ -135,13 +145,14 @@ export function conform(ch, side, W, q, P, on, solids, { move = true, around = [
   const world = p => c.set(p.x * k, p.y * k, p.z * s * k).applyQuaternion(q).add(w), local = v => { n.copy(v).applyQuaternion(qi); n.z *= s; return n; };
   /** ผิวใกล้สุดของลูกกลม: { g ช่องว่าง, n ทิศในแกนมือ, a แรงดูด } */
   const ask = (b, p, who) => {
-    world(p); let o = null; const r = b.r * k; for (const S of on) { const R = who ? S.reach ?? .03 : S.fall ?? S.reach ?? .03, h = S.at(c, r + R); if (h && (!o || h.d - r < o.g)) o = { g: h.d - r, v: h.n, R, D: S.drape ?? 1, a: S.fingers && !S.fingers.includes(who) ? 0 : S.k ?? 1 }; } for (const S of solids) { const h = S.at(c, r + .002); if (h && h.d - r < PRESS && (!o || h.d - r < o.g)) o = { g: h.d - r, v: h.n, R: 1, a: 0 }; }
+    world(p); let o = null; const r = b.r * k; for (const S of on) { const R = who ? S.reach ?? .03 : S.fall ?? S.reach ?? .03, h = S.at(c, r + R); if (h && (!o || h.d - r < o.g)) o = { g: h.d - r, v: h.n, R, D: S.drape ?? 1, a: S.fingers && !S.fingers.includes(who) ? 0 : S.k ?? 1, w: Math.min(1, (S.k ?? 1) * 2) }; } for (const S of solids) { const h = S.at(c, r + .002); if (h && h.d - r < PRESS && (!o || h.d - r < o.g)) o = { g: h.d - r, v: h.n, R: 1, a: 0, w: 1 }; }
     if (who) for (const S of around) { const h = S.at(c, r + .002); if (h && h.d - r < PRESS && h.d > -r * 1.3 && (!o || h.d - r < o.g)) o = { g: h.d - r, v: h.n, R: 1, a: 0, soft: 1 }; } return o;
   };
-  // ฝ่ามือ: ดันออกตามแนวหลังมือจนไม่จม (palm = ให้แตะพอดีด้วย ยิ่งไกลยิ่งดูดเบา มือที่กำลังลงจึงไม่กระตุก)
-  const palm = Math.max(0, ...on.map(S => S.palm ? (S.palm === true ? 1 : S.palm) * (S.k ?? 1) : 0)), PR = Math.max(.001, ...on.map(S => S.palm ? S.fall ?? S.reach ?? .03 : 0)); let fade = null; if (move) for (let i = 0; i < 4; i++) {
-    let need = -1e9; for (const b of H.palm) { const o = ask(b, b.c); if (!o) continue; const u = o.v.dot(up); if (u < .25) continue; need = Math.max(need, (PRESS * 1.5 - o.g) / u); } if (need < -1) break;
-    if (need < 0) { if (!palm) break; if (fade === null) { const x = clamp(-need / PR * 2 - 1, 0, 1); fade = palm * (1 - x * x * (3 - 2 * x)); } need *= i ? Math.min(1, fade * 1.0001) === 1 ? 1 : 0 : fade; } if (Math.abs(need) < 1e-5) break; w.addScaledVector(up, clamp(need, -.03, .04));
+  // ฝ่ามือ: จมอยู่ = ดันออก (หลังมือหันออกจากผิว = ดันตามแนวหลังมือ มือตะแคง = ดันตามแนวผิว มือจึงไม่กระเด็นไปข้าง ๆ)  palm = ให้แตะพอดีด้วย ยิ่งไกลยิ่งดูดเบา มือที่กำลังลงจึงไม่กระตุก
+  const palm = Math.max(0, ...on.map(S => S.palm ? (S.palm === true ? 1 : S.palm) * (S.k ?? 1) : 0)), PR = Math.max(.001, ...on.map(S => S.palm ? S.fall ?? S.reach ?? .03 : 0)); let fade = null; if (move) for (let i = 0; i < 6; i++) {
+    let far = 0, dir = null, gap = -1e9; for (const b of H.palm) { const o = ask(b, b.c); if (!o) continue; const u = o.v.dot(up), e = PRESS * 1.5 - o.g; if (e > 0) { const x = clamp((u - .3) / .5, 0, 1), m = o.v.clone().lerp(up, x * x * (3 - 2 * x)).normalize(), a = e * o.w / Math.max(.3, m.dot(o.v)); if (a > far) { far = a; dir = m; } } else if (u >= .25) gap = Math.max(gap, e / u); }
+    if (far > 1e-5) { w.addScaledVector(dir, Math.min(far, .04)); continue; } if (!palm || gap < -1) break;
+    if (fade === null) { const x = clamp(-gap / PR * 2 - 1, 0, 1); fade = palm * (1 - x * x * (3 - 2 * x)); } else if (fade < .9999) break; gap *= fade; if (gap > -1e-5) break; w.addScaledVector(up, Math.max(gap, -.03));
   }
   const ax = ch.ax.L, R = [new Quaternion(), new Quaternion(), new Quaternion()], Q = new Quaternion(), J = [new Vector3(), new Vector3(), new Vector3()];
   const finger = (who, near) => {      // near = นิ้วข้าง ๆ ขยับไปเท่าไร นิ้วที่ไม่โดนอะไรจะตามเพื่อน มือจึงยังเป็นรูปมือ
