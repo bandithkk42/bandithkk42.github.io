@@ -1,5 +1,6 @@
 // ตรวจความต่อเนื่องของตอน: หามือหรือของที่กระโดด / โผล่ / หาย กลางช็อต (ไม่ต้องเรนเดอร์ภาพ จึงเร็ว)
 import * as THREE from 'three';
+import { Skin, gapAlong, lowest, sunk } from '../ink/touch.js';
 
 /** คืนรายการจุดน่าสงสัย [{t, what, kind, d}]  d = ระยะที่ขยับใน 1 เฟรม คิดเป็นสัดส่วนของความสูงจอ */
 export function checkContinuity(D, { fps = 30, from = 0, to = D.duration, jump = .10, ratio = 3 } = {}) {
@@ -97,4 +98,52 @@ export function checkWrists(D, { step = 1 / 6, from = 0, to = D.duration, twist 
     }
   } finally { S.render = render; D.ov.draw = draw; D.smooth = false; }
   return Object.values(found).sort((a, b) => b.over - a.over).map(({ over, ...o }) => o);
+}
+
+/** ของที่วางนิ่งแต่ลอย และของสองชิ้นที่จมเข้าหากัน (ตอนลายเส้น)  ดูสองจังหวะต่อช็อต เฉพาะของที่อยู่ในภาพ (ทั้งคลิป 2 นาที ราว 20 วินาที)
+ *  คืน { float: [{ at: 'ฉาก#ช็อต ของ', on: 'อยู่เหนืออะไร', mm, t }], sink: [{ at: 'ฉาก#ช็อต ชิ้นหนึ่ง × อีกชิ้น', mm, t }] } เรียงจากมากสุด  t = วินาทีของคลิป
+ *  ไม่ใช่ข้อผิดพลาด: ของที่รองด้วยแผ่นอาหาร (แป้ง แฮม เห็ด ซอส เป็นผิวที่คำนวณสด ไม่นับเป็นพร็อพ) ขนแปรงที่กดบนผิว มีดในของที่กำลังหั่น  skip = พร็อพที่ไม่ต้องดู เช่น ตะกร้าที่มีของอยู่ข้างใน */
+export function checkTouch(D, { from = 0, to = D.duration, at = [.2, .75], float = [.9, 48], sink = 1.6, skip = /^(coals|mitt|napkin|towel)/ } = {}) {
+  const S = D.stage, render = S.render, draw = D.ov.draw, V = THREE.Vector3, F = {}, G = {}, down = new V(0, -1, 0), keep = (M, k, o) => { if (!(M[k]?.mm >= o.mm)) M[k] = { ...o, mm: +o.mm.toFixed(1), t: +o.t.toFixed(2) }; };
+  const has = (o, p) => { for (; o; o = o.parent) if (o === p) return true; return false; }, over = (a, b, h = 0) => a.min.x < b.max.x && a.max.x > b.min.x && a.min.z < b.max.z && a.max.z > b.min.z && a.min.y - h < b.max.y && a.max.y > b.min.y;
+  S.render = () => { }; D.ov.draw = () => null; D.smooth = true;
+  try {
+    for (const s of D.scenes) s.cams.forEach(([a], i) => at.forEach(w => {
+      const T = D.when(s, a + ((s.cams[i + 1]?.[0] ?? s.dur) - a) * w); if (T < from || T >= to) return;
+      D.frame(T + 1 / 30); S.scene.updateMatrixWorld(true); const next = {}; for (const k in S.items) next[k] = S.items[k].o.matrixWorld.clone(); D.frame(T); S.scene.updateMatrixWorld(true);
+      const own = new Set(Object.values(S.items).map(q => q.o)), decks = (S.set?.def.decks ?? []), L = [], shot = s.id + '#' + i + ' ';
+      for (const k in S.items) {
+        const q = S.items[k]; if (!q.o.visible || skip.test(k) || skip.test(q.name)) continue; const sk = new Skin(q, { prune: c => own.has(c) }); if (!sk.L.length) continue; const box = sk.L.reduce((b, x) => b.union(x.box), sk.L[0].box.clone()), n = box.getCenter(new V()).project(S.cam); if (Math.abs(n.x) > 1.3 || Math.abs(n.y) > 1.3 || n.z > 1) continue;
+        const e = next[k].elements; L.push({ k, o: q.o, sk, box, still: q.o.matrixWorld.elements.every((x, j) => Math.abs(x - e[j]) < 3e-4) });
+      }
+      for (const x of L) if (x.still) {      // ช่องว่างใต้ของที่อยู่นิ่ง
+        let g = null, on = ''; const c = x.box.getCenter(new V()); for (const d of decks) if (c.x > d.x0 && c.x < d.x1 && c.z > d.z0 && c.z < d.z1) { const y = -lowest(x.sk) - d.y; if (y > -.05 && (g === null || y < g)) { g = y; on = 'โต๊ะ'; } }
+        for (const y of L) { if (y === x || has(y.o, x.o) || !over(x.box, y.box, .05)) continue; const d = gapAlong(x.sk, y.sk, down, .05); if (d !== null && (g === null || d < g)) { g = d; on = y.k; } }
+        if (g !== null && g * 1000 > float[0] && g * 1000 < float[1]) keep(F, shot + x.k, { at: shot + x.k, on, mm: g * 1000, t: T });
+      }
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const x = L[i], y = L[j]; if (!x.box.intersectsBox(y.box)) continue; const mm = Math.max(sunk(x.sk, y.sk).d, sunk(y.sk, x.sk).d) * 1000, k = shot + x.k + ' × ' + y.k; if (mm > sink) keep(G, k, { at: k, mm, t: T }); }
+    }));
+  } finally { S.render = render; D.ov.draw = draw; D.smooth = false; }
+  const list = M => Object.values(M).sort((a, b) => b.mm - a.mm); return { float: list(F), sink: list(G) };
+}
+
+/** นิ้วหรือข้อมือที่กระตุก: ความเร็วเปลี่ยนกะทันหันหรือกลับทิศระหว่างเฟรมของช็อตเดียวกัน (ทั้งคลิป 2 นาที ราว 1 นาทีครึ่ง)
+ *  คืน [{ at: 'ฉาก#ช็อต ใคร.ข้าง นิ้ว', mm: ความเร็วเปลี่ยนกี่ มม. ต่อเฟรม, back: กลับทิศกี่ มม., t, n: กี่เฟรม }] เรียงจากแรงสุด  นิ้ววัดเทียบกับมือ จึงควรเกือบไม่มีเลย  ข้อมือ (wrist) ที่ขึ้นชื่อคือท่าที่ออกแบบให้เร็ว เช่น สับ เคาะ หรือมืออยู่นอกภาพ */
+export function checkTwitch(D, { fps = 30, from = 0, to = D.duration, finger = 8, wrist = 40 } = {}) {
+  const S = D.stage, render = S.render, draw = D.ov.draw, V = THREE.Vector3, best = {}, H = []; let shot = ''; S.render = () => { }; D.ov.draw = () => null; D.smooth = true;
+  try {
+    for (let f = Math.ceil(from * fps); f < to * fps; f++) {
+      const T = f / fps; D.frame(T); S.scene.updateMatrixWorld(true); if (D.shot !== shot) { H.length = 0; shot = D.shot; } const cur = {};
+      for (const k in S.chars) {
+        const c = S.chars[k]; if (!c.visible || !c.balls) continue;
+        for (const s of ['L', 'R']) { const h = c.b['hand_' + s], inv = h.matrixWorld.clone().invert(), id = `${k}.${s} `; cur[id + 'wrist'] = h.getWorldPosition(new V()); for (const n of ['thumb', 'index', 'middle', 'ring', 'pinky']) cur[id + n] = new V(.018, 0, 0).applyMatrix4(c.b[n + '3_' + s].matrixWorld).applyMatrix4(inv); }
+      }
+      H.push(cur); if (H.length > 3) H.shift(); if (H.length < 3) continue;
+      for (const k in cur) {
+        const [a, b, c] = H.map(q => q[k]); if (!a || !b) continue; const u = b.clone().sub(a), v = c.clone().sub(b), mm = v.clone().sub(u).length() * 1000, back = u.dot(v) < 0 ? Math.min(u.length(), v.length()) * 1000 : 0; if (Math.max(mm, back * 2) < (k.endsWith('wrist') ? wrist : finger)) continue;
+        const at = shot + ' ' + k, o = best[at] ??= { at, mm: 0, back: 0, t: 0, n: 0 }; o.n++; if (mm > o.mm) Object.assign(o, { mm: +mm.toFixed(1), back: +back.toFixed(1), t: +T.toFixed(2) });
+      }
+    }
+  } finally { S.render = render; D.ov.draw = draw; D.smooth = false; }
+  return Object.values(best).sort((a, b) => b.mm - a.mm);
 }

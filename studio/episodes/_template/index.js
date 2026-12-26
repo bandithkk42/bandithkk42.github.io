@@ -17,11 +17,11 @@ export default {
     {
       id: 'hello', name: 'ทักทาย', dur: 4, set: 'kitchen', in: { type: 'fade', dur: .4 },
       act(S, t) {
-        table(S, t); slab(S); S.prop('mush', 'm0').at(-.05, BT, .47).size(1.08); S.prop('mush', 'm1').at(.05, BT, .50).rot(0, 1.3, .1).size(1.0);
+        table(S, t); slab(S); S.sit(S.prop('mush', 'm0').at(-.05, BT, .47).size(1.08), BT); S.sit(S.prop('mush', 'm1').at(.05, BT, .50).rot(0, 1.3, .1), BT);      // sit = วางให้ก้นของแตะเขียงพอดี (ของทับของใช้ S.settle  มือแตะของใช้ touch: ของ)
         const h = cook(S, { look: null, lean: .03, face: t < 3 ? 'happy' : 'smile' }).body({ head: [-.02, 0, .05 * Math.sin(t * 2)] });
         for (const q of ['L', 'R']) rest(h, q, [(q === 'L' ? 1 : -1) * .235, TOP + .018, .33]);      // มือซ้ายของตัวละครอยู่ฝั่ง +x
         A.during(h, 'R', t, .5, 3.0, () => h.hand('R', waveHand(h, 'R', t)));      // โบกมือช่วง .5-3 วินาที เข้า-ออกนุ่มเอง (ท่าอื่นที่มีให้ ดูใน js/ink/emotes.js)
-        S.shadowBox([0, 1.05, .30], .72); S.light([-.45, 1, .62]);
+        S.shadowBox([0, 1.05, .30], .72); S.light([-.85, .9, .6]);      // แสงเข้าข้าง ๆ ตัวละครจะดูมีมิติ
       },
       cams: [[0, (S, t, l) => { S.R.look.soft = 2; return S.camera([.06 - .04 * l, 1.42, 1.98 - .03 * l], [-.03, 1.16, .1], 41, { hand: .4 }); }]],
       cues: [[0, 'amb_home', { dur: 12.5, gain: 1 }], [.5, 'n_cloth', { gain: .5 }]],
@@ -38,7 +38,7 @@ export default {
       id: 'end', name: 'จบ', dur: 4, set: 'kitchen', out: { type: 'fade', dur: .8 },
       act(S, t) {
         table(S, t); const k = E.io(seg(t, .3, .9)), h = cook(S, { look: null, lean: .03, face: t > .6 ? 'joy' : 'smile' }).body({ head: [.04 * k, 0, .08 * k] });
-        for (const q of ['L', 'R']) rest(h, q, [(q === 'L' ? 1 : -1) * .16, TOP + .018, .34]); S.shadowBox([0, 1.05, .30], .72); S.light([-.45, 1, .62]);
+        for (const q of ['L', 'R']) rest(h, q, [(q === 'L' ? 1 : -1) * .16, TOP + .018, .34]); S.shadowBox([0, 1.05, .30], .72); S.light([-.85, .9, .6]);
       },
       cams: [[0, (S, t, l) => { S.R.look.soft = 2; return S.camera([-.12, 1.38, 1.30 - .03 * l], [0, 1.30, .1], 36, { hand: .4 }); }]],
       cues: [[.5, 'n_sigh', { gain: .7 }]],
