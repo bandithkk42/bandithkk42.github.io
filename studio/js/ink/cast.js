@@ -55,8 +55,15 @@ void userAlb( inout vec3 c, inout float al, inout vec4 g ){
   else { vec2 o = vec2( mod( floor( q.y ), 2. )*.5, 0. ), d = fract( q+o )-.5; d.x *= uPatK.w; k = 1.-smoothstep( .20, .20+max( e.x, e.y )*1.5, length( d ) ); }
   c = mix( c, uPat, k );
 }`;
+/** ผ้าขึงตึงข้ามกลางอก: แสงตรงกลางตัวไม่ตกเป็นร่อง (ไม่มีรอยเงากลม ๆ ลอยบนเสื้อ)  [y ล่าง, y บน, ครึ่งกว้าง] ท่าตั้งต้น */
+function taut(g, [y0, y1, w]) {
+  const lerpN = (a, b, k) => a + (b - a) * k;
+  if (g.userData.taut) return; g.userData.taut = 1; const p = g.attributes.position, n = g.attributes.normal, S = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), nz = n.getZ(i); if (nz < .3 || Math.abs(x) > w || y < y0 || y > y1) continue; const k = S((w - Math.abs(x)) / (w * .55)) * S((y - y0) / .03) * S((y1 - y) / .03) * .92, X = n.getX(i) * (1 - k), y0n = n.getY(i), Y = y0n < -.04 ? lerpN(y0n, -.04 + (y0n + .04) * .2, Math.min(1, k * 1.6)) : y0n, l = Math.hypot(X, Y, nz); n.setXYZ(i, X / l, Y / l, nz / l); }
+  n.needsUpdate = true;
+}
 export const CAST = {
-  girl: { th: 'แม่ครัว', model: 'ink_girl', skin: ['#f9cdac', '#e09a7b'], blush: '#f3a596', nail: ['#f5b8b0', '#d99089'], hair: ['#3b2826', '#1d1111'], hi: '#86696a', band: ['#cf3b43', '#8f2130'], tee: ['#f8f1ed', '#d6c0cb'], teeIn: '#a88d9c', skirt: ['#dcb9ae', '#ab8488'], sandal: ['#8a5637', '#4f2d20'], fit: { head: 1.13, neck: -.020, sh: -.013 }, face: { ex: 31 } },
+  girl: { th: 'แม่ครัว', model: 'ink_girl', taut: [1.02, 1.25, .092], skin: ['#f9cdac', '#e09a7b'], blush: '#f3a596', nail: ['#f5b8b0', '#d99089'], hair: ['#3b2826', '#1d1111'], hi: '#86696a', band: ['#cf3b43', '#8f2130'], tee: ['#f8f1ed', '#d6c0cb'], teeIn: '#a88d9c', skirt: ['#dcb9ae', '#ab8488'], sandal: ['#8a5637', '#4f2d20'], fit: { head: 1.13, neck: -.020, sh: -.013 }, face: { ex: 31 } },
   auntie: { th: 'ป้าแผงผัก', model: 'ink_auntie', skin: ['#f0bd97', '#c58c70'], blush: '#ef9c8a', nail: ['#e9ab98', '#bf8072'], hair: ['#4b3a36', '#2b2020'], hi: '#8d7670', band: ['#e39a3c', '#b0602c'], bandPat: { c: '#fff2d8', k: [2, 26, 4, 1.5] }, tee: ['#86b6a6', '#5a8685'], teeIn: '#5a8685', apron: ['#f6ead3', '#d0b7ae'], skirt: ['#92566a', '#5f3653'], sandal: ['#8a5637', '#4f2d20'], fit: { head: 1.10, neck: -.014 }, face: { iris: ['#1a0f0e', '#4a2f26', '#a87a5c'], brow: '#4a332c', lip: '#d27a6c', lipK: .5, old: .8, eye: .92, eyeH: .80, browY: -3.4, ny: -23, my: -47, mouthW: 1.1 } },
   uncle: { th: 'ลุงร้านเนื้อ', model: 'ink_uncle', skin: ['#dda277', '#ad7457'], blush: '#dd8a72', nail: ['#dba38a', '#ab7462'], hair: ['#2d2524', '#181212'], hi: '#6a5b5a', band: ['#f3eadc', '#c9b4ae'], bandPat: { c: '#c4434c', k: [1, 30, 5, 1] }, tee: ['#5f7f97', '#40586f'], teeIn: '#40586f', apron: ['#8a4a40', '#5a2f35'], skirt: ['#47577c', '#2f3757'], skirtPat: { c: '#9a5a62', k: [3, 1, 1, 1] }, sandal: ['#6a4632', '#3f271d'], fit: { head: 1.06, neck: -.008 }, face: { iris: ['#150d0c', '#2f1e18', '#74513e'], brow: '#1d1515', browW: 2.0, browY: -5.6, browA: .55, lipK: 0, lashK: .78, old: .8, eye: .90, eyeH: .60, ny: -27, noseK: 1.6, my: -54, mouthW: 1.25, mous: .9 } },
   // คนเดินตลาด (โมเดลเดิม สลับสีผม เสื้อ ผ้า)
@@ -75,5 +82,5 @@ export function dressFor(spec) {
     ...(spec.apron ? { apron: two(spec.apron, { ...WEAR, side: THREE.DoubleSide, user: CLOTH, uniforms: { uSeam: { value: C(spec.apron[1]).multiplyScalar(.55) }, uIn: { value: C(spec.apron[1]) } }, name: 'apron' }) } : {}),
   };
   const pick = n => /^nails/.test(n) ? M.nail : /^limb|^legs/.test(n) ? M.skin : M[n.replace(/_.*/, '')] ?? (n === 'scrunchie' || n === 'headband' ? M.band : M.skin), code = { limb: 5, legs: 5, face: 5, nails: 5, hair: 13, scrunchie: 27, tee: 31, skirt: 44, sandal: 58, apron: 36, headband: 27 };
-  return ch => { ch.faceKit = kit; ch.mat = M; ch.fit = spec.fit; for (const n in ch.m) for (const o of ch.m[n]) { o.material = n === 'scrunchie' ? M.band : pick(n); if (n === 'face') o.customDepthMaterial = NOSELESS; if (n === 'hair') o.customDepthMaterial = TRIMMED; if (n === 'tee') o.customDepthMaterial = SHRUNK; tag(o, regionCode(code[n.replace(/_.*/, '')] ?? 71)); } };
+  return ch => { ch.faceKit = kit; ch.mat = M; ch.fit = spec.fit; for (const n in ch.m) for (const o of ch.m[n]) { o.material = n === 'scrunchie' ? M.band : pick(n); if (n === 'face') o.customDepthMaterial = NOSELESS; if (n === 'hair') o.customDepthMaterial = TRIMMED; if (n === 'tee') { o.customDepthMaterial = SHRUNK; if (spec.taut) taut(o.geometry, spec.taut); } tag(o, regionCode(code[n.replace(/_.*/, '')] ?? 71)); } };
 }

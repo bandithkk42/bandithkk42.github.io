@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { HANDS, mixHands } from './hands.js';
+import { handBalls } from './touch.js';
 
 const { Vector3, Quaternion, Euler, Matrix4 } = THREE;
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
@@ -34,6 +35,7 @@ export class InkChar {
     this.rig = rig; if (dress) dress(this);
     this.root.updateMatrixWorld(true); this.rq = {}; this.rp = {}; this.lq = {}; this.lp = {};
     for (const n in this.b) { const b = this.b[n]; this.rq[n] = b.getWorldQuaternion(Q()); this.rp[n] = b.getWorldPosition(new Vector3()); this.lq[n] = b.quaternion.clone(); this.lp[n] = b.position.clone(); }
+    this.balls = handBalls(this);      // ลูกกลมตามนิ้ว วัดจากเนื้อมือจริง ใช้หาจุดแตะ
     // สัดส่วนเฉพาะตัว (CAST.fit): ขนาดหัว ความยาวคอ ความกว้างไหล่ (เมตร) เลื่อนข้อต่อจากท่าตั้งต้น เนื้อกับเสื้อตามไปเอง
     const f = this.fit, mv = (n, x, y) => { const b = this.b[n]; if (!b) return; this.lp[n].add(new Vector3(x, y, 0).applyQuaternion(this.#pq(b).clone().invert())); b.position.copy(this.lp[n]); }; this.hs = f?.head ?? 1;
     if (f) { mv('head', 0, f.neck ?? 0); for (const s of ['L', 'R']) for (const n of ['arm_', 'slv_']) mv(n + s, (s === 'L' ? 1 : -1) * (f.sh ?? 0), f.shy ?? 0); this.b.head.scale.setScalar(this.hs); }
@@ -150,6 +152,7 @@ export class InkChar {
     };
     const G = goal(a); let fing = HANDS[a.lock] ?? pose(a.pose);
     if (a.mix) { const o = goal(a.mix.from), m = a.mix.k; G.q = o.q.slerp(G.q, m); G.w = o.w.lerp(G.w, m); G.pole = o.pole.normalize().lerp(G.pole.normalize(), m); if (!a.lock) fing = mixHands(pose(a.mix.from.pose), pose(a.pose), m); }
+    if (this.touching && !this.el) { const c = this.touching(side, a, G, fing); if (c) { G.w.copy(c.w); fing = c.P; } }      // เวทีสั่งตอนจบเฟรม: นิ้วแนบผิวของ มือไม่จม
     const W = G.w, Dh = G.q.clone().multiply(B0.clone().invert());
     // ไหปลาร้าช่วยเอื้อม
     clav.updateWorldMatrix(true, true); const C = clav.getWorldPosition(new Vector3()); let S = arm.getWorldPosition(new Vector3()), L1 = this.L1 * k, L2 = this.L2 * k, d = W.distanceTo(S); const reach = (L1 + L2) * .992, need = clamp((d / reach - .74) * 1.1, 0, .36);
@@ -170,10 +173,11 @@ export class InkChar {
     const rel = Df.clone().invert().multiply(Dh), wr = wrist(rel, s), { tw, wf, wl } = wr;
     for (const [n, m] of [['fore1_', .48], ['fore2_', .95]]) if (B[n + side]) this.#world(n + side, Df.clone().multiply(qa(X, tw * m)));
     if (st > 1) for (const n of ['fore1_', 'fore2_']) B[n + side].position.copy(this.lp[n + side]).multiplyScalar(st);
-    this.#world('hand_' + side, Dh); this.#fingers(side, fing);
+    this.#world('hand_' + side, Dh); this.#fingers(side, fing); for (const n of [...FN, 'thumb']) B[n + '1_' + side].scale.setScalar(a.pose === 'mitt' ? .12 : 1);      // ใส่ถุงมือ: นิ้วจริงหดเก็บไว้ในถุงมือ
     // ตัวแก้ทรงข้อพับ
     const el = Math.acos(clamp(e.dot(f), -1, 1)), C2 = this.rig.corr, w = (n, ang) => clamp((1 - Math.cos(Math.max(0, ang))) / (1 - Math.cos(C2[n][1])), 0, 1.15);
     this.dbg ??= {}; this.dbg[side] = { tw, wf, wl, el, st };
+    if (a.pose === 'mitt') this.#cuff(side, E.clone().sub(W).applyQuaternion(G.q.clone().invert()), s);
     for (const o of this.morphs[side]) for (const n in o.morphTargetDictionary) { const i = o.morphTargetDictionary[n]; if (!C2[n]) continue; o.morphTargetInfluences[i] = n === 'wristF' ? w(n, wf) : n === 'wristB' ? w(n, -wf) : n === 'elbow' ? w(n, el) : n === 'thumb3' ? w(n, fing.th[3]) : w(n, fing.f[FN.indexOf(n.slice(0, -1))][1]); }
   }
 
@@ -189,6 +193,11 @@ export class InkChar {
     return o.multiplyScalar(1 / names.length);
   }
 
+  /** ปลายแขนถุงมือเบนตามแขนล่างจริง (v = ทิศศอกในแกนมือ) แขนจะได้ไม่ทะลุข้างถุงมือ */
+  #cuff(side, v, s) {
+    const a = Math.atan2(v.z * s, -v.x) / .5236, b = Math.atan2(v.y, -v.x) / .5236, m = q => clamp(q, 0, 1.6), w = { cuffT: m(a), cuffP: m(-a), cuffB: m(b), cuffI: m(-b) };
+    this.sockets[side].traverse(n => { const d = n.morphTargetDictionary; if (d && 'cuffT' in d) for (const k in w) n.morphTargetInfluences[d[k]] = w[k]; });
+  }
   #fingers(side, P) {
     const s = side === 'L' ? 1 : -1, A = this.ax[side];
     FN.forEach((n, i) => { const c = P.f[i]; this.#set(`${n}1_${side}`, qa(Y, s * SPREAD[i] * (P.sp + this.sp0)).multiply(qa(A[n + 1], c[0]))); this.#set(`${n}2_${side}`, qa(A[n + 2], c[1])); this.#set(`${n}3_${side}`, qa(A[n + 3], c[2])); });

@@ -381,26 +381,140 @@ def pinroll(n='pinroll'):
     return _name(join(H, n), n)
 
 
+MITT_O = np.array([.082, -.030, .002])                    # จุดกำของมือ (ศูนย์กลางซ็อกเก็ต) ในพิกัดข้อมือซ้าย
+MITT_ROWS = [(-.075, .000, .000, .043, .049), (-.030, .000, .000, .040, .047), (.020, -.002, -.001, .035, .049), (.070, -.006, -.002, .034, .054), (.115, -.013, -.002, .031, .053), (.155, -.024, -.001, .026, .046), (.186, -.034, .000, .019, .033), (.202, -.040, .000, .008, .014)]   # x, (กลาง y, กลาง z), (รัศมี y, รัศมี z)
+MITT_THUMB = ((.018, -.012, .026), (.092, -.040, .074), .028, .0215)
+MITT_BAR = (np.array([.074, -.047, .0]), math.radians(30), .0055)      # ราวที่กำ: จุดผ่าน, เอียงจากแนวขวางฝ่ามือไปทางปลายนิ้ว (ฝั่งโป้ง), รัศมี   ตรงกับ MITT ใน js/ink/kit.js
+
+
+def mitt_bend(P, c):
+    """ท่ากำราว: c = 0 แบ .. 1 กำสนิท  ผ้านวมช่วงนิ้วม้วนรอบราวตามความยาวเดิม โป้งพับลงมากดราวจากอีกด้าน"""
+    from scipy.interpolate import PchipInterpolator
+    from sdf import loft, rcone
+    C, tau, rb = MITT_BAR
+    B, E = np.array([math.sin(tau), 0, math.cos(tau)]), np.array([math.cos(tau), 0, -math.sin(tau)])
+    T = np.array(MITT_ROWS)
+    cy, ry = PchipInterpolator(T[:, 0], T[:, 1])(np.clip(P[:, 0], T[0, 0], T[-1, 0])), PchipInterpolator(T[:, 0], T[:, 3])(np.clip(P[:, 0], T[0, 0], T[-1, 0]))
+    e, u = (P - C) @ E, (P - C) @ B
+    Rc = .040
+    w = sstep(-.012, .022, e) * c                                      # ช่วงนิ้วแบนลงและแนบราวเมื่อกำ
+    d0 = P[:, 1] - (C[1] + Rc)                                         # ระยะจากเส้นกลางผ้า
+    d1 = rb + .001 + .86 * (P[:, 1] - (cy - ry)) - Rc
+    d = d0 * (1 - w) + d1 * w
+    k = c / Rc
+    s0 = .008
+    ee = s0 * np.logaddexp(0, e / s0)                                  # เริ่มโค้งนุ่ม ๆ
+    th = k * ee
+    lin = e - ee
+    q = np.where(th > 1e-6, np.sin(th) / max(k, 1e-6), ee)
+    v = np.where(th > 1e-6, (np.cos(th) - 1) / max(k, 1e-6), 0)
+    F = C + np.outer(lin + q + d * np.sin(th), E) + np.outer(u, B) + np.outer(Rc + v + d * np.cos(th), [0, 1, 0])
+    # โป้ง
+    a, b, r0, r1 = MITT_THUMB
+    J = np.array([.020, -.012, .028])
+    u0 = np.array(b) - np.array(a)
+    u0 /= np.linalg.norm(u0)
+    K = C + .030 * B + np.array([0, -(rb + r1 + .0005), 0])
+    u1 = (K - J) / np.linalg.norm(K - J)
+    ax = np.cross(u0, u1)
+    an = math.asin(np.linalg.norm(ax)) * c
+    ax /= np.linalg.norm(ax)
+    Q = P - J
+    R = Q * math.cos(an) + np.cross(ax, Q) * math.sin(an) + np.outer(Q @ ax, ax) * (1 - math.cos(an)) + J
+    wt = sstep(-.006, .016, loft(P, MITT_ROWS, 0) - rcone(P, *MITT_THUMB))[:, None] * sstep(-.02, .015, (P - J) @ u0)[:, None]
+    return F * (1 - wt) + R * wt
+
+
+def mitt_cuff(P, side=0, flex=0):
+    """ปลายแขนถุงมือเบนตามแขน (องศา): side ไปทางโป้ง +, flex ไปทางหลังมือ +"""
+    w = sstep(.034, -.040, P[:, 0])
+    a, b = np.radians(side) * w, np.radians(flex) * w
+    x, y, z = P.T
+    x, z = x * np.cos(a) + z * np.sin(a), z * np.cos(a) - x * np.sin(a)
+    x, y = x * np.cos(b) + y * np.sin(b), y * np.cos(b) - x * np.sin(b)
+    return np.stack([x, y, z], -1)
+
+
 def oven_mitt(n, s=1):
-    """ถุงมือกันร้อนผ้านวม สวมมือสัดส่วนคนจริง  แกนซ็อกเก็ตมือ (+x ปลายนิ้ว, +y หลังมือ, +z โป้งซ้าย) จุดกำเนิด = จุดกำของมือ"""
-    from sdf import loft, rcone, smin, mesh as sdf_mesh, grad
-    O = np.array([.082, -.030, .002])                    # จุดกำในพิกัดข้อมือ
-    # แถว: x, (กลาง y, กลาง z), (รัศมี y, รัศมี z)
-    T = [(-.075, .000, .000, .043, .049), (-.030, .000, .000, .040, .047), (.020, -.002, -.001, .035, .049), (.070, -.006, -.002, .034, .054), (.115, -.013, -.002, .031, .053), (.155, -.024, -.001, .026, .046), (.186, -.034, .000, .019, .033), (.202, -.040, .000, .008, .014)]
+    """ถุงมือกันร้อนผ้านวม สวมมือสัดส่วนคนจริง  แกนซ็อกเก็ตมือ (+x ปลายนิ้ว, +y หลังมือ, +z โป้งซ้าย) จุดกำเนิด = จุดกำของมือ
+    รูปร่างเสริม (shape key): curl1-3 = กำราวทีละขั้น, cuffT cuffP cuffB cuffI = ปลายแขนเบน 30 องศาไปทางโป้ง/ก้อย/หลังมือ/ฝ่ามือ"""
+    from sdf import loft, rcone, smin, mesh as sdf_mesh
+    O = MITT_O
 
     def f(P):
-        a = loft(P, T, 0)
-        b = rcone(P, (.018, -.012, .026), (.092, -.040, .074), .028, .0215)
-        d = smin(a, b, .030)
+        d = smin(loft(P, MITT_ROWS, 0), rcone(P, *MITT_THUMB), .030)
         return d + .0016 * (np.sin((P[:, 0] + P[:, 2]) * 175) * np.sin((P[:, 0] - P[:, 2]) * 175)) * np.clip((P[:, 0] + .03) / .03, 0, 1)   # ผ้านวมป่อง ๆ
-    v, t = sdf_mesh(f, (-.074, -.10, -.075), (.225, .062, .120), .0034)
-    v = v - O
-    if s < 0:
-        v = v * [1, 1, -1]
-        t = t[:, ::-1]
-    o = meshobj('m', np.stack([v[:, 0], -v[:, 2], v[:, 1]], -1), t, [mat('quilt', '#ffffff', .9)])
+    v, t = sdf_mesh(f, (-.074, -.10, -.075), (.225, .062, .120), .0038)
+    game = lambda v: np.stack([v[:, 0] - O[0], -(v[:, 2] - O[2]) * s, v[:, 1] - O[1]], -1)
+    o = meshobj('m', game(v), t[:, ::-1] if s < 0 else t, [mat('quilt', '#ffffff', .9)])
     c = tube('cf', gp([(-.085 - O[0], -O[1], -O[2] * s), (-.079 - O[0], -O[1], -O[2] * s), (-.062 - O[0], -O[1], -O[2] * s), (-.056 - O[0], -O[1], -O[2] * s)]), [.0475, .0520, .0520, .0475], 40, [mat('quiltcuff', '#f4e6d2', .9)], flat=.90, normal0=(0, 0, 1), cap_n=3)
-    return _name(join([white(o), white(c)], n), n)
+    o = _name(join([white(o), white(c)], n), n)
+    q = coords(o)
+    P = np.stack([q[:, 0] + O[0], q[:, 2] + O[1], -q[:, 1] * s + O[2]], -1)      # กลับไปพิกัดข้อมือซ้าย
+    o.shape_key_add(name='Basis')
+    for k, F in dict(curl1=mitt_bend(P, 1 / 3), curl2=mitt_bend(P, 2 / 3), curl3=mitt_bend(P, 1), cuffT=mitt_cuff(P, 30), cuffP=mitt_cuff(P, -30), cuffB=mitt_cuff(P, 0, 30), cuffI=mitt_cuff(P, 0, -30)).items():
+        o.shape_key_add(name=k).data.foreach_set('co', game(F).astype(np.float32).ravel())
+    return o
+
+
+def roaster(n='roaster', a=.190, b=.137, h=.024):
+    """ถาดอบเหล็กขอบเตี้ย มีหูราวโค้งขึ้นสองปลาย กำด้วยถุงมือได้พอดี (ราวกลมรัศมี 5.5 มม. กลางราวอยู่ที่ x = ±.2345 y = .068)  รองกระดาษไข"""
+    def ring(o, nc=9):
+        A, B_, r, P = a + o, b + o, max(.026 + o, .003), []
+        for sx, sz, q0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
+            for q in np.radians(np.linspace(q0, q0 + 90, nc)):
+                P.append((sx * (A - r) + r * math.cos(q), sz * (B_ - r) + r * math.sin(q)))
+            p, (qx, qz) = np.array(P[-1]), {0: (-1, 1), 90: (-1, -1), 180: (1, -1), 270: (1, 1)}[q0]      # ซอยด้านตรงให้ถี่ ผิวจะได้เรียบ
+            e = np.array((qx * (A - r) + r * math.cos(math.radians(q0 + 90)), qz * (B_ - r) + r * math.sin(math.radians(q0 + 90))))
+            P += [tuple(p + (e - p) * k / 12) for k in range(1, 12)]
+        return np.array(P)
+    rim = [(.0100 + .0034 * math.sin(q), h + .0004 - .0034 * math.cos(q)) for q in np.radians([20, 60, 100, 140, 180, 220, 250])]
+    pr = [(-.012, .0), (-.004, .0), (-.0012, .0006), (.0006, .0022), (.0088, h - .003)] + rim + [(.0070, h - .003), (-.0010, .0036), (-.0030, .0020), (-.012, .0016)]
+    V, F, m = [], [], len(ring(0))
+    for o, y in pr:
+        V += [g(x, y, z) for x, z in ring(o)]
+    for i in range(len(pr) - 1):
+        for j in range(m):
+            k = (j + 1) % m
+            F.append((i * m + j, (i + 1) * m + j, (i + 1) * m + k, i * m + k))
+    F += [tuple(range(m)), tuple((len(pr) - 1) * m + j for j in range(m))[::-1]]
+    steel = [mat('traym', '#8f949a', .38, .9)]
+    T = mesh_obj('t', V, F, steel)
+    bm_fix(T)
+    auto_smooth(T, 38)
+    P = [T]
+    def bend(pts, r, n=8, step=.006):
+        """เส้นหักมุมมน: จุดหัก -> โค้งรัศมี r แล้วซอยช่วงตรงให้ถี่"""
+        pts, out = [np.array(p, float) for p in pts], []
+        out.append(pts[0])
+        for p, q, w in zip(pts, pts[1:], pts[2:]):
+            u, v = (p - q) / np.linalg.norm(p - q), (w - q) / np.linalg.norm(w - q)
+            half = math.acos(np.clip(u @ v, -1, 1)) / 2
+            t = r / math.tan(half)
+            c = q + (u + v) / np.linalg.norm(u + v) * r / math.sin(half)
+            A0, B0 = q + u * t - c, q + v * t - c
+            om = math.acos(np.clip(A0 @ B0 / r / r, -1, 1))
+            out += [c + (A0 * math.sin((1 - k) * om) + B0 * math.sin(k * om)) / math.sin(om) for k in np.linspace(0, 1, n)]
+        out.append(pts[-1])
+        res = [out[0]]
+        for p in out[1:]:
+            m = max(1, int(round(np.linalg.norm(p - res[-1]) / step)))
+            res += [res[-1] + (p - res[-1]) * k / m for k in range(1, m + 1)]
+        return np.array(res)
+    for s in (1, -1):
+        X = a + .0095
+        path = bend([(X + .001, h - .010, .117), (X + .0035, h + .010, .121), (X + .0350, .068, .121), (X + .0350, .068, -.121), (X + .0035, h + .010, -.121), (X + .001, h - .010, -.117)], .013)
+        k = tube('k', gp([(s * x, y, z) for x, y, z in path]), .0055, 20, steel)
+        auto_smooth(k, 60)
+        P.append(k)
+        for z in (1, -1):                                              # แผ่นยึดหูกับขอบถาด
+            P.append(rbox('r', (.005, .024, .018), .002, 2, g(s * (X + .0010), h - .010, z * .117), mats=steel))
+    A, B_ = a - .008, b - .008
+    pp = np.array([[g(x, .0030 + .0007 * (1 + math.sin(x * 40) * math.sin(z * 31)) + .012 * max(0, (abs(z) - B_ + .016) / .016) ** 2, z) for x in np.linspace(-A, A, 48)] for z in np.linspace(B_, -B_, 34)])
+    q = grid_mesh('p', pp, [mat('parch', '#f1dfbd', .8)])
+    mod(q, 'SOLIDIFY', thickness=.0008)
+    P.append(q)
+    return _name(join([white(o) for o in P], n), n)
 
 
 def bleaf(n='bleaf', L=.40, W=.25):
@@ -474,7 +588,7 @@ def meshobj(n, P, F, mats):
     return o
 
 
-LIST = dict(bleaf=bleaf, parcel=parcel, mitt_R2=lambda: oven_mitt('mitt_R2', -1), mitt_L2=lambda: oven_mitt('mitt_L2', 1), pinroll=pinroll, shal=shal, shal_cut=shal_cut, mush=mush, mush_cut=mush_cut, bowl_red=lambda: deep_bowl('bowl_red', .115, .086, '#d63a35'), bowl_pink=lambda: deep_bowl('bowl_pink', .112, .076, '#e87a92'), bowl_teal=lambda: deep_bowl('bowl_teal', .120, .080, '#3f9fa6'),
+LIST = dict(bleaf=bleaf, parcel=parcel, roaster=roaster, mitt_R2=lambda: oven_mitt('mitt_R2', -1), mitt_L2=lambda: oven_mitt('mitt_L2', 1), pinroll=pinroll, shal=shal, shal_cut=shal_cut, mush=mush, mush_cut=mush_cut, bowl_red=lambda: deep_bowl('bowl_red', .115, .086, '#d63a35'), bowl_pink=lambda: deep_bowl('bowl_pink', .112, .076, '#e87a92'), bowl_teal=lambda: deep_bowl('bowl_teal', .120, .080, '#3f9fa6'),
             bowl_yellow=lambda: deep_bowl('bowl_yellow', .090, .060, '#eab447'), steelbowl=steelbowl, slab=slab, stove=stove, coals=coals, dish=dish,
             saltdish=lambda: heap('saltdish'), pepperdish=lambda: heap('pepperdish', col='#5a4a40', name='pepperheap', top=.012), towel=towel, icedtea=icedtea,
             herbs=herbs, herbs2=lambda: herbs('herbs2', 24, .15, 7, ((.30, .46, .12), (.52, .68, .22))))

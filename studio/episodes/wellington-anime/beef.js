@@ -1,11 +1,11 @@
 // เนื้อ: โรยเกลือพริกไทย ตั้งเตา จี่ ทามัสตาร์ด
-import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, stove, front, eyes, rest, pinch, over, SALT, PEP, STOVE, PAN, INPAN, V, pool, OIL, BUTTER, faces } from './common.js';
+import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, stove, front, eyes, rest, pinch, onTop, onSkin, tongsOn, SALT, PEP, STOVE, PAN, INPAN, V, pool, OIL, BUTTER, faces } from './common.js';
 
-const BC = [0, BT + .0428, .47], G = over(BC);
+const BC = [0, BT + .0428, .47];
 // ------------------------------------------------------------ โรยเกลือ พริกไทย นวด
 const TS = [.35, 2.2], TP = [2.55, 4.3];
 function seasoned(S, t) {
-  S.food.cook('beef_raw', 'beef_seared', {}, { sides: true }).at(0, BT, .47);
+  const G = onTop(S, S.food.cook('beef_raw', 'beef_seared', {}, { sides: true }).at(0, BT, .47));
   if (t > TS[0]) S.fx.sprinkle(t, TS[0], TS[1], s => [.075 * Math.sin(s * 4.2), BT + .205, .470], { n: 420, spreadX: .030, spreadZ: .036, ground: G, fall: .30, ...SALT });
   if (t > TP[0]) S.fx.sprinkle(t + 100, TP[0] + 100, TP[1] + 100, s => [-.024 + .050 * Math.sin((s - 100) * 3.4), BT + .140, .49], { n: 330, spreadX: .046, spreadZ: .036, ground: G, ...PEP });
 }
@@ -18,7 +18,7 @@ function searState(t) {
 }
 export function searing(S, t, h) {
   const q = searState(t), hv = 1 - E.in(seg(t, .45, HIT)); stove(S, t);
-  const c = [PC[0], PC[1] + BR + .030 * q.hop + .17 * hv, PC[2] - .05 * hv], b = S.food.cook('beef_raw', 'beef_seared', { sides: q.sides, ends: q.ends, gloss: t > 5.3 ? .030 : 0 }, { sides: true }); A.rollAt(b, c, q.a, { yaw: .10, s: BS });
+  const c = [PC[0], PC[1] + BR + .030 * q.hop + .17 * hv, PC[2] - .05 * hv], b = S.food.cook('beef_raw', 'beef_seared', { sides: q.sides, ends: q.ends, gloss: t > 5.3 ? .030 : 0 }, { sides: true }); A.rollAt(b, c, q.a, { yaw: .10, s: BS }); { const y = b.o.position.y; S.sit(b, PC[1] + .030 * q.hop + .17 * hv, .0012); c[1] += b.o.position.y - y; }      // ก้อนไม่กลมเป๊ะ พลิกด้านไหนก็ให้ผิวล่างแตะกระทะพอดี
   pool(S, 'oil', [PC[0], PC[1] - .001, PC[2]], .215, .215, OIL);
   if (t > HIT) { S.fx.sizzle(t, [c[0], PC[1] + .002, c[2]], .105, 1 + .8 * A.thump(t, HIT, 1, 2.5), { h: .045 + .05 * A.thump(t, HIT, 1, 3) }); S.fx.steam(t, [c[0], c[1] + .03, c[2]], { n: 12, r: .08, rise: .34, size: .032, alpha: .20 * seg(t, HIT, HIT + .5) }); }
   // เนยละลาย ไทม์ กระเทียม
@@ -29,7 +29,7 @@ export function searing(S, t, h) {
     for (let i = 0; i < 2; i++) A.hop(S.prop(i ? 'rosemary' : 'thyme', 'h' + i), [PC[0], PC[1] + .25, PC[2] + .02], [PC[0] - .055 + i * .015, PC[1] + .003 + i * .004, PC[2] + .066 + i * .012], seg(t, 6.2 + i * .1, 6.5 + i * .1), { rot: [0, .25 + i * .3, 0], spin: [2, 1, 0], s: .62, h: .02 });
   }
   const g = Math.max(q.hop, 1 - E.io(seg(t, HIT, HIT + .45))), idle = 1 - g, up = smooth(seg(t, 5.2, 5.6)), tip = [c[0] - .02 - .05 * idle - .10 * up, c[1] + .012 + .075 * idle + .14 * up, c[2] - .012 - .02 * idle];
-  if (t < 5.3) A.tongs(S, h, tip, [-.80, .56, -.36], lerp(.047, .030, idle), { pole: h.dir(-.7, -.5, -.4) });
+  if (t < 5.3) tongsOn(S, h, b, tip, [-.80, .56, -.36], { k: smooth(seg(g, .25, .85)), pole: h.dir(-.7, -.5, -.4) });
   return { c, q };
 }
 export const beef = [
@@ -39,7 +39,7 @@ export const beef = [
       table(S, t, { hide: ['stove'] }); slab(S); seasoned(S, t); const h = cook(S, { x: t < 4.5 ? -.03 : 0, look: BC, face: t < 4.5 ? 'down' : 'calm' });
       if (t < 2.45) { const w = E.io(seg(t, 0, .35)), x = .075 * Math.sin(t * 4.2); pinch(h, 'R', [lerp(-.16, x, w), BT + .215 + .012 * Math.sin(t * 26) * w, .470]); rest(h, 'L', [.205, BT + .038, .400]); }
       else if (t < 4.5) { const x = -.024 + .050 * Math.sin(t * 3.4); pinch(h, 'R', [x, BT + .150 + .010 * Math.sin(t * 26), .490]); rest(h, 'L', [.205, BT + .038, .400]); }
-      else { const u = t - 4.5, k = Math.abs(Math.sin(u * 5.2)), n = Math.sin(u * 2.6), q = S.items.beef_raw; for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1; h.hand(s, { p: [m * (.062 + .012 * n), BC[1] + .049 + .030 * (1 - k) ** 1.5, .455 + .012 * m * n], f: h.dir(-m * .22, -.18, 1), d: h.dir(0, -1, -.22), pose: 'press', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3) }); } q.size(1, 1 - .035 * k ** 6, 1); }
+      else { const u = t - 4.5, k = Math.abs(Math.sin(u * 5.2)), n = Math.sin(u * 2.6), q = S.items.beef_raw; for (const s of ['L', 'R']) { const m = s === 'L' ? 1 : -1; h.hand(s, { p: [m * (.072 + .008 * n), BC[1] + .049 + .030 * (1 - k) ** 1.5, .455 + .012 * m * n], f: h.dir(-m * .22, -.18, 1), d: h.dir(0, -1, -.22), pose: 'press', anchor: 'palm', pole: h.dir(m * .8, -.5, -.3), touch: { on: q, reach: .022, palm: 1, fall: .02 } }); } q.size(1, 1 - .035 * k ** 6, 1); }
       S.shadowBox([0, .95, .42], .62); S.light([-.85, .9, .6]);
     },
     cams: [
@@ -89,8 +89,9 @@ export const beef = [
     act(S, t) {
       const h = cook(S, { x: -.05, look: BC, face: 'down' }); table(S, t, { hide: ['stove'] }); slab(S); const k = E.lin(seg(t, .5, 4.2)), b = S.food.cook('beef_raw', 'beef_seared', { sides: [.96, .96, .96, .96], ends: .9, coat: k, coatC: [.60, .315, .032] }, { sides: true }).at(0, BT, .47);
       const r = S.prop('ramekin').at(.165, BT, .555); S.food.decal('must', r.world(0, .025, 0), { w: .068, d: .068, color: [.66, .36, .04], opacity: 1, hard: .05, k: 1.42, nz: .2 });
-      const a = t * 10.5, x = lerp(.100, -.100, k), th = .80 * Math.sin(a * .5), R = .050; let tip = [x + .010 * Math.sin(a), BC[1] + R * Math.cos(th), .47 + R * Math.sin(th)]; const dip = 1 - seg(t, .22, .5); if (dip > 0) tip = arc(tip, [.165, BT + .030, .555], .05, E.io(dip));
-      const br = A.aimTool(S.prop('brush'), tip, [-.52, .70, -.48], .104, .3 * Math.sin(a * .5)); S.grab(h, 'R', br, 'brush', { pole: h.dir(-.7, -.5, -.4) });
+      const a = t * 10.5, x = lerp(.100, -.100, k) + .010 * Math.sin(a), th = .74 * Math.sin(a * .5); let tip = onSkin(S, b, [x, BC[1] + .12 * Math.cos(th), .47 + .12 * Math.sin(th)], [x, BC[1], .47]); const dip = 1 - seg(t, .22, .5); if (dip > 0) tip = arc(tip, [.165, BT + .030, .555], .05, E.io(dip));
+      const br = A.aimTool(S.prop('brush'), tip, [-.52, .72, -.38 + .34 * Math.sin(th) * (1 - E.io(dip > 0 ? dip : 0))], .104, .3 * Math.sin(a * .5));      // ด้ามเอนตามความโค้ง ขนแปรงจึงลูบผิวตลอด
+      S.grab(h, 'R', br, 'brush', { pole: h.dir(-.7, -.5, -.4) });
       rest(h, 'L', [.190, BT + .038, .395]); S.fx.steam(t, [0, BT + .09, .46], { n: 6, r: .07, rise: .22, size: .026, alpha: .16 }); S.shadowBox([0, .95, .42], .62); S.light([-.85, .9, .6]);
     },
     cams: [
