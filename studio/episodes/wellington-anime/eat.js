@@ -63,7 +63,7 @@ export const eat = [
       const m = h.mouth(-.002, .012), far = [m.x + .10, m.y - .19, m.z + .20], tip = U.mix3(U.mix3(far, [m.x, m.y, m.z], inn), [X + .16, TOP + .17, .36], out), back = U.norm(U.mix3([.42, -.52, .55], [.25, -.86, -.35], out)); A.aimTool(S.prop('fork'), tip, back, .092, 0); S.grab(h, 'L', S.prop('fork'), 'fork', { pole: h.dir(.8, -.6, .1) });
       if (t < 1.08) S.prop('bite').at(tip).quat(new Qn().setFromEuler(new THREE.Euler(.3, 1.2, .2))).size(FS * lerp(1, .72, seg(t, .75, 1.05)));
       rest(h, 'R', [X - .150, TOP + .018, .262], { f: h.dir(.16, -.12, 1) }); if (t > 3.0) { const was = h.snap('R'); h.hand('R', { p: onCheek(h, -.70, .055), f: h.dir(.12, .98, -.10), d: h.dir(.70, -.10, -.70), pose: 'open', anchor: [.158, -.014, .006], pole: h.dir(-.6, -.9, .1), touch: { on: cheek(h), reach: .035, fingers: ['index', 'middle', 'ring'] } }).ease('R', was, E.io(seg(t, 3.0, 3.55))); }      // ปลายนิ้วแตะแก้ม
-      S.shadowBox([X, 1.12, .22], .55);
+      S.shadowBox([X, 1.12, .22], .55); if (t >= 3.0) S.light([.45, 1, .75], -1);      // แสงจากฝั่งหน้าต่าง: เงานิ้วมือไม่ลอดเป็นแถบบนคอ
     },
     cams: [
       [0, (S, t, l) => { S.R.look.soft = 3; return S.camera([.16 + .02 * l, 1.33, .98], [X + .012, 1.265, .10], 33, { hand: .3 }); }],

@@ -37,8 +37,8 @@ def save(name, a, q=90):
     Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, f'ink_{name}.webp'), quality=q, method=5)
 
 
-def boards(h, w, n, cols, seed, seam=.010, horizontal=False, grainy=1., knots=2, var=.5, light=None, joints=0):
-    """ไม้กระดาน n แผ่นแนวตั้ง (ลายไปตามแกน y) สีไล่จาก cols [(ค่า, สี)...]"""
+def boards(h, w, n, cols, seed, seam=.010, horizontal=False, grainy=1., knots=2, var=.5, light=None, joints=0, line=(.80, .97, .75)):
+    """ไม้กระดาน n แผ่นแนวตั้ง (ลายไปตามแกน y) สีไล่จาก cols [(ค่า, สี)...]  line = เส้นวงปีไม้ (เริ่ม, เต็ม, แรง) สองค่าแรกใกล้ 1 และใกล้กัน = เส้นบางและคม"""
     r = np.random.default_rng(seed)
     out = np.zeros((h, w, 3))
     e = np.linspace(0, w, n + 1) + np.r_[0, r.normal(0, w / n * .06, n - 1), 0]
@@ -65,7 +65,7 @@ def boards(h, w, n, cols, seed, seam=.010, horizontal=False, grainy=1., knots=2,
         c = ramp(v, cols)
         dark = ramp(v * .55, cols) * .72
         # เส้นลายไม้: ขีดเข้มปลายเรียว
-        ln = sst(.80, .97, ring) * sst(.36, .60, noise(h, bw, 7, 4, s + 9, 2)) * .75 * grainy
+        ln = sst(line[0], line[1], ring) * sst(.36, .60, noise(h, bw, 7, 4, s + 9, 2)) * line[2] * grainy
         c = c * (1 - ln[..., None]) + dark * ln[..., None]
         st = sst(.66, .74, noise(h, bw, 6, max(10, bw // 6), s + 11, 2)) * .45 * grainy
         c = c * (1 - st[..., None]) + dark * st[..., None]
@@ -107,7 +107,7 @@ def floor():
 def table():
     """หน้าโต๊ะไม้เก่า 1.90 x .92 ม. (ลายยาวตามแนวนอน)"""
     h, w = 1536, 3072
-    a = boards(w, h, 5, TABLEW, 5, .0045, horizontal=True, knots=2, var=.45)
+    a = boards(w, h, 5, TABLEW, 5, .0045, horizontal=True, knots=2, var=.45, line=(.89, .965, .72))
     wear = sst(.50, .66, noise(h, w, 3, 5, 90, 4)) * .40
     a = a + (np.minimum(a * 1.30 + .03, 1) - a) * wear[..., None]
     # รอยมีด รอยขีด
@@ -119,18 +119,18 @@ def table():
         c = (30, 14, 8, int(r.uniform(40, 120))) if r.random() < .6 else (235, 190, 140, int(r.uniform(30, 80)))
         d.line([(x, y), (x + math.cos(an) * L, y + math.sin(an) * L)], fill=c, width=int(r.integers(1, 4)))
     a = np.asarray(im, float) / 255
-    st = sst(.60, .64, noise(h, w, 2, 4, 33, 5)) * .22
+    # สีไม้เข้มอ่อนไม่เท่ากัน: ไล่ช้า ๆ ไม่มีขอบ (ขอบคมจะดูเหมือนเงาที่แยกจากของ ของจึงดูลอย)
+    st = sst(.40, .80, noise(h, w, 2, 3, 33, 2)) * .16
     save('table', a * (1 - st[..., None] * np.array([.9, 1.05, 1.15])), 88)
 
 
 def board():
     """เขียงไม้ 46 x 31 ซม."""
     h, w = 1248, 1856
-    a = boards(w, h, 3, BOARDW, 8, .0022, horizontal=True, knots=1, var=.25, grainy=.8)
-    # คราบชื้นเข้มกลางเขียง ขอบคม
-    n = noise(h, w, 3, 4, 71, 5)
+    a = boards(w, h, 3, BOARDW, 8, .0022, horizontal=True, knots=1, var=.25, grainy=.8, line=(.92, .965, .70))
+    # เนื้อไม้กลางเขียงเข้มกว่าขอบนิดเดียว ไล่ช้า ๆ ไม่มีขอบ (คราบขอบคมใต้ของจะดูเหมือนเงาที่แยกจากของ ของจึงดูลอย)
     yy, xx = np.meshgrid(np.linspace(-1, 1, h), np.linspace(-1, 1, w), indexing='ij')
-    m = sst(.52, .56, n + .22 - .42 * np.hypot(xx * .9, yy) ** 1.5) * .46
+    m = (1 - sst(.15, 1.15, np.hypot(xx, yy) + (noise(h, w, 2, 3, 71, 2) - .5) * .5)) * .13
     a = a * (1 - m[..., None] * np.array([.50, .66, .78]))
     im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
     d = ImageDraw.Draw(im, 'RGBA')
