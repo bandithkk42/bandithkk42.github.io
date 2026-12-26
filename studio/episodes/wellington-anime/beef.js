@@ -1,5 +1,6 @@
 // เนื้อ: โรยเกลือพริกไทย ตั้งเตา จี่ ทามัสตาร์ด
-import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, stove, front, eyes, rest, pinch, onTop, onSkin, tongsOn, SALT, PEP, STOVE, PAN, INPAN, V, pool, OIL, BUTTER, faces } from './common.js';
+import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, TOP, BT, slab, cook, table, stove, front, eyes, rest, pinch, onTop, onSkin, tongsOn, SALT, PEP, STOVE, PAN, INPAN, V, pool, OIL, BUTTER, faces, fallTo } from './common.js';
+import piles from './piles.js';
 
 const BC = [0, BT + .0428, .47];
 // ------------------------------------------------------------ โรยเกลือ พริกไทย นวด
@@ -10,7 +11,7 @@ function seasoned(S, t) {
   if (t > TP[0]) S.fx.sprinkle(t + 100, TP[0] + 100, TP[1] + 100, s => [-.024 + .050 * Math.sin((s - 100) * 3.4), BT + .140, .49], { n: 330, spreadX: .046, spreadZ: .036, ground: G, ...PEP });
 }
 // ------------------------------------------------------------ จี่เนื้อ
-const PC = [PAN[0], INPAN, PAN[2]], TURN = [3.1, 4.45], HIT = 1.0, BS = .90, BR = .0428 * BS;
+const PC = [PAN[0], INPAN, PAN[2]], TURN = [3.1, 4.45], HIT = 1.0, YAW = -.20, BS = .90, BR = .0428 * BS;
 function searState(t) {
   let a = 0; for (const q of TURN) a -= PI / 2 * E.io(seg(t, q, q + .5));
   const st = [HIT, TURN[0] + .5, TURN[1] + .5, 99], en = [TURN[0], TURN[1], 99, 99], sides = st.map((s, i) => .96 * E.out(seg(Math.min(t, en[i]), s, s + 1.5)));
@@ -18,18 +19,17 @@ function searState(t) {
 }
 export function searing(S, t, h) {
   const q = searState(t), hv = 1 - E.in(seg(t, .45, HIT)); stove(S, t);
-  const c = [PC[0], PC[1] + BR + .030 * q.hop + .17 * hv, PC[2] - .05 * hv], b = S.food.cook('beef_raw', 'beef_seared', { sides: q.sides, ends: q.ends, gloss: t > 5.3 ? .030 : 0 }, { sides: true }); A.rollAt(b, c, q.a, { yaw: .10, s: BS }); { const y = b.o.position.y; S.sit(b, PC[1] + .030 * q.hop + .17 * hv, .0012); c[1] += b.o.position.y - y; }      // ก้อนไม่กลมเป๊ะ พลิกด้านไหนก็ให้ผิวล่างแตะกระทะพอดี
+  const c = [PC[0], PC[1] + BR + .030 * q.hop + .17 * hv, PC[2] - .05 * hv], b = S.food.cook('beef_raw', 'beef_seared', { sides: q.sides, ends: q.ends, gloss: t > 5.3 ? .030 : 0 }, { sides: true }); A.rollAt(b, c, q.a, { yaw: YAW, s: BS }); { const y = b.o.position.y; S.sit(b, PC[1] + .030 * q.hop + .17 * hv, .0022); c[1] += b.o.position.y - y; }      // ก้อนไม่กลมเป๊ะ พลิกด้านไหนก็ให้ผิวล่างแตะกระทะพอดี
   pool(S, 'oil', [PC[0], PC[1] - .001, PC[2]], .215, .215, OIL);
   if (t > HIT) { S.fx.sizzle(t, [c[0], PC[1] + .002, c[2]], .105, 1 + .8 * A.thump(t, HIT, 1, 2.5), { h: .045 + .05 * A.thump(t, HIT, 1, 3) }); S.fx.steam(t, [c[0], c[1] + .03, c[2]], { n: 12, r: .08, rise: .34, size: .032, alpha: .20 * seg(t, HIT, HIT + .5) }); }
   // เนยละลาย ไทม์ กระเทียม
   if (t > 5.3) {
-    const m = seg(t, 5.75, 8), y = PC[1] + .001; S.prop('butter', 'pat').hide(/foil/).at(arc([PC[0] + .12, PC[1] + .24, PC[2] + .02], [PC[0] + .055, y, PC[2] + .078], .02, E.in(seg(t, 5.35, 5.65)))).rot(0, .5, 0).size(.44 * (1 - .60 * m), .44 * (1 - .88 * m), .44 * (1 - .60 * m));
+    const m = seg(t, 5.75, 8), y = PC[1] + .0028, pat = S.prop('butter', 'pat').hide(/foil/).rot(0, .5, 0).size(.44 * (1 - .60 * m), .44 * (1 - .88 * m), .44 * (1 - .60 * m)).at(PC[0] + .060, y + .30 * (1 - seg(t, 5.30, 5.62) ** 2) + .006 * pulse(t, 5.62, 5.74, .06), PC[2] + .078); if (t > 5.74) S.settle(pat, S.items.pan);
     if (m > 0) pool(S, 'butter', [PC[0] + lerp(.045, .004, m), PC[1] + .0002, PC[2] + lerp(.066, .006, m)], lerp(.014, .196, m), lerp(.012, .190, m), BUTTER, { opacity: .85, seed: 2 });      // ยิ่งละลายยิ่งไหลเข้ากลางกระทะ ขอบไม่ทะลุก้นกระทะ
-    A.hop(S.prop('garlic', 'g1'), [PC[0] - .02, PC[1] + .25, PC[2] + .02], [PC[0] - .012, PC[1], PC[2] + .083], seg(t, 5.85, 6.15), { rot: [.4, 1, .3], spin: [3, 0, 2], s: .55, h: .02 });
-    for (let i = 0; i < 2; i++) A.hop(S.prop(i ? 'rosemary' : 'thyme', 'h' + i), [PC[0], PC[1] + .25, PC[2] + .02], [PC[0] - .055 + i * .015, PC[1] + .003 + i * .004, PC[2] + .066 + i * .012], seg(t, 6.2 + i * .1, 6.5 + i * .1), { rot: [0, .25 + i * .3, 0], spin: [2, 1, 0], s: .62, h: .02 });
+    fallTo(S, piles.herbs, 'g1', PC, t, [5.86, 6.15], { spin: [3, 0, 2] }); fallTo(S, piles.herbs, 'h0', PC, t, [6.22, 6.51], { spin: [2, 1, 0] }); fallTo(S, piles.herbs, 'h1', PC, t, [6.33, 6.62], { spin: [2, -1, 0] });      // ตกข้างเนื้อ วางพิงกันตามน้ำหนักจริง
   }
   const g = Math.max(q.hop, 1 - E.io(seg(t, HIT, HIT + .45))), idle = 1 - g, up = smooth(seg(t, 5.2, 5.6)), tip = [c[0] - .02 - .05 * idle - .10 * up, c[1] + .012 + .075 * idle + .14 * up, c[2] - .012 - .02 * idle];
-  if (t < 5.3) tongsOn(S, h, b, tip, [-.80, .56, -.36], { k: smooth(seg(g, .25, .85)), pole: h.dir(-.7, -.5, -.4) });
+  if (t < 5.3) tongsOn(S, h, b, tip, [-.81, .56, -.33], { k: smooth(seg(g, .25, .85)), pole: h.dir(-.7, -.5, -.4) });
   return { c, q };
 }
 export const beef = [
@@ -73,13 +73,13 @@ export const beef = [
     act(S, t) {
       const sm = t >= 7.2, h = cook(S, { x: -.44, z: .05, look: sm ? null : [PC[0], PC[1] + .04, PC[2]], lean: sm ? .22 : .12, face: 'down' }); table(S, t, { hide: ['stove', 'salt', 'pepper'] }); searing(S, t, h);
       if (t < 7.2) rest(h, 'L', [-.20, TOP + .018, .36]); if (t >= 5.3 && t < 7.2) rest(h, 'R', [-.72, TOP + .10, .20]);      // ตัดภาพแล้ววางที่คีบ ไม่ให้ปลายแวบเข้ามาที่มุมจอ
-      if (sm) { const u = t - 7.2, s = pulse(u, .25, 1.35, .3), w = Math.sin(u * 5); h.body({ head: [.10 - .16 * s, -.05, 0], neck: [.10, 0, 0] }).face(faces(u, [[0, 'smell'], [1.3, 'smile']])); h.hand('L', { p: [-.40 + .04 * w, 1.13 + .02 * w, .36], f: h.dir(-.72, .30 + .16 * w, .35), d: h.dir(-.35, .15, -1), pose: 'relax', anchor: 'palm', pole: h.dir(.8, -.5, .1) }); rest(h, 'R', [-.74, TOP + .018, .34]); }
+      if (sm) { const u = t - 7.2, s = pulse(u, .25, 1.35, .3), w = Math.sin(u * 5); h.body({ head: [.10 - .16 * s, -.05, 0], neck: [.10, 0, 0] }).face(faces(u, [[0, 'smell'], [1.3, 'smile']])); h.hand('L', { p: [-.40 + .04 * w, 1.13 + .02 * w, .36], f: h.dir(-.72, .30 + .16 * w, .35), d: h.dir(-.35, .15, -1), pose: 'relax', anchor: 'palm', pole: h.dir(.8, -.5, .1) }); rest(h, 'R', [-.70, TOP + .018, .26]); }
       S.shadowBox([-.45, 1.0, .40], .68); S.light([-.72, .9, .62]);
     },
     cams: [
       [0, (S, t, l) => front(S, [PC[0] + .015, PC[1] + .045, PC[2]], { a: .20, d: .74, h: .42, fov: 36, push: .10, l: l / 2.5 })],
       [2.5, (S, t) => eyes(S, [PC[0] - .022, PC[1] + .012, PC[2] + .010], 52)],
-      [5.3, (S, t, l) => front(S, [PC[0], PC[1] + .020, PC[2] + .01], { a: -.28, d: .52, h: .42, fov: 36, push: .06, l: l / 1.9 })],
+      [5.3, (S, t, l) => front(S, [PC[0], PC[1] + .012, PC[2] + .018], { a: -.28, d: .47, h: .51, fov: 40, push: .06, l: l / 1.9 })],
       [7.2, (S, t, l) => S.camera([-.36 - .02 * l, 1.24, 1.32], [-.44, 1.275, .14], 34, { hand: .35 }) && (S.R.look.soft = 3)],
     ],
     cues: [[0, 'n_fire', { dur: 9, gain: .55 }], [HIT, 'n_sizzle_hit'], [HIT + .1, 'n_sizzle', { dur: 8.9 - HIT, gain: .8 }], ...TURN.map((x, i) => [x + .5, 'n_sizzle_hit', { gain: .65, rate: 1 + .06 * (i % 2) }]), [5.65, 'n_sizzle_hit', { gain: .4, rate: 1.12 }], [6.15, 'n_sizzle_hit', { gain: .35, rate: 1.18 }], [7.5, 'n_sniff', { gain: .7 }]],

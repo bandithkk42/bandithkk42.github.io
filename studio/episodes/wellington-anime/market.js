@@ -1,8 +1,9 @@
 // ตลาดเช้า: เดินเลือกของ เห็ด สมุนไพร เนื้อ แล้วเดินกลับบ้าน
-import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, eyes, faces, EDGE } from './common.js';
+import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI, eyes, faces, pile, EDGE } from './common.js';
 import { IM } from '../../js/ink/sets.js';
 import { basket } from './start.js';
-const { THREE } = U, V3 = THREE.Vector3;
+import piles from './piles.js';
+const { THREE } = U, V3 = THREE.Vector3, Qn = THREE.Quaternion;
 const { CX, CY, SX } = IM, girl = S => S.char('girl');
 
 /** คนขาย: ป้าจัดผัก ลุงหั่นเนื้อ */
@@ -19,19 +20,18 @@ function uncle(S, t, chop = true) {
   }
   return u;
 }
-/** ตะกร้าคล้องท่อนแขน: หูหิ้วพาดขวางบนแขนล่าง ปากตะกร้าหันตามแนวแขน */
-function onArm(S, h, has, { side = 'L', key = 'bk', s = .80, k = .42, ry = 0, sw = 0 } = {}) {
-  h.apply(); const a = h.b['fore_' + side].getWorldPosition(new V3()), b = h.b['hand_' + side].getWorldPosition(new V3()), p = a.clone().lerp(b, k), d = b.sub(a);
-  return basket(S, key, has).at(p.x, p.y + .034 - .302 * s, p.z).rot(sw, Math.atan2(d.x, d.z) + ry, 0, 'YXZ').size(s);
+/** ตะกร้าคล้องท่อนแขน: หูหิ้วพาดขวางบนแขนล่าง ปากตะกร้าหันตามแนวแขน  k = พาดตรงไหนของแขนล่าง (0 ศอก 1 ข้อมือ)  out = แขนอยู่ค่อนไปด้านในของหูกี่เมตร (ตะกร้าพิงข้างตัว ไม่จมเข้าไปในตัว)  tilt = ก้นเหวี่ยงออก */
+function onArm(S, h, has, { side = 'L', key = 'bk', s = .80, k = .42, ry = 0, sw = 0, out = .080, tilt = .06 } = {}) {
+  h.apply(); const m = side === 'L' ? 1 : -1, a = h.b['fore_' + side].getWorldPosition(new V3()), b = h.b['hand_' + side].getWorldPosition(new V3()), p = a.clone().lerp(b, k), d = b.sub(a), up = (.0465 - .024 * k + .0105 * s) * Math.min(1.5, d.length() / Math.hypot(d.x, d.z));
+  const B = basket(S, key, has).size(s).rot(sw, Math.atan2(d.x, d.z) + ry, m * tilt, 'YXZ'), c = new V3(-m * out, .148 + .165 * (1 - (out / .188) ** 2) ** .425, 0).multiplyScalar(s).applyQuaternion(B.o.quaternion); p.y += up; return B.at(p.sub(c));
 }
-const walk = (S, t, z, v = .80) => { const h = A.stroll(girl(S), 0, z, 0, v * t, .95); return h.hand('L', { p: h.local(.205, 1.02 + .010 * Math.cos(t * 8), .235), f: h.dir(-.45, .25, 1), d: h.dir(-.75, .1, -.3), pose: 'relax', anchor: 'palm', pole: h.dir(.7, -1, -.4) }); };
+/** แขนที่คล้องตะกร้า: งอศอกพาดหน้าตัว กางออกพอให้ตะกร้าห้อยข้างลำตัวได้ */
+const ARM = { x: .245, y: 1.02, z: .225 }, bent = (h, q, o = {}) => { const m = q === 'L' ? 1 : -1, a = { ...ARM, ...o }; return h.hand(q, { p: h.local(m * a.x, a.y, a.z), f: h.dir(-m * .35, .25, 1), d: h.dir(-m * .75, .1, -.3), pose: 'relax', anchor: 'palm', pole: h.dir(m * 1.1, -1, -.3) }); };
+const walk = (S, t, z, v = .80) => { const h = A.stroll(girl(S), 0, z, 0, v * t, .95); return bent(h, 'L', { y: 1.02 + .010 * Math.cos(t * 8) }); };
 const others = (S, t, z1 = -4.6, z2 = -6.4) => { A.stroll(S.char('walker1'), .62, z1 + .50 * t, 0, .50 * t + .4, .75).face('smile').body({ seed: 4 }); A.stroll(S.char('walker2'), -.55, z2 + 5 - .55 * t, PI, .55 * t, .80).face('smile').body({ seed: 5 }); };
 
-// เห็ดบนกระด้ง
-const TR = [-CX - .235, CY + .016, 0], MU = [];
-[[0, 0], ...Array.from({ length: 6 }, (_, i) => [.075, i * 1.047 + .2]), ...Array.from({ length: 11 }, (_, i) => [.148, i * .571])].forEach(([r, a], i) => MU.push([TR[0] + Math.sin(a) * r, TR[1] + .002, TR[2] + Math.cos(a) * r, a * 2 + i, i % 3 === 1 ? 1.25 : .12 * (i % 4), 1.0 + .16 * hash(i + 3)]));
-[...Array.from({ length: 5 }, (_, i) => [.058, i * 1.257 + .8])].forEach(([r, a], i) => MU.push([TR[0] + Math.sin(a) * r, TR[1] + .040, TR[2] + Math.cos(a) * r, a * 3, .35 * (i % 2 ? 1 : -1), 1.08]));
-const tray = (S, skip = []) => MU.forEach(([x, y, z, r, tilt, s], i) => { if (!skip.includes(i)) S.prop('mushroom', 'tray' + i).at(x, y + (tilt > 1 ? .018 : 0), z).rot(tilt, r, 0, 'YXZ').size(s); });
+// เห็ดบนกระด้ง กองทับกันตามน้ำหนักจริง (piles.js)
+const TR = [-CX - .235, CY + .002, 0], tray = (S, skip = []) => pile(S, piles.tray, TR, { only: k => !skip.includes(k) }), PICK = ['tray18', 'tray17'];      // PICK = สองดอกบนยอดกองที่หยิบ
 
 /** เสียงก้าวเท้า: เวลาที่ส้นแตะพื้นจริง */
 const STEP_W = [.34, .94, 1.54, 2.13, 2.73, 3.33, 3.93], STEP_H = [.33, .88, 1.45, 2.01, 2.58, 3.13], steps = T => T.map((x, i) => [x, i % 2 ? 'n_step2' : 'n_step1', { gain: .8, rate: 1 + .04 * (i % 3) }]);
@@ -49,17 +49,20 @@ export const market = [
   {
     id: 'pick', name: 'เลือกเห็ด', dur: 4, speed: 1.3, set: 'market',
     act(S, t) {
-      const rc = E.io(seg(t, 2.02, 2.46)) * (1 - E.io(seg(t, 2.66, 3.2))), h = girl(S).at(-1.02 - .035 * rc, 0, .04, -PI / 2).body({ spine: [.10 + .10 * rc, 0, 0], chest: [.10 + .10 * rc, 0, 0] }).lookAt([TR[0], .9, 0], .8).face('down'), a = auntie(S, t, false).lookAt([-1.05, 1.4, 0], .8); a.face('happy');
+      const yaw = -PI / 2 + .70, rc = 1 - E.io(seg(t, .60, 1.05)) + E.io(seg(t, 1.98, 2.44)) * (1 - E.io(seg(t, 2.64, 3.1))), h = girl(S).at(-.925, 0, .06, yaw).body({ spine: [.12 + .12 * rc, .06 + .14 * rc, 0], chest: [.12 + .08 * rc, .08 + .24 * rc, 0], neck: [-.12 * rc, -.16 * rc, 0] }).lookAt([TR[0], .9, 0], .8).face('down'), a = auntie(S, t, false).lookAt([-1.05, 1.4, 0], .8); a.face('happy');
       for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1; a.hand(q, { p: a.local(m * .045, 1.04, m > 0 ? .185 : .205), f: a.dir(-m * .95, -.15, .30), d: a.dir(0, -.1, -1), pose: 'relax', anchor: 'palm' }); }      // ประสานมือหน้าผ้ากันเปื้อน (วางบนแผงแล้วมือจมลังข้าวโพด)
-      const B = basket(S, 'bk', 'ablt').at(-1.215, .615, .135).rot(0, PI / 2 + .12, 0).size(.80); h.hand('L', { p: B.world(0, .309, 0), f: h.dir(-.45, -.55, .6), d: h.dir(-.6, -.7, -.2), pose: 'grip', pole: h.dir(.9, -.3, -.4) });
-      const I = [19, 20], at = i => [MU[i][0], MU[i][1] + .034, MU[i][2]], home = [TR[0] + .10, 1.02, -.16], show = [TR[0] + .10, 1.10, .035], bx = [[-1.265, .935, .088], [-1.255, .935, .157]], in1 = [[-1.268, .816, .069], [-1.236, .814, .150]];
-      const T = [[.45, 1.95], [2.55, 3.35]]; let p = path(t, [[0, home], [.42, at(I[0])], [.55, at(I[0])], [1.05, show], [1.45, show], [1.90, bx[0]], [2.02, bx[0]], [2.48, at(I[1])], [2.60, at(I[1])], [3.0, [show[0], show[1] - .05, .06]], [3.32, bx[1]], [3.45, bx[1]], [4, [TR[0] + .16, 1.04, -.14]]]);
-      tray(S, I); const up = E.io(seg(t, .6, 1.05)) * (1 - E.io(seg(t, 1.45, 1.9))), tw = up * .5 * Math.sin((t - 1) * 4.2);
-      I.forEach((i, j) => { const [t0, t1] = T[j], m = MU[i], q = S.prop('mushroom', 'pk' + j).size(m[5]); if (t < t0) q.at(m[0], m[1], m[2]).rot(m[4], m[3], 0, 'YXZ'); else if (t < t1) q.at(p[0], p[1] - .034, p[2]).rot(m[4] * (1 - up) + .9 * up, m[3] + tw, 0, 'YXZ'); else { const k = E.in(seg(t, t1, t1 + .14)), a0 = [bx[j][0], bx[j][1] - .034, bx[j][2]]; q.at(U.mix3(a0, in1[j], k)).rot(lerp(m[4], .9, k), m[3], .3 * k, 'YXZ'); } });
-      const cl = T.some(([a0, a1]) => t > a0 && t < a1) ? 1 : 0; h.hand('R', { p, f: h.dir(.22, -.80 + .35 * up, .56), d: h.dir(.55, -.42, -.55), pose: ['dust', 'cup', cl ? 0 : .30], anchor: 'pinch3', pole: h.dir(-.9, -.35, -.2) });
+      const B = basket(S, 'bk', 'ablt').at(-1.112, .615, .222).rot(0, yaw, 0).size(.80);      // ยืนหันข้างให้แผง ตะกร้าอยู่ระหว่างตัวกับแผงพอดี ไม่จมทั้งสองฝั่ง
+       h.hand('L', { p: B.world(.052, .3035, 0), f: h.dir(-.45, -.55, .6), d: h.dir(-.6, -.7, -.2), pose: 'grip', pole: h.dir(.9, -.3, -.4), touch: { on: B, reach: .02 } });
+      // เห็ดสองดอก: จากกองบนกระด้ง (ตำแหน่งจริงในกอง) -> ยกดู -> ปล่อยลงที่ของมันในตะกร้า   c = กลางหมวกเห็ดที่นิ้วจับ
+      const cap = (p, q, s) => new V3(0, .028 * s, 0).applyQuaternion(q).add(p), qB = B.o.getWorldQuaternion(new Qn()), M = PICK.map((k, j) => { const [, p, q, s] = piles.tray[k], [, bp, bq, bs] = piles.basket[['m1', 'm3'][j]], q0 = new Qn(...q), q1 = qB.clone().multiply(new Qn(...bq)), s1 = bs * .8; return { s, s1, q0, q1, c0: cap(new V3(TR[0] + p[0], TR[1] + p[1], TR[2] + p[2]), q0, s), c1: cap(B.world(...bp), q1, s1) }; });
+      const home = [TR[0] + .16, 1.02, -.16], show = [TR[0] + .10, 1.10, .035], drop = M.map(m => [m.c1.x, m.c1.y + .060, m.c1.z]), at = j => U.arr(M[j].c0), T = [[.50, 1.98], [2.55, 3.40]];
+      const p = path(t, [[0, home], [.42, at(0)], [.55, at(0)], [1.05, show], [1.45, show], [1.90, drop[0]], [2.02, drop[0]], [2.48, at(1)], [2.60, at(1)], [3.0, [show[0], show[1] - .05, .06]], [3.32, drop[1]], [3.45, drop[1]], [4, [TR[0] + .16, 1.04, -.14]]]);
+      tray(S, PICK); const up = E.io(seg(t, .6, 1.05)) * (1 - E.io(seg(t, 1.45, 1.9))), qh = new Qn().setFromEuler(new THREE.Euler(.15 + .75 * up, .5 * up * Math.sin((t - 1) * 4.2) + 1.2, 0, 'YXZ')); let held = null;
+      M.forEach((m, j) => { const [t0, t1] = T[j], q = S.prop('mushroom', 'pk' + j), k = E.in(seg(t, t1, t1 + .12)), g = E.io(seg(t, t0 + .05, t0 + .45)), Q = m.q0.clone().slerp(qh, g).slerp(m.q1, E.io(seg(t, t1 - .35, t1 + .10))), s = lerp(m.s, m.s1, seg(t, t0 + .1, t1)), c = t < t0 ? m.c0 : t < t1 ? new V3(...p) : new V3(...drop[j]).lerp(m.c1, k); q.quat(t < t0 ? m.q0 : Q).size(s).at(c.clone().sub(new V3(0, .028 * s, 0).applyQuaternion(q.o.quaternion))); if (t > t0 - .12 && t < t1) held = [q, smooth(seg(t, t0 - .12, t0)) * (1 - smooth(seg(t, t1 - .05, t1)))]; });
+      h.hand('R', { p, f: h.dir(lerp(.22, -.30, rc), -.80 + .35 * up, .56), d: h.dir(.55, -.42, -.55), pose: ['cup', 'dust', held ? .35 * held[1] : 0], anchor: 'pinch3', pole: h.dir(-.9, -.35, -.2), ...(held && { touch: { on: held[0], k: held[1], reach: .045, fingers: ['thumb', 'index', 'middle', 'ring'] } }) });
       S.shadowBox([-1.45, .95, .05], .70); S.light([.95, .9, .34]);
     },
-    cams: [[0, (S, t) => { const k = E.io(seg(t, 1.35, 1.95)) * (1 - E.io(seg(t, 2.10, 2.55))) + E.io(seg(t, 2.85, 3.4)); return eyes(S, [lerp(-1.60, -1.40, k), lerp(.86, .82, k), lerp(-.020, .080, k)], 58); }]],
+    cams: [[0, (S, t) => { const k = E.io(seg(t, 1.35, 1.95)) * (1 - E.io(seg(t, 2.10, 2.55))) + E.io(seg(t, 2.85, 3.4)); return eyes(S, [lerp(-1.60, -1.35, k), lerp(.86, .80, k), lerp(-.020, .120, k)], 58); }]],
     cues: [[.40, 'n_pick', { gain: .8 }], [1.98, 'n_drop', { gain: .8 }], [2.44, 'n_pick', { gain: .8, rate: 1.06 }], [3.38, 'n_drop', { gain: .8, rate: 1.08 }]],
   },
   {
@@ -68,7 +71,7 @@ export const market = [
       const up = E.io(seg(t, .0, .75)), dn = E.io(seg(t, 2.65, 3.3)), h = girl(S).at(-.86, 0, -1.72, -PI / 2).body({ spine: [.03, 0, 0], neck: [.06 * up * (1 - dn), 0, 0], head: [.05 * up * (1 - dn), 0, .05 * Math.sin(t * 1.5)] }); h.face(faces(t, [[0, 'smile'], [.75, 'smell'], [2.55, 'happy']])); if (t > 2.5) h.lookAt([-2.0, 1.35, -.9], .8 * E.io(seg(t, 2.5, 2.9)));
       const n = h.mouth(.0, .070), hi = U.arr(n), lo = U.arr(h.local(-.06, 1.10, .33)), g = U.mix3(U.mix3(lo, hi, up), U.arr(h.local(-.03, 1.18, .30)), dn), b = S.prop('herbs', 'nose'), ax = h.dir(.10 - .25 * (1 - up), 1, .10);
       const z = ax.clone().normalize(), y = h.dir(0, 0, 1).addScaledVector(z, -h.dir(0, 0, 1).dot(z)).normalize(), x = new V3().crossVectors(y, z), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)), st = new V3(...g).addScaledVector(z, -.195); b.at(st).quat(q).size(.95);
-      h.hand('R', { p: U.arr(st.clone().addScaledVector(z, .018)), f: h.dir(.80, .20, .35), d: h.dir(.25, .10, -1), pose: 'fist', anchor: 'grip', pole: h.dir(-.75, -1, -.2) }); h.hand('L', { p: h.local(.205, 1.02, .235), f: h.dir(-.45, .25, 1), d: h.dir(-.75, .1, -.3), pose: 'relax', anchor: 'palm', pole: h.dir(.7, -1, -.4) });
+      h.hand('R', { p: U.arr(st.clone().addScaledVector(z, .018)), f: h.dir(.80, .20, .35), d: h.dir(.25, .10, -1), pose: 'fist', anchor: 'grip', pole: h.dir(-.75, -1, -.2) }); bent(h, 'L');
       onArm(S, h, 'ablmt'); uncle(S, t); others(S, t + 3, -3.0, -8); S.shadowBox([-.95, 1.15, -1.72], .62); S.light([-.85, .9, .6]);
     },
     cams: [[0, (S, t, l) => { S.R.look.soft = 2.6; return S.camera([-2.02 + .04 * l, 1.33, -1.40], [-.86, 1.235, -1.735], 35, { hand: .35 }); }]],
@@ -93,8 +96,12 @@ export const market = [
     id: 'thanks', name: 'ขอบคุณค่ะ', dur: 3, speed: 1.15, set: 'market',
     act(S, t) {
       const k = E.io(seg(t, .15, .60)) * (1 - E.io(seg(t, 1.95, 2.45))), bow = E.io(seg(t, .5, .95)) * (1 - E.io(seg(t, 1.5, 1.95))), h = girl(S).at(.80, 0, 0, PI / 2).body({ spine: [.03 + .08 * bow, 0, 0], chest: [.02 + .08 * bow, 0, 0], neck: [.20 * bow, 0, 0], head: [.20 * bow, 0, .04 * Math.sin(t * 2) * (1 - bow)] }).face(['happy', 'joy', smooth(seg(bow, .25, .80))]).lookAt([2.3, 1.45, .1], .6 * (1 - bow));
-      for (const q of ['L', 'R']) { const m = q === 'L' ? 1 : -1, lo = q === 'L' ? h.local(.275, 1.03, .235) : h.local(-.275, .80, .05); h.hand(q, { p: lo, f: q === 'L' ? h.dir(-.45, .25, 1) : h.dir(.02, -1, .16), d: q === 'L' ? h.dir(-.75, .1, -.3) : h.dir(1, 0, .15), pose: 'relax', anchor: 'palm', pole: q === 'L' ? h.dir(1, -.7, -.3) : h.dir(-.5, 0, -1) }); const was = h.snap(q); h.hand(q, { p: h.local(m * .004, 1.255 - .02 * bow, .175), f: h.dir(-m * .02, 1, .16), d: h.dir(-m, 0, 0), pose: 'flat', anchor: [.075, -.0135, 0], pole: h.dir(m * .8, -1, -.1), elbow: 0 }).ease(q, was, k); }      // ไหว้: ศอกอยู่ต่ำข้างตัว ปลายนิ้วถึงคาง
-      onArm(S, h, 'ablmthp', { k: .30, sw: .05 * Math.sin(t * 3) }); auntie(S, t); others(S, t + 1, -5, -8); S.shadowBox([.8, 1.1, 0], .75); S.light([1, .9, .34]);
+      for (const q of ['L', 'R']) {      // ไหว้: ศอกอยู่ต่ำข้างตัว (ซ้ายกางนิดหนึ่งให้ตะกร้า) ปลายนิ้วถึงคาง  ก่อนและหลังไหว้แขนห้อยสบาย ๆ
+        const m = q === 'L' ? 1 : -1, p0 = q === 'L' ? [1.1, -1, -.3] : [-.5, 0, -1], p1 = q === 'L' ? [1.3, -1, -.05] : [-.8, -1, -.1]; if (q === 'L') bent(h, q, { y: 1.045 }); else h.hand(q, { p: h.local(-.232, .742, .055), f: h.dir(.02, -1, .16), d: h.dir(1, 0, .15), pose: 'relax', anchor: 'palm', pole: h.dir(...p0) });
+        if (k > 0) { const was = h.snap(q); h.hand(q, { p: h.local(m * .004, 1.255 - .02 * bow, .175 + .06 * Math.sin(PI * k) / Math.max(k, .3)), f: h.dir(-m * .02, 1, .16), d: h.dir(-m, 0, 0), pose: 'flat', anchor: [.075, -.0135, 0], pole: h.dir(...U.mix3(U.norm(p0), U.norm(p1), k)), elbow: 1 - k }).ease(q, was, k); }
+      }
+      onArm(S, h, 'ablmthp', { k: lerp(.42, .15, k), sw: .05 * Math.sin(t * 3) });      // ยกมือไหว้ หูตะกร้าไหลลงไปที่ข้อพับศอก
+      auntie(S, t); others(S, t + 1, -5, -8); S.shadowBox([.8, 1.1, 0], .75); S.light([1, .9, .34]);
     },
     cams: [[0, (S, t, l) => { S.R.look.soft = 2.4; return S.camera([2.02 - .05 * l, 1.38, .36], [.80, 1.215, -.005], 38, { hand: .35 }); }]],
     cues: [[.25, 'n_cloth', { gain: .7 }], [.55, 'n_creak', { gain: .35 }], [1.95, 'n_cloth', { gain: .5, rate: .94 }]],

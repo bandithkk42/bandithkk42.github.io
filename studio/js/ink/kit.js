@@ -25,12 +25,21 @@ export function stove(S, t, { fire = 1, pan = true, ry = .62, p = STOVE } = {}) 
 export function tomatoes(S, p) {
   const b = S.prop('bowl_red').at(p), L = []; for (let i = 0; i < 6; i++) { const u = i > 2, a = i * 2.0944 + (u ? 1.0472 : 0) + .5, r = u ? .044 : .0425; L.push(S.settle(S.prop('tomato', 'tm' + i).at(p[0] + Math.sin(a) * r, p[1] + (u ? .078 : .012), p[2] + Math.cos(a) * r).rot(.14 * (i % 3), i * 1.7, .12 * (i % 2)).size(.92), u ? [b, ...L.slice(0, 3)] : b)); }
 }
+/** วางของตามกองที่ตกมาทับกันด้วยน้ำหนักจริง (tools/pile.mjs คำนวณไว้)  o = จุดเริ่ม [x,y,z] หรือพร็อพที่เป็นภาชนะ (ของจะขยับตามภาชนะ)  only(คีย์, ชื่อ) = วางเฉพาะที่ต้องการ  คืน { คีย์: พร็อพ } */
+export function pile(S, P, o = [0, 0, 0], { key = '', only = null } = {}) {
+  const out = {}; for (const k in P) { const [n, p, q, s] = P[k]; if (only && !only(k, n)) continue; const c = S.prop(n, k + key).quat(q); Array.isArray(s) ? c.size(...s) : c.size(s); if (o.o) { c.at(p); o.o.add(c.o); } else c.at(o[0] + p[0], o[1] + p[1], o[2] + p[2]); out[k] = c; } return out;
+}
+/** ชิ้นหนึ่งของกองหล่นลงไปอยู่ที่ของมัน: ก่อน t0 ยังไม่มีของ (ไม่ลอยรอ) เร่งลงตามน้ำหนัก แตะพอดีที่วินาที t1 แล้วเด้งนิดเดียว  from = จุดเริ่มเทียบกับที่ลง (นอกจอ), spin = หมุนระหว่างตก */
+export function fallTo(S, P, id, o, t, [t0, t1], { from = [0, .42, 0], spin = [2, 1, 0], hop = .007, key = '' } = {}) {
+  if (t <= t0) return null; const [n, p, q, s] = P[id], e = 1 - U.seg(t, t0, t1) ** 2, b = Math.sin(PI * U.seg(t, t1, t1 + .12)), w = e + .05 * b, Q = U.THREE.Quaternion, c = S.prop(n, id + key).at(o[0] + p[0] + from[0] * e, o[1] + p[1] + from[1] * e + hop * b, o[2] + p[2] + from[2] * e);
+  c.quat(new Q().setFromEuler(new U.THREE.Euler(spin[0] * w, spin[1] * w, spin[2] * w)).multiply(new Q(...q))); return Array.isArray(s) ? c.size(...s) : c.size(s);
+}
 /** ของแต่งโต๊ะรอบเขียง: ชุดเดียวกันทุกช็อต ของจะได้ไม่กระโดด  hide = ชื่อกลุ่มที่ช็อตนี้หยิบไปใช้ */
 export function table(S, t = 0, { hide = [], near = false, fire = 0, pan = false } = {}) {
   const on = k => !hide.includes(k), dx = near ? -.135 : 0, dz = near ? -.11 : 0;   // near = ขยับชามเข้ามาใกล้มือ ให้เห็นในช็อตใกล้
   if (on('red')) tomatoes(S, [.41 + dx, TOP, .335 + dz]);
-  if (on('pink')) { S.prop('bowl_pink', 'bp2').at(.62 + dx * 1.3, TOP, .30 + dz * .3); S.prop('lettuce', 'lt1').at(.62 + dx * 1.3, TOP + .03, .30 + dz * .3).size(1.05); }
-  if (on('teal')) { S.prop('bowl_teal').at(.60, TOP, .54); S.prop('herbs', 'hb1').at(.57, TOP + .062, .50).rot(-.25, .5, 0).size(1.05); S.prop('herbs2', 'hb2').at(.63, TOP + .070, .485).rot(-.3, -.5, .1).size(1.05); }
+  if (on('pink')) { const b = S.prop('bowl_pink', 'bp2').at(.62 + dx * 1.3, TOP, .30 + dz * .3); S.settle(S.prop('lettuce', 'lt1').at(.62 + dx * 1.3, TOP + .03, .30 + dz * .3).size(1.05), b); }
+  if (on('teal')) { const b = S.prop('bowl_teal').at(.60, TOP, .54), h1 = S.settle(S.prop('herbs', 'hb1').at(.57, TOP + .062, .50).rot(-.25, .5, 0).size(1.05), b); S.settle(S.prop('herbs2', 'hb2').at(.63, TOP + .070, .485).rot(-.3, -.5, .1).size(1.05), [b, h1]); }
   if (on('salt')) S.prop('saltdish').at(-.285, TOP, .345); if (on('pepper')) S.prop('pepperdish').at(-.355, TOP, .265);
   if (on('jars')) { S.sit(S.prop('jar_g', 'jj1').at(-.76, TOP, .31), TOP); S.sit(S.prop('jar_y', 'jj2').at(-.86, TOP, .36), TOP); }
   if (on('garlic')) { S.sit(S.prop('garlic', 'gg0').at(-.72, TOP, .43).rot(0, 1, 0), TOP); S.sit(S.prop('garlic', 'gg1').at(-.79, TOP, .46).rot(.1, 2.4, 0), TOP); }
@@ -53,15 +62,18 @@ export const over = (c, r = .046, half = .108, base = BT) => (x, z) => Math.abs(
 /** ผิวบนจริงของพร็อพที่วางนิ่ง เป็นฟังก์ชัน (x, z) -> y ให้เม็ดเกลือหรือผงลงแตะผิวพอดี (เม็ดเดิมคิดครั้งเดียว) */
 export const onTop = (S, p, base = BT) => { const M = S.food.once('top_' + p.name + p.o.position.toArray().map(x => x.toFixed(3)), () => new Map()); return (x, z) => { const k = x.toFixed(4) + z.toFixed(4); let y = M.get(k); if (y === undefined) M.set(k, y = S.topOf(p, x, z, base)); return y; }; };
 /** ท่าที่คีบแตะของสองข้างพอดี:  what = พร็อพที่คีบ (หรือหลายชิ้นรวบกัน), tip = จุดกลางที่จะคีบ, back = ทิศที่ด้ามชี้ไป, across = แนวที่บีบ (ไม่ใส่ = แนวนอน)  คืน { T ปลาย, back, roll, w ครึ่งความกว้างของที่คีบ } */
-export function jaws(S, what, tip, back, { across, roll = 0, key = 'tongs' } = {}) {
+export function jaws(S, what, tip, back, { across, roll = 0, key = 'tongs', press = .0010 } = {}) {
   if (across) { const z = v3(back).normalize().negate(), x0 = V(0, 1, 0).cross(z).normalize(), y0 = z.clone().cross(x0), a = v3(across); let r = Math.atan2(a.dot(y0), a.dot(x0)); if (r > Math.PI / 2) r -= Math.PI; if (r <= -Math.PI / 2) r += Math.PI; roll += r; }
-  const q = A.aimTool(S.prop('tongs', key), tip, back, .160, roll), x = q.dir(1, 0, 0), c = q.world(0, -.003, .146), far = m => c.clone().addScaledVector(x, m * .10).toArray(), side = m => { let w = null; for (const p of [what].flat()) { const g = S.hit(p, far(m), c.toArray()); if (g) { const d = g.p.sub(c).dot(x) * m; if (w === null || d > w) w = d; } } return w; };
-  const a = side(1), b = side(-1), hit = a !== null && b !== null && a + b > 0, m = hit ? (a - b) / 2 : 0, T = U.arr(tip); return { T: [T[0] + x.x * m, T[1] + x.y * m, T[2] + x.z * m], back: U.arr(back), roll, w: hit ? (a + b) / 2 : .012 };      // เลื่อนไปกลางของพอดี
+  const q = A.aimTool(S.prop('tongs', key), tip, back, .160, roll), x = q.dir(1, 0, 0), L = [[], []];      // วัดผิวของสองข้างหลายจุดตลอดปลายที่คีบ: JAW = [z, หน้าในของปลายตอนหุบ]
+  for (const [z, i] of JAW) for (const y of [-.008, -.002, .004]) { const c = q.world(0, y, z), e = c.toArray(); for (const m of [1, -1]) { const far = c.clone().addScaledVector(x, m * .10).toArray(); let d = null; for (const p of [what].flat()) { const g = S.hit(p, far, e); if (g) d = Math.max(d ?? -1, g.p.sub(c).dot(x) * m); } if (d !== null) L[m > 0 ? 0 : 1].push([z + .10, d - i - press]); } }
+  const T = U.arr(tip), need = (l, c) => l.reduce((w, [r, d]) => Math.max(w, (d - c) / r), 0); let lo = -.05, hi = .05, w = .0146; if (L[0].length && L[1].length) { for (let i = 0; i < 22; i++) { const c = (lo + hi) / 2; need(L[0], c) > need(L[1], -c) ? lo = c : hi = c; } w = .24596 * need(L[0], lo) + .00517; } else lo = 0;      // เลื่อนไปกลางของพอดี แล้วอ้าเท่าที่จุดแรกแตะ ไม่มีจุดไหนจม
+  return { T: [T[0] + x.x * lo, T[1] + x.y * lo, T[2] + x.z * lo], back: U.arr(back), roll, w };
 }
+const JAW = [[.126, .0072], [.136, .0056], [.146, .0044], [.156, .0032], [.164, .0024]];
 /** ผสมท่าที่คีบสองท่า (ย้ายจากชิ้นหนึ่งไปอีกชิ้น) */
 export const mixJaws = (a, b, k) => k <= 0 ? a : k >= 1 ? b : { T: U.mix3(a.T, b.T, k), back: U.norm(U.mix3(U.norm(a.back), U.norm(b.back), k)), roll: U.lerp(a.roll, b.roll, k), w: U.lerp(a.w, b.w, k) };
 /** ที่คีบแตะของตามท่า j:  k = บีบ (0 = อ้ารอบของ, 1 = แตะ), wide = อ้าเผื่อ (เมตร), ofs = เลื่อนทั้งที่คีบ (โลก) */
-export const hold2 = (S, h, j, { k = 1, wide = .012, most = .062, ofs = [0, 0, 0], ...o } = {}) => A.tongs(S, h, U.add(j.T, ofs), j.back, Math.min(most, (j.w + .0032 - .0008 + wide * (1 - k)) / .946), { ...o, roll: j.roll });
+export const hold2 = (S, h, j, { k = 1, wide = .012, most = .062, ofs = [0, 0, 0], ...o } = {}) => A.tongs(S, h, U.add(j.T, ofs), j.back, Math.min(most, (j.w + .0024 + wide * (1 - k)) / .946), { ...o, roll: j.roll });
 /** คีบของให้ปลายที่คีบแตะผิวสองข้างพอดี (jaws + hold2 ในคำสั่งเดียว)  คืนที่คีบ */
 export const tongsOn = (S, h, what, tip, back, { across, roll, key, ...o } = {}) => hold2(S, h, jaws(S, what, tip, back, { across, roll, key }), { key, ...o });
 /** มือสวมถุงมือกันร้อนกำราวกลม (หูถาดอบ) แนบพอดี:  at = จุดบนราวกลางกำมือ, bar = ทิศของราวไปทางหัวแม่มือ, to = ทิศที่มือยื่นไปหา, k = 0 แบ .. 1 กำสนิท   (ตัวเลขตรงกับ MITT_BAR ใน blender/ink_props.py) */

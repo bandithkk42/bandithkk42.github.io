@@ -3,7 +3,7 @@ import { U, A, seg, smooth, lerp, clamp, E, kf, arc, path, pulse, hash, TAU, PI,
 import { plated, FS } from './finale.js';
 const { THREE } = U, V3 = THREE.Vector3, Qn = THREE.Quaternion;
 
-const X = .47, PL = [X, TOP, .43], TEA = [X + .255, TOP, .30], NP = [X - .236, TOP, .460];
+const X = .47, PL = [X, TOP, .43], TEA = [X + .286, TOP, .31], NP = [X - .236, TOP, .460];
 const sit = (S, o = {}) => S.char('girl').at(X, -.15, .02, o.ry ?? 0).body({ spine: [.05, 0, 0], chest: [.05, 0, 0], ...(o.body ?? {}) });
 /** โต๊ะกินข้าวริมหน้าต่าง */
 function setting(S, t, { cut = false, knife = cut, tea = true } = {}) {
@@ -26,7 +26,7 @@ export const eat = [
       const p = [PL[0], lerp(1.02, TOP, dn), lerp(.36, PL[2], dn)]; setting(S, t, { cut: true }); const pl = plated(S, p, FOOD);
       // สองมือประคองขอบจาน: นิ้วเรียงใต้ขอบ โป้งพาดบน พอจานถึงโต๊ะค่อยคลายมือมาวางพักหน้าตัว
       const fl = E.io(seg(t, .45, .92)); for (const q of ['L', 'R']) {
-        const m = q === 'L' ? 1 : -1, w = RIM[q], r = .1455 + .010 * fl, sl = .075 * E.io(seg(t, .90, 1.32)), e = [p[0] + m * r * Math.cos(w) + m * .5 * sl, p[1] + .0225 + .004 * fl, p[2] - r * Math.sin(w) - sl];      // sl = ดึงนิ้วออกจากใต้ขอบจานก่อน แล้วค่อยพลิกมือ
+        const m = q === 'L' ? 1 : -1, w = RIM[q], r = .1455 + .010 * fl, sl = .080 * E.io(seg(t, .76, 1.20)), e = [p[0] + m * r * Math.cos(w) + m * .5 * sl, p[1] + .0225 + .004 * fl + .012 * smooth(seg(t, .98, 1.18)), p[2] - r * Math.sin(w) - sl];      // sl = ดึงนิ้วออกจากใต้ขอบจานก่อน แล้วค่อยพลิกมือ
         h.hand(q, { p: e, f: h.dir(-m * .34, -.10, 1), d: h.dir(-m * lerp(.90, .62, fl), lerp(.44, .78, fl), 0), pose: 'edge', anchor: EDGE, pole: h.dir(m * .8, -.6, -.3), touch: { on: pl, k: 1 - smooth(seg(t, .80, .98)) } });
         if (t > 1.0) { const was = h.snap(q); rest(h, q, [X + m * .155, TOP + .018 + .034 * Math.sin(PI * seg(t, 1.0, 1.66)), .262], { f: h.dir(-m * .16, -.12, 1) }); h.ease(q, was, E.io(seg(t, 1.0, 1.72))); }
       }

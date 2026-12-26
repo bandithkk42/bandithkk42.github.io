@@ -127,6 +127,43 @@ def towel(n='towel', L=.30, W=.20):
     return white(join(ps, n))
 
 
+def liner(n='liner'):
+    """ผ้ารองตะกร้า: ปูก้น ไล่ขึ้นตามผนัง พาดขอบแล้วห้อยออกนอก (เว้นช่องตรงโคนหู)  พิกัดเดียวกับโมเดล basket"""
+    nu, nv = 160, 42
+    U = np.linspace(0, math.tau, nu, endpoint=False)
+    U = U - .30 * np.sin(2 * U)                                     # ถี่ขึ้นตรงโคนหู ขอบผ้าที่เว้าจะโค้งเรียบ
+    c, s = np.cos(U), np.sin(U)
+    prof = lambda x, z, y: (np.array([x, z]), y)
+    P, UV = np.zeros((nv, nu, 3)), np.zeros((nv, nu, 2))
+    for i in range(nu):
+        zc = abs(.147 * s[i])
+        k = np.clip((zc - .020) / .032, 0, 1)
+        k = k * k * (3 - 2 * k)
+        hang = .034 + .010 * math.sin(U[i] * 2 + .7) + .005 * math.sin(U[i] * 9)
+        L = [prof(0, 0, .104)] + [prof(.1745 * q, .1255 * q, .104 + .0028 * math.sin(7 * q * c[i] + 1) * math.sin(6 * q * s[i])) for q in (.12, .25, .4, .55, .7, .82, .92)]
+        L += [prof(.1778, .1288, .1085), prof(.1800, .1310, .118), prof(.1808, .1318, .132), prof(.1808, .1318, .146)]
+        L += [prof(.197 + .0162 * math.cos(w), .147 + .0162 * math.cos(w), .1565 + .0162 * math.sin(w)) for w in np.linspace(math.pi * .97, -.05, 9)]
+        wave = .0035 + .0035 * math.sin(U[i] * 17 + 2.2 * math.sin(U[i] * 3)) + .003 * math.sin(U[i] * 7 + 1)
+        L += [prof(.2132 + wave * q, .1632 + wave * q, .155 - hang * q) for q in (.25, .5, .75, 1)]
+        X = np.array([[r[0] * c[i], r[1] * s[i], y] for r, y in L])
+        d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(X, axis=0), axis=1))]
+        cut = np.interp(.143, X[8:12, 2], d[8:12])                 # โคนหู: ผ้าจบแค่ในขอบ
+        t = np.linspace(0, 1, nv) * (cut * (1 - k) + d[-1] * k)
+        q = np.stack([np.interp(t, d, X[:, a]) for a in range(3)], -1)
+        P[:, i] = np.stack([q[:, 0], -q[:, 1], q[:, 2]], -1)
+        flat = np.array([.1745 * c[i], .1255 * s[i]])
+        b, dn = np.linalg.norm(flat), np.array([c[i] / .1745, s[i] / .1255])
+        dn /= np.linalg.norm(dn)
+        UV[:, i] = np.where(t[:, None] < b, flat * (t / b)[:, None], flat + dn * (t - b)[:, None])
+    o = grid_mesh(n, P, [mat('gingham', '#ffffff', .9)], wrap_u=True, uv_scale=(1, 1))
+    uv, W = o.data.uv_layers.active, UV.reshape(-1, 2)
+    for l in o.data.loops:
+        uv.data[l.index].uv = W[l.vertex_index] * 7 + .5
+    mod(o, 'WELD', merge_threshold=.0002)
+    mod(o, 'SOLIDIFY', thickness=.0026, offset=1)
+    return white(o)
+
+
 def icedtea(n='icedtea', r=.037, h=.135):
     gl = mat('glass', '#eef6f8', .05, alpha=.22)
     o = lathe('o', [(0, .003), (r * .80, 0), (r * .86, .004), (r, h), (r - .0012, h + .001), (r - .0024, h), (r * .80, .012), (0, .011)], 48, [gl])
@@ -590,7 +627,7 @@ def meshobj(n, P, F, mats):
 
 LIST = dict(bleaf=bleaf, parcel=parcel, roaster=roaster, mitt_R2=lambda: oven_mitt('mitt_R2', -1), mitt_L2=lambda: oven_mitt('mitt_L2', 1), pinroll=pinroll, shal=shal, shal_cut=shal_cut, mush=mush, mush_cut=mush_cut, bowl_red=lambda: deep_bowl('bowl_red', .115, .086, '#d63a35'), bowl_pink=lambda: deep_bowl('bowl_pink', .112, .076, '#e87a92'), bowl_teal=lambda: deep_bowl('bowl_teal', .120, .080, '#3f9fa6'),
             bowl_yellow=lambda: deep_bowl('bowl_yellow', .090, .060, '#eab447'), steelbowl=steelbowl, slab=slab, stove=stove, coals=coals, dish=dish,
-            saltdish=lambda: heap('saltdish'), pepperdish=lambda: heap('pepperdish', col='#5a4a40', name='pepperheap', top=.012), towel=towel, icedtea=icedtea,
+            saltdish=lambda: heap('saltdish'), pepperdish=lambda: heap('pepperdish', col='#5a4a40', name='pepperheap', top=.012), towel=towel, liner=liner, icedtea=icedtea,
             herbs=herbs, herbs2=lambda: herbs('herbs2', 24, .15, 7, ((.30, .46, .12), (.52, .68, .22))))
 
 if __name__ == '__main__':

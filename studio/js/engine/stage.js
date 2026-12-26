@@ -24,7 +24,7 @@ export class Prop {
   }
   at(x, y, z) { if (Array.isArray(x)) [x, y, z] = x; else if (x.isVector3) ({ x, y, z } = x); this.o.visible = true; this.o.position.set(x, y, z); return this; }
   rot(x = 0, y = 0, z = 0, order = 'YXZ') { this.o.rotation.set(x, y, z, order); return this; }
-  quat(q) { this.o.quaternion.copy(q); return this; }
+  quat(q) { Array.isArray(q) ? this.o.quaternion.fromArray(q) : this.o.quaternion.copy(q); return this; }
   size(k, y, z) { this.o.scale.set(k, y ?? k, z ?? k); return this; }
   show(v = true) { this.o.visible = v; return this; }
   /** ปรับรูปร่างด้วย shape key ที่ปั้นไว้: prop.shape({ curl1: .5 }) (คืนรูปเดิมเองทุกเฟรม) */

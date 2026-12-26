@@ -10,6 +10,7 @@ const FN = ['index', 'middle', 'ring', 'pinky'], SPREAD = [1, .2, -.55, -1.25];
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 
 /** ต้นไม้กล่องของสามเหลี่ยม: หาจุดใกล้สุดบนผิว  รับเมชหลายชิ้นที่ประกอบเป็นก้อนเดียว (คนละวัสดุ) เพื่อให้รู้ว่าตรงไหนคือข้างในจริง ๆ */
+const RAY = new THREE.Ray(), HIT = new Vector3(), TRI = [new Vector3(), new Vector3(), new Vector3()];
 export class Tree {
   constructor(geos) {
     const v = new Vector3(), T = [], N = [], W = [], par = [], ids = new Map(), find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
@@ -30,6 +31,9 @@ export class Tree {
     const rim = new Set(); for (const e of E.values()) if (e.n === 1) { V.get(find(W[e.k * 3])).e++; rim.add(W[e.k * 3 + e.c]).add(W[e.k * 3 + (e.c + 1) % 3]); }
     this.sheet = new Uint8Array(nt); this.open = new Uint8Array(nt); for (let k = 0; k < nt; k++) { const o = V.get(find(W[k * 3])); if (rim.size && (rim.has(W[k * 3]) || rim.has(W[k * 3 + 1]) || rim.has(W[k * 3 + 2]))) this.open[k] = 1; if (o.e > o.n * .12 || (o.e && Math.hypot(o.x, o.y, o.z) > o.a * .7)) this.sheet[k] = 1; else if (o.v < 0) for (let a = 0; a < 3; a++) N[k * 3 + a] *= -1; }
     const K = this.n = N.length / 3; this.T = new Float32Array(T); this.N = new Float32Array(N); const C = new Float32Array(K * 3), S = this.T;
+    // ทิศเฉลี่ยที่มุมแหลม (ถ่วงด้วยมุมของแต่ละหน้า): ใช้บอกข้างใน/ข้างนอกเมื่อจุดใกล้สุดเป็นมุมพอดี เช่น มุมผ้า
+    const PN = this.P = new Float32Array(par.length * 3), an3 = (ax, ay, az, bx, by, bz) => Math.acos(clamp((ax * bx + ay * by + az * bz) / (Math.sqrt((ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz)) || 1), -1, 1)); this.W = Uint32Array.from(W);
+    for (let k = 0; k < K; k++) { const q = k * 9, ux = S[q + 3], uy = S[q + 4], uz = S[q + 5], vx = S[q + 6], vy = S[q + 7], vz = S[q + 8], g = [an3(ux, uy, uz, vx, vy, vz), an3(-ux, -uy, -uz, vx - ux, vy - uy, vz - uz), an3(-vx, -vy, -vz, ux - vx, uy - vy, uz - vz)]; for (let c = 0; c < 3; c++) for (let a = 0; a < 3; a++) PN[W[k * 3 + c] * 3 + a] += g[c] * N[k * 3 + a]; }
     for (let k = 0; k < K; k++) for (let a = 0; a < 3; a++) C[k * 3 + a] = S[k * 9 + a] + (S[k * 9 + 3 + a] + S[k * 9 + 6 + a]) / 3;
     const id = Uint32Array.from({ length: K }, (_, k) => k), B = [], L = [], make = (s, e) => {
       const me = L.length / 2; L.push(0, 0); const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], c = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
@@ -41,8 +45,8 @@ export class Tree {
     if (K) make(0, K); this.id = id; this.B = new Float32Array(B); this.L = new Int32Array(L); this.stack = new Int32Array(128); this.box = K ? new Box3(new Vector3(B[0], B[1], B[2]), new Vector3(B[3], B[4], B[5])) : new Box3();
   }
   /** จุดใกล้สุดในรัศมี r (หน่วยของโมเดล)  ผลอยู่ที่ this.q (จุดบนผิว) this.f (ทิศหน้าผิว) this.s (+1 ข้างนอก -1 ข้างใน)  คืนระยะ หรือ -1 ถ้าไม่มี */
-  near(x, y, z, r, slack = 0) {
-    const { T, N, B, L, id, stack } = this; if (!this.n) return -1; let best = r * r, qn = -1, hit = -1, qx = 0, qy = 0, qz = 0, sg = 1, sp = 0; stack[sp++] = 0;
+  near(x, y, z, r) {
+    const { T, N, B, L, id, stack } = this; if (!this.n) return -1; let best = r * r, qn = -1, hit = -1, hc = -1, qx = 0, qy = 0, qz = 0, sg = 1, sp = 0; stack[sp++] = 0;
     const far = m => { const b = m * 6, dx = x < B[b] ? B[b] - x : x > B[b + 3] ? x - B[b + 3] : 0, dy = y < B[b + 1] ? B[b + 1] - y : y > B[b + 4] ? y - B[b + 4] : 0, dz = z < B[b + 2] ? B[b + 2] - z : z > B[b + 5] ? z - B[b + 5] : 0; return dx * dx + dy * dy + dz * dz; };
     while (sp) {
       const m = stack[--sp]; if (far(m) > best * 1.00001 + 1e-16) continue; const l = L[m * 2], e = L[m * 2 + 1];
@@ -55,10 +59,13 @@ export class Tree {
         }
         const ex = px - ux * v - vx * w, ey = py - uy * v - vy * w, ez = pz - uz * v - vz * w, d = ex * ex + ey * ey + ez * ez; if (d > best * 1.00001 + 1e-16) continue;
         const dn = ex * N[k * 3] + ey * N[k * 3 + 1] + ez * N[k * 3 + 2], an = d > 1e-18 ? Math.abs(dn) / Math.sqrt(d) : 1;      // จุดใกล้สุดอยู่บนขอบร่วมของหลายหน้า: ใช้หน้าที่หันหาจุดตรงที่สุดตัดสินว่าอยู่ข้างในหรือข้างนอก
-        if ((!slack && d < best * .99999 - 1e-16) || an > qn) { if (!slack) best = Math.min(best, d); qn = an; sg = dn < 0 && !this.sheet[k] ? -1 : 1; hit = k; qx = x - ex; qy = y - ey; qz = z - ez; }
+        if (d < best * .99999 - 1e-16 || an > qn) { best = Math.min(best, d); qn = an; sg = dn < 0 && !this.sheet[k] ? -1 : 1; hit = k; hc = v + w < 1e-6 ? 0 : v > .999999 ? 1 : w > .999999 ? 2 : -1; qx = x - ex; qy = y - ey; qz = z - ez; }
       }
     }
-    if (hit >= 0 && slack === 0 && this.open[hit] && !this.sheet[hit]) { const d = Math.sqrt(best), X0 = [qx, qy, qz]; this.near(x, y, z, d + .0012, .0012); (this.q ??= new Vector3()).set(...X0); return d; }      // รอยต่อระหว่างวัสดุไม่สนิท: ให้หน้าข้างรอยต่อที่หันหาจุดตรงที่สุดตัดสินข้างในข้างนอก
+    if (hc >= 0 && !this.sheet[hit] && best > 1e-14) { const c = this.W[hit * 3 + hc] * 3, P = this.P; sg = (x - qx) * P[c] + (y - qy) * P[c + 1] + (z - qz) * P[c + 2] < 0 ? -1 : 1; }
+    if (hit >= 0 && this.open[hit] && !this.sheet[hit] && best > 1e-14) {      // ใกล้สุดอยู่ริมขอบเปิดหรือรอยต่อระหว่างวัสดุ: หน้าผิวตรงนั้นบอกไม่ได้ ให้ยิงออกไปทางตรงข้าม ถ้าไปชนด้านหลังของผิว = อยู่ข้างใน
+      const d = Math.sqrt(best); RAY.origin.set(x, y, z); RAY.direction.set(x - qx, y - qy, z - qz).normalize(); const g = cast(this, RAY, HIT, TRI); if (g === null) sg = 1; else { const h = this.hit * 3; sg = RAY.direction.x * N[h] + RAY.direction.y * N[h + 1] + RAY.direction.z * N[h + 2] > 0 ? -1 : 1; } if (d < 2e-5) sg = 1;
+    }
     if (hit < 0) return -1; this.s = sg; (this.q ??= new Vector3()).set(qx, qy, qz); (this.f ??= new Vector3()).set(N[hit * 3], N[hit * 3 + 1], N[hit * 3 + 2]); return Math.sqrt(best);
   }
 }
