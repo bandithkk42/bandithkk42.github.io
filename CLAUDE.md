@@ -2,6 +2,7 @@
 
 - `studio/` is the owner's game for making **all** of their YouTube / TikTok / Instagram clips. New clip = new episode in this game, never a new engine.
 - `tiktok-site/` is a separate small site. Leave it alone unless asked.
+- `guess-live/` is the owner's Android app for their own TikTok LIVE (guess the word from pictures, viewers answer in the chat, gifts open hints). It is not part of `studio/`; see `guess-live/README.md`.
 - The owner is Thai and not a programmer: answer in simple Thai, do the work for them, deliver finished files.
 - The site is GitHub Pages from `main`: `studio/` is served at https://bandithkk42.github.io/studio/.
 

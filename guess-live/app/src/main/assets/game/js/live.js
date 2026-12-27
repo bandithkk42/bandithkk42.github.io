@@ -4,7 +4,7 @@ import { Feed } from "./feed.js";
 export const SAY = {
   off: ["ไม่ได้ต่อ", "bad", "ยังไม่ได้ต่อกับไลฟ์"],
   opening: ["กำลังต่อ", "wait", "กำลังเปิดหน้าไลฟ์… อาจนานถึง 1 นาที"],
-  waiting: ["รอไลฟ์", "wait", "ยังไม่เห็นว่าเริ่มไลฟ์ กดเริ่มไลฟ์ใน TikTok ได้เลย เกมจะต่อให้เอง"],
+  waiting: ["รอไลฟ์", "wait", "ยังไม่เห็นว่าเริ่มไลฟ์\nเริ่มไลฟ์ใน TikTok แล้วเกมจะต่อให้เอง"],
   quiet: ["รอแชท", "wait", "เห็นไลฟ์แล้ว กำลังต่อแชท"],
   ready: ["ต่อแล้ว", "good", "ต่อไลฟ์ได้แล้ว รอคนพิมพ์ข้อความแรกในแชท"],
   chat: ["แชทเข้า", "good", "แชทเข้าเกมแล้ว"],
@@ -32,8 +32,8 @@ export class Live {
     this.log(`โหลดใหม่: ${why} (แบบ ${this.way})`); this.reset(now); this.set("opening"); this.open(this.user, this.way);
   }
 
-  /** กลับมาจากแอปอื่น: เวลาที่หายไปไม่นับว่าเงียบ */
-  wake(now = Date.now()) { if (this.state === "off") return; this.activity = now; this.opened = Math.max(this.opened, now - 20_000); if (this.page) this.page.now = now; }
+  /** กลับมาจากแอปอื่น: เวลาที่หายไปไม่นับว่าเงียบ แต่ถ้าหายไปนาน ต้องเห็นสัญญาณภายใน 30 วินาที ไม่งั้นโหลดใหม่ */
+  wake(now = Date.now()) { if (this.state === "off") return; this.activity = Math.max(this.activity, now - 150_000); this.opened = Math.max(this.opened, now - 20_000); if (this.page) this.page.now = now; }
 
   /** มีข้อมูลจากไลฟ์เข้ามาจริง */
   sign(now) { this.activity = this.proof = now; this.linked = this.live = true; this.tries = 0; this.page ??= { mine: true, now }; }

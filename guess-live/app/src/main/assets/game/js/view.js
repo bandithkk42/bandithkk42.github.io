@@ -73,9 +73,9 @@ export function lobby(coins, baht) {
     el("p", {}, el("span", { className: "pics" }, img("gift"), "→", img("clue")), el("span", {}, `ของขวัญ ${coins} เหรียญขึ้นไป`, el("br"), el("em", { textContent: `(≈${baht} บาท) เปิดคำใบ้ 1 ครั้ง` })))));
   swing();
 }
-export function lobbyStatus(text, ready, onStart) {
+export function lobbyStatus(text, ready, round, onStart) {
   strip("", text);
-  $("tiles").replaceChildren(el("button", { id: "lobby", className: `big${ready ? "" : " soft"}`, textContent: "เริ่มข้อแรก", onclick: onStart }));
+  $("tiles").replaceChildren(el("button", { id: "lobby", className: `big${ready ? "" : " soft"}`, textContent: round ? `เล่นต่อข้อ ${round + 1}` : "เริ่มข้อแรก", onclick: onStart }));
 }
 
 export function question({ round, puzzle, word }) {

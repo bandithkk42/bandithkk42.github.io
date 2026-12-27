@@ -5,3 +5,4 @@ build/
 node_modules/
 *.apk
 app/src/main/assets/game/local.json
+__pycache__/

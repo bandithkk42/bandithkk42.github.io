@@ -37,7 +37,7 @@ import java.util.Set;
 /** ช่องที่เปิดหน้าไลฟ์ TikTok ของเจ้าของเครื่องไว้หลังเกม แล้วให้ assets/reader.js อ่านแชทกับของขวัญ */
 final class Reader {
     private static final Set<String> TIKTOK = Collections.singleton("https://www.tiktok.com");
-    private static final int OLDEST = 100;                    // รุ่นต่ำสุดของตัวแสดงเว็บที่หน้าเกมใช้ได้
+    private static final int OLDEST = 104;                    // รุ่นต่ำสุดของตัวแสดงเว็บที่หน้าเกมใช้ได้
 
     private final MainActivity app;
     private final FrameLayout root;

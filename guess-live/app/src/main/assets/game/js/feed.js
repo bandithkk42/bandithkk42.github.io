@@ -41,7 +41,7 @@ export class Feed {
   /** chat({ key, name, text }) และ gift(message) ถูกเรียกครั้งเดียวต่อหนึ่งข้อความ */
   constructor({ user, chat, gift, same = () => {} }) {
     Object.assign(this, { user: user.toLowerCase(), chat, gift, same });
-    this.log = new ChatLog(); this.ids = new Set(); this.people = new Map();
+    this.log = new ChatLog(); this.ids = new Set(); this.runs = new Set(); this.people = new Map();
     this.direct = new Recent(60_000); this.shown = new Recent(60_000); this.waiting = [];
     this.count = { chat: 0, gift: 0, direct: 0, page: 0 };
   }
@@ -52,7 +52,12 @@ export class Feed {
   message(m, now = Date.now()) {
     const name = tidy(m.name) || tidy(m.user), user = tidy(m.user);
     if (!name) return;
-    if (m.t === "gift") { this.count.gift++; this.gift({ ...m, name, user: user || name }); return; }
+    if (m.t === "gift") {
+      const run = m.combo && m.group ? `${user}|${m.giftId}|${m.group}` : "";      // กดรัวชุดเดียวกัน นับเป็นครั้งเดียว
+      if (!run || !this.runs.has(run)) this.count.gift++;
+      if (run) { this.runs.add(run); if (this.runs.size > 500) this.runs = new Set([...this.runs].slice(-250)); }
+      this.gift({ ...m, name, user: user || name }); return;
+    }
     const text = tidy(m.text);
     if (!text || (m.id && this.ids.has(m.id))) return;
     if (m.id) { this.ids.add(m.id); if (this.ids.size > 3000) this.ids = new Set([...this.ids].slice(-1500)); }

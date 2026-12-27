@@ -50,7 +50,7 @@ function begin(practice, again = false) {
   game = new Game({ puzzles: PUZZLES, settings, emit, used: practice ? [] : store.get("used", []), saved: practice ? null : store.get("progress") });
   game.practice = practice; lite();
   view.pause(false); view.lobby(minCoins(settings), settings.minBaht); view.leaders(game.top);
-  if (practice) { demo = new Demo({ game, chat, gift }); view.lobbyStatus("โหมดซ้อม: คนดูเป็นตัวจำลอง ไม่ใช่แชทจริง", true, () => game.start()); status("off"); return; }
+  if (practice) { demo = new Demo({ game, chat, gift }); view.lobbyStatus("โหมดซ้อม: คนดูเป็นตัวจำลอง ไม่ใช่แชทจริง", true, 0, () => game.start()); status("off"); return; }
   if (live) { status(live.state); return; }
   live = new Live({ user: settings.user, way: store.get("way", "desktop"), open: native.openLive, chat, gift, log, state: status, same: (name, user) => game.merge(name, user) });
   live.start();
@@ -61,7 +61,7 @@ function status(state) {
   if (live && !demo && (state === "ready" || state === "chat")) store.set("way", live.way);         // แบบที่ใช้ได้ จำไว้ใช้ครั้งหน้า
   const [short, kind, long] = demo ? ["ซ้อม", "wait", ""] : SAY[state], s = $("status");
   s.className = kind; s.lastElementChild.textContent = short;
-  if (game?.phase === "ready" && !demo) view.lobbyStatus(long, kind === "good" || state === "quiet", () => game.start());
+  if (game?.phase === "ready" && !demo) view.lobbyStatus(long, kind === "good" || state === "quiet", game.round, () => game.start());
   if (game && game.phase !== "ready" && kind === "bad" && !demo) view.toast(long, 5000);
 }
 

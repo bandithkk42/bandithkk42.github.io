@@ -27,6 +27,11 @@ test("ข้อความเดียวกันมาสองทาง เ�
   f.message({ t: "chat", id: "4", user: "u3", name: "ซี", text: "หมู" }, 25_100); assert.equal(got.length, 4, "เลขข้อความเดิม ไม่นับ");
 });
 
+test("ของขวัญที่กดรัวชุดเดียวกัน นับเป็นครั้งเดียวในเมนู แต่เกมได้ทุกข้อความ", () => {
+  const { f, got } = feed(), rose = (id, count, group, end = false) => f.message({ t: "gift", id, user: "b", name: "เบน", giftId: "1", gift: "Rose", coins: 1, count, combo: true, group, end });
+  rose("1", 1, "9"); rose("2", 5, "9"); rose("3", 5, "9", true); assert.equal(f.count.gift, 1); rose("4", 1, "10"); f.message({ t: "gift", id: "5", user: "c", name: "ซี", giftId: "2", gift: "Cap", coins: 99, count: 1, combo: false, group: "0" }); assert.equal(f.count.gift, 3); assert.equal(got.length, 5);
+});
+
 test("เจ้าของไลฟ์พิมพ์เองไม่นับ ทั้งสองทาง", () => {
   const { f, got } = feed("My.Name"); f.message({ t: "chat", id: "1", user: "my.name", name: "คนไลฟ์", text: "เฉลย" }, 0); f.rows([], 1, 0); f.rows(rows("คนไลฟ์:เก่า"), 1, 10); f.rows(rows("คนไลฟ์:เก่า", "คนไลฟ์:เฉลย"), 1, 20); f.tick(9000);
   assert.deepEqual(got, []);
@@ -68,7 +73,9 @@ test("หน้าไม่ขึ้น หน้าค้าง หรือโ
 });
 
 test("กลับมาจากแอปอื่น ไม่โหลดใหม่ทันที", () => {
-  const x = live(); x.page({ playing: true }); x.say({ t: "alive" }); const later = x.at() + 600_000; x.l.wake(later); x.l.tick(later + 100); assert.equal(x.opened.length, 1); x.l.message({ t: "alive", path: PATH }, later + 3000); x.l.tick(later + 59_000); assert.equal(x.opened.length, 1);
+  const away = () => { const x = live(); x.page({ playing: true }); x.say({ t: "alive" }); const later = x.at() + 600_000; x.l.wake(later); x.l.tick(later + 100); assert.equal(x.opened.length, 1); return { x, later }; };
+  let { x, later } = away(); x.l.message({ t: "alive", path: PATH }, later + 3000); x.l.tick(later + 59_000); assert.equal(x.opened.length, 1, "ยังต่ออยู่ ไม่ต้องโหลดใหม่");
+  ({ x, later } = away()); x.l.tick(later + 29_000); assert.equal(x.opened.length, 1); x.l.tick(later + 31_000); assert.equal(x.opened.length, 2, "หายไปนานแล้วไม่มีสัญญาณ โหลดใหม่");
 });
 
 test("ยืนยันตัวตน: หยุดรอ ไม่โหลดทับ แล้วไปต่อเมื่อผ่าน", () => {
