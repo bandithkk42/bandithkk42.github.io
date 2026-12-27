@@ -18,7 +18,8 @@ const KIND = {
   in: { bend: [26, 18], hold: [16, .08], air: 1.0, wave: .6, stick: 1 },
   thin: { bend: [27, 22], hold: [20, .10], air: 1.35, wave: 1.1, stick: 1 },
 };
-const RUB = 2.0;                                   // ผมเสียดสีกันเอง: หน่วงเทียบกับหัว (1/วินาที) แกว่งแล้วค่อย ๆ หยุด
+const RUB = 2.0, DRAG = 2;                         // ผมเสียดสีกันเอง: หน่วงเทียบกับหัวและตัว (1/วินาที) แกว่งแล้วค่อย ๆ หยุด, ยิ่งสะบัดแรงยิ่งหน่วงมาก (ปลายผมจึงไม่ดีด)
+const SOFT = .5;                                   // เส้นที่งอเกินทรงนิ่งไปมากกว่านี้ (เรเดียน) เริ่มอ่อนแรง: ผมที่หย่อนจึงพับลงตามน้ำหนัก ไม่ม้วนค้างเป็นห่วง
 
 // ---------------------------------------------------------------- ควอเทอร์เนียนบนอาเรย์ (x, y, z, w)
 /** E ที่แกน z = d, แกน y ใกล้ u ที่สุด */
@@ -56,9 +57,10 @@ function surfels(ch) {
 export class Mane {
   constructor(ch) {
     this.ch = ch; const src = ch.m.hair[0], sk = src.skeleton; this.inv = sk.boneInverses[sk.bones.indexOf(ch.b.head)].clone();
-    this.#guides(ch.rig.mane); this.#bind(src); this.S = surfels(ch); this.#pairs();
+    this.S = surfels(ch); this.#guides(ch.rig.mane); this.#bind(src); this.#pairs();
     const n = this.S.n; this.sk = [0, 1].map(() => ({ d: null, p: new Float64Array(n * 3), n: new Float64Array(n * 3) })); this.sp = new Float64Array(n * 3); this.sn = new Float64Array(n * 3);
     this.head = new Int32Array(4096); this.next = new Int32Array(n); this.last = null;
+    this.bc = Math.max(0, this.S.bones.findIndex(b => b.b.name === 'chest'));
   }
 
   // ------------------------------------------------------------ เตรียมข้อมูล (ครั้งเดียวตอนโหลด)
@@ -79,16 +81,18 @@ export class Mane {
     // ตารางเส้นละเอียด
     let m = 0; for (const g of G) { g.s0 = m; m += (g.n - 1) * SS + 1; } this.tab = new Float32Array(m * 12); this.M = m; this.up = new Float64Array(n * 3); this.CR = []; for (let k = 0; k < SS; k++) { const t = k / SS; this.CR.push([-.5 * t + t * t - .5 * t * t * t, 1 - 2.5 * t * t + 1.5 * t * t * t, .5 * t + 2 * t * t - 1.5 * t * t * t, -.5 * t * t + .5 * t * t * t, -.5 + 2 * t - 1.5 * t * t, -5 * t + 4.5 * t * t, .5 + 4 * t - 4.5 * t * t, -t + 1.5 * t * t]); } this.CR.push([0, 0, 1, 0, 0, -.5, 0, .5]);
   }
-  /** ผมทุกเส้นถูกน้ำหนักดึงให้ตรงลง  หามุมข้อ (dg) ที่ทำให้ตอนห้อยนิ่งแล้วได้ทรงที่ปั้นไว้พอดี: ไล่แรงจากปลายขึ้นโคน */
+  /** ผมทุกเส้นถูกน้ำหนักดึงให้ตรงลง  หามุมข้อ (dg) ที่ทำให้ตอนห้อยนิ่งแล้วได้ทรงที่ปั้นไว้พอดี: ไล่แรงจากปลายขึ้นโคน  จำแรงตึง (t0) กับมุมที่ฝืนไว้ (q0) ตอนนิ่งด้วย */
   #carry(P, E, D) {
-    const dt = 1 / 120, g = G9 * dt * dt, Z = this.dg = new Float64Array(D), q = new Quaternion(), r = new Quaternion(), u = new Vector3(), B = new Vector3(), c = new Vector3(), t = new Vector3();
+    const body = i => { const { n, p, d } = this.S, a = i * 3, q = []; let m = .0018; for (let j = 0; j < n; j++) { const b = j * 3, x = P[a] - p[b], y = P[a + 1] - p[b + 1], z = P[a + 2] - p[b + 2], e = x * x + y * y + z * z; if (e < .0018) { q.push([e, b, x * d[b] + y * d[b + 1] + z * d[b + 2]]); if (e < m) m = e; } } if (!q.length) return null; let D = 0, w = 0; const v = new Vector3(); for (const [e, b, k] of q) { const g = Math.exp(-(e - m) / .000121); D += g * k; w += g; v.x += g * d[b]; v.y += g * d[b + 1]; v.z += g * d[b + 2]; } return { gap: D / w - this.off[i], n: v.normalize() }; };
+    const dt = 1 / 120, g = G9 * dt * dt, Z = this.dg = new Float64Array(D), Q = this.q0 = new Float64Array(this.N), T0 = this.t0 = new Float64Array(this.N), q = new Quaternion(), r = new Quaternion(), u = new Vector3(), B = new Vector3(), c = new Vector3(), t = new Vector3();
     for (const o of this.G) {
       B.set(0, -g, 0); const i0 = o.a + o.k - 1;
       for (let i = o.a + o.n - 2; i >= i0; i--) {
+        const on = body(i + 1); if (on) { const q = B.dot(on.n); if (q < 0) B.addScaledVector(on.n, -q * (1 - ramp(.003, .010, on.gap))); }      // ตรงที่พาดไหล่หรือแนบหลัง ตัวรับน้ำหนักไว้ เส้นไม่ต้องพยุงตัวเอง
         const w = (this.kb[i + 1] * dt) ** 2, k = w / (1 + w), L = this.len[i], z = i > i0 ? .35 : 0; u.set(P[i * 3 + 3] - P[i * 3], P[i * 3 + 4] - P[i * 3 + 1], P[i * 3 + 5] - P[i * 3 + 2]).normalize();
-        const b = B.dot(u); c.copy(B).addScaledVector(u, -b).multiplyScalar(-1 / (1 - z)); let s = c.length() / (k * L); if (s > .80) { c.multiplyScalar(.80 / s); s = .80; } const cs = Math.sqrt(1 - s * s);
+        const b = B.dot(u); c.copy(B).addScaledVector(u, -b).multiplyScalar(-1 / (1 - z)); let s = c.length() / (k * L); if (s > .80) { c.multiplyScalar(.80 / s); s = .80; } Q[i] = s; const cs = Math.sqrt(1 - s * s);
         t.copy(u).multiplyScalar(cs).addScaledVector(c, 1 / (k * L)).normalize(); r.fromArray(E, i * 4); q.setFromUnitVectors(u, t).multiply(r); r.fromArray(E, i * 4 - 4).invert().multiply(q).toArray(Z, i * 4);      // กรอบของเป้า เทียบกับท่อนก่อนหน้า
-        c.addScaledVector(u, k * L * (cs - 1)); const lam = b + (1 - z) * c.dot(u); B.set(0, -g, 0).addScaledVector(c, -z).addScaledVector(u, lam);
+        c.addScaledVector(u, k * L * (cs - 1)); const lam = b + (1 - z) * c.dot(u); T0[i] = lam; B.set(0, -g, 0).addScaledVector(c, -z).addScaledVector(u, lam);
       }
     }
   }
@@ -176,7 +180,7 @@ export class Mane {
     return K;
   }
   /** สภาพเริ่ม: ทรงที่ปั้นไว้ ติดไปกับหัว */
-  begin(d) { const x = new Float64Array(this.N * 3); this.#put(d.m, this.P, x); return { x, v: new Float64Array(this.N * 3), f: [...d.W.v], p: [0, 0, 0] }; }
+  begin(d) { const x = new Float64Array(this.N * 3); this.#put(d.m, this.P, x); return { x, v: new Float64Array(this.N * 3), f: [...d.W.v], p: [0, 0, 0], T: new Float64Array(this.t0) }; }
   #put(m, P, x) { for (let i = 0; i < P.length; i += 3) { const a = P[i], b = P[i + 1], c = P[i + 2]; x[i] = m[0] * a + m[4] * b + m[8] * c + m[12]; x[i + 1] = m[1] * a + m[5] * b + m[9] * c + m[13]; x[i + 2] = m[2] * a + m[6] * b + m[10] * c + m[14]; } }
   /** สภาพ (โลก) -> จุดเทียบกับหัว สำหรับเก็บไว้วาด */
   local(st, d) { const o = new Float32Array(this.N * 3), m = new Float64Array(new Matrix4().fromArray(d.m).invert().elements); this.#put(m, st.x, o); return o; }
@@ -186,12 +190,16 @@ export class Mane {
   /** เดินเวลา h วินาที ระหว่างท่า A กับท่า B  damp = หน่วงเพิ่ม (1/วินาที) */
   advance(st, A, B, h, damp = 0) {
     const mA = A.m, mB = B.m, hx = mA[0] * 0 + mA[4] * 1.5 + mA[12], hy = mA[5] * 1.5 + mA[13], hz = mA[6] * 1.5 + mA[14], jump = Math.hypot(mB[4] * 1.5 + mB[12] - hx, mB[5] * 1.5 + mB[13] - hy, mB[6] * 1.5 + mB[14] - hz), sc = Math.hypot(mB[0], mB[1], mB[2]), turn = (mA[0] * mB[0] + mA[1] * mB[1] + mA[2] * mB[2] + mA[8] * mB[8] + mA[9] * mB[9] + mA[10] * mB[10]) / (2 * sc * sc);
-    if (jump > .10 + 5 * h || turn < .35) { const q = this.settle(B, 1.6); st.x.set(q.x); st.v.set(q.v); st.f = q.f; st.p = q.p; return st; }      // ตัวละครย้ายที่ (ตัดฉาก): เริ่มใหม่จากผมที่ห้อยนิ่ง
-    const { N, G, P, len, kb, kh, air, wv, arc, off, free, dg: dq, E0, pr, S, sp, sn } = this, { x, v } = st, n = Math.max(1, Math.round(h * 120)), dt = h / n, SA = this.#skin(A), SB = this.#skin(B), W = B.W, p = this.px ??= new Float64Array(N * 3), fa = this.fa ??= new Float64Array(N * 3), fb = this.fb ??= new Float64Array(N * 3), la = this.la ??= new Float64Array(64), lc = this.lc ??= new Float64Array(64), ux = this.ux ??= new Float64Array(192);
-    this.#put(mA, P, fa); this.#put(mB, P, fb); const qa = new Quaternion().setFromRotationMatrix(new Matrix4().fromArray(mA).scale(new Vector3(1 / sc, 1 / sc, 1 / sc))), qb = new Quaternion().setFromRotationMatrix(new Matrix4().fromArray(mB).scale(new Vector3(1 / sc, 1 / sc, 1 / sc))), qh = new Quaternion(), CELL = .036, H = this.head, NX = this.next, HM = H.length - 1, dm = Math.exp(-damp * dt), vmax = 5.5;
+    if (jump > .10 + 5 * h || turn < .35) { const q = this.settle(B, 1.6); st.x.set(q.x); st.v.set(q.v); st.f = q.f; st.p = q.p; st.T.set(q.T); return st; }      // ตัวละครย้ายที่ (ตัดฉาก): เริ่มใหม่จากผมที่ห้อยนิ่ง
+    const { N, G, P, len, kb, kh, air, wv, arc, off, free, dg, dq: ds, t0, q0, E0, pr, S, sp, sn } = this, { x, v } = st, n = Math.max(1, Math.round(h * 120)), dt = h / n, SA = this.#skin(A), SB = this.#skin(B), W = B.W, p = this.px ??= new Float64Array(N * 3), fa = this.fa ??= new Float64Array(N * 3), fb = this.fb ??= new Float64Array(N * 3), la = this.la ??= new Float64Array(64), lc = this.lc ??= new Float64Array(64), ux = this.ux ??= new Float64Array(192);
+    // ความเร็วของ "มวลผมรอบ ๆ" ที่หน่วงเส้นไว้: ใกล้โคนไปกับหัว เลยนั้นไปกับลำตัว (ก้มหัวแล้วผมไม่ถูกหมุนตามหัวไปทั้งเส้น)
+    this.#put(mA, P, fa); this.#put(mB, P, fb); const vr = this.vr ??= new Float64Array(N * 3), bo = 16 + this.bc * 12; for (let i = 0; i < N; i++) { if (!free[i]) continue; const a = i * 3, X = P[a], Y = P[a + 1], Z = P[a + 2], w = ramp(.04, .20, arc[i]); for (let c = 0; c < 3; c++) { const o = bo + c, k = (mB[o] - mA[o]) * X + (mB[o + 3] - mA[o + 3]) * Y + (mB[o + 6] - mA[o + 6]) * Z + mB[o + 9] - mA[o + 9]; vr[a + c] = ((fb[a + c] - fa[a + c]) * (1 - w) + k * w) / h; } }
+    const qa = new Quaternion().setFromRotationMatrix(new Matrix4().fromArray(mA).scale(new Vector3(1 / sc, 1 / sc, 1 / sc))), qb = new Quaternion().setFromRotationMatrix(new Matrix4().fromArray(mB).scale(new Vector3(1 / sc, 1 / sc, 1 / sc))), qh = new Quaternion(), CELL = .036, H = this.head, NX = this.next, HM = H.length - 1, dm = Math.exp(-damp * dt), vmax = 5.5;
     // อากาศที่ผมเจอ (ลม - ความเร็วหัว เฉลี่ยราว .3 วินาที): เดินเร็วก็เหมือนมีลมปะทะ
     const kf = 1 - Math.exp(-h / .3), hd = [(mB[4] * 1.5 + mB[12] - hx) / h, 0, (mB[6] * 1.5 + mB[14] - hz) / h], gm = gusty(W, B.t); for (let i = 0; i < 3; i++) st.f[i] += (W.v[i] * gm - hd[i] - st.f[i]) * kf;
     const fs = Math.min(5, Math.hypot(...st.f)), D0 = new Vector3(st.f[0], st.f[1], st.f[2] - .02).normalize().toArray(), R0 = new Vector3(D0[2], 0, -D0[0]).normalize().toArray(), U0 = new Vector3(...D0).cross(new Vector3(...R0)).toArray();
+    // มุมข้อที่เส้นอยากเป็นตอนนี้: เผื่อไว้สู้น้ำหนักเท่าที่ตึงอยู่จริง (เส้นที่หย่อนเพราะก้มหัวจึงไม่ม้วนตัวขึ้นมา)
+    const dq = this.gq ??= new Float64Array(N * 4), TS = this.ts ??= new Float64Array(N), w1 = G9 / 14400; TS.fill(0); for (let i = 0; i < N; i++) { const o = i * 4, f = t0[i] > w1 * .5 ? clamp(st.T[i] / t0[i], 0, 1) : 1, e = 1 - f; let a = ds[o] * e + dg[o] * f, b = ds[o + 1] * e + dg[o + 1] * f, c = ds[o + 2] * e + dg[o + 2] * f, d = ds[o + 3] * e + dg[o + 3] * f; const l = 1 / (Math.hypot(a, b, c, d) || 1); dq[o] = a * l; dq[o + 1] = b * l; dq[o + 2] = c * l; dq[o + 3] = d * l; }
     const cell = (a, b, c) => (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791)) & HM;
     for (let s = 1; s <= n; s++) {
       const f = s / n, e = 1 - f, t = A.t + (B.t - A.t) * f; qh.slerpQuaternions(qa, qb, f); for (let i = 0; i < sp.length; i++) { sp[i] = SA.p[i] * e + SB.p[i] * f; sn[i] = SA.n[i] * e + SB.n[i] * f; }
@@ -201,8 +209,8 @@ export class Mane {
       for (let i = 0; i < N; i++) {
         if (!free[i]) continue; const a = i * 3; let tx = x[a] - x[a - 3], ty = x[a + 1] - x[a - 2], tz = x[a + 2] - x[a - 1]; const l = 1 / (Math.hypot(tx, ty, tz) || 1); tx *= l; ty *= l; tz *= l;
         const rx = wx - v[a], ry = wy - v[a + 1], rz = wz - v[a + 2], r = (rx * tx + ry * ty + rz * tz) * .72, k = air[i] * (.5 + .5 * Math.hypot(rx, ry, rz) ** 1.3) * dt, A = amp * wv[i * 2] * dt, o = wv[i * 2 + 1], s1 = arc[i] * 10.5 - p1 + o, s2 = arc[i] * 19 - p2 + o * 1.8;
-        const e = A * (Math.sin(s1) + .75 * Math.sin(s2)), f = A * (.8 * Math.sin(s1 * .93 + 1.9 + o) + .7 * Math.sin(s2 * .95 + 3.7)), g = A * .5 * Math.sin(s2 * .9 + 5.1), c = RUB * dt, m = i * 3;
-        v[a] += k * (rx - r * tx) + e * R0[0] + f * D0[0] + g * U0[0] + c * ((fb[m] - fa[m]) / h - v[a]); v[a + 1] += k * (ry - r * ty) - G9 * dt + e * R0[1] + f * D0[1] + g * U0[1] + c * ((fb[m + 1] - fa[m + 1]) / h - v[a + 1]); v[a + 2] += k * (rz - r * tz) + e * R0[2] + f * D0[2] + g * U0[2] + c * ((fb[m + 2] - fa[m + 2]) / h - v[a + 2]);
+        const e = A * (Math.sin(s1) + .75 * Math.sin(s2)), f = A * (.8 * Math.sin(s1 * .93 + 1.9 + o) + .7 * Math.sin(s2 * .95 + 3.7)), g = A * .5 * Math.sin(s2 * .9 + 5.1), c = Math.min(.5, RUB * (1 + DRAG * ((vr[a] - v[a]) ** 2 + (vr[a + 1] - v[a + 1]) ** 2 + (vr[a + 2] - v[a + 2]) ** 2)) * dt);
+        v[a] += k * (rx - r * tx) + e * R0[0] + f * D0[0] + g * U0[0] + c * (vr[a] - v[a]); v[a + 1] += k * (ry - r * ty) - G9 * dt + e * R0[1] + f * D0[1] + g * U0[1] + c * (vr[a + 1] - v[a + 1]); v[a + 2] += k * (rz - r * tz) + e * R0[2] + f * D0[2] + g * U0[2] + c * (vr[a + 2] - v[a + 2]);
         if (dm < 1) { v[a] *= dm; v[a + 1] *= dm; v[a + 2] *= dm; }
       }
       for (let k = 0; k < pr.n; k++) {      // ปอยข้างกันไปด้วยกัน
@@ -215,7 +223,7 @@ export class Mane {
         // ความแข็งของเส้น: แต่ละท่อนอยากทำมุมเดิมกับท่อนก่อนหน้า
         for (let i = i0; i < i1; i++) {
           o = i * 4; const bx = dq[o], by = dq[o + 1], bz = dq[o + 2], bw = dq[o + 3]; qx = ew * bx + ex * bw + ey * bz - ez * by; qy = ew * by - ex * bz + ey * bw + ez * bx; qz = ew * bz + ex * by - ey * bx + ez * bw; qw = ew * bw - ex * bx - ey * by - ez * bz;
-          const px = 2 * (qx * qz + qw * qy), py = 2 * (qy * qz - qw * qx), pz = 1 - 2 * (qx * qx + qy * qy), a = i * 3, b = a + 3, L = len[i] * sc, w = (kb[i + 1] * dt) ** 2, k = w / (1 + w); let cx = (x[a] + px * L - x[b]) * k, cy = (x[a + 1] + py * L - x[b + 1]) * k, cz = (x[a + 2] + pz * L - x[b + 2]) * k; const z = i > i0 ? .35 : 0; x[b] += cx * (1 - z); x[b + 1] += cy * (1 - z); x[b + 2] += cz * (1 - z); x[a] -= cx * z; x[a + 1] -= cy * z; x[a + 2] -= cz * z;
+          const px = 2 * (qx * qz + qw * qy), py = 2 * (qy * qz - qw * qx), pz = 1 - 2 * (qx * qx + qy * qy), a = i * 3, b = a + 3, L = len[i] * sc, w = (kb[i + 1] * dt) ** 2, k = w / (1 + w); let cx = (x[a] + px * L - x[b]) * k, cy = (x[a + 1] + py * L - x[b + 1]) * k, cz = (x[a + 2] + pz * L - x[b + 2]) * k; const q = Math.hypot(cx, cy, cz) / (k * L) - q0[i] - .04; if (q > 0) { const g = 1 / (1 + (q / SOFT) ** 2); cx *= g; cy *= g; cz *= g; } const z = i > i0 ? .35 : 0; x[b] += cx * (1 - z); x[b + 1] += cy * (1 - z); x[b + 2] += cz * (1 - z); x[a] -= cx * z; x[a + 1] -= cy * z; x[a + 2] -= cz * z;
           if (kh[i + 1] > .1) { const u = (kh[i + 1] * dt) ** 2, m = u / (1 + u); x[b] += (fa[b] * e + fb[b] * f - x[b]) * m; x[b + 1] += (fa[b + 1] * e + fb[b + 1] * f - x[b + 1]) * m; x[b + 2] += (fa[b + 2] * e + fb[b + 2] * f - x[b + 2]) * m; }
           let dx = x[b] - x[a], dy = x[b + 1] - x[a + 1], dz = x[b + 2] - x[a + 2]; const l = 1 / (Math.hypot(dx, dy, dz) || 1); dx *= l; dy *= l; dz *= l; let sx = py * dz - pz * dy, sy = pz * dx - px * dz, sz = px * dy - py * dx, sw = 1 + px * dx + py * dy + pz * dz; if (sw < 1e-4) { sx = sy = sz = 0; sw = 1; } const m = 1 / Math.hypot(sx, sy, sz, sw); sx *= m; sy *= m; sz *= m; sw *= m;
           ex = sw * qx + sx * qw + sy * qz - sz * qy; ey = sw * qy - sx * qz + sy * qw + sz * qx; ez = sw * qz + sx * qy - sy * qx + sz * qw; ew = sw * qw - sx * qx - sy * qy - sz * qz; const j = 1 / Math.hypot(ex, ey, ez, ew); ex *= j; ey *= j; ez *= j; ew *= j;
@@ -225,6 +233,7 @@ export class Mane {
         for (let j = 0; j < c; j++) { const a = (i0 + j) * 3, dx = x[a + 3] - x[a], dy = x[a + 4] - x[a + 1], dz = x[a + 5] - x[a + 2], l = Math.hypot(dx, dy, dz) || 1e-6; ux[j * 3] = dx / l; ux[j * 3 + 1] = dy / l; ux[j * 3 + 2] = dz / l; la[j] = l - len[i0 + j] * sc; }
         for (let j = 0; j < c; j++) { const wj = j ? 1 : 0, co = j ? -(ux[j * 3] * ux[j * 3 - 3] + ux[j * 3 + 1] * ux[j * 3 - 2] + ux[j * 3 + 2] * ux[j * 3 - 1]) : 0, dn = wj + 1 - (j ? co * lc[j - 1] : 0); lc[j] = j < c - 1 ? -(ux[j * 3] * ux[j * 3 + 3] + ux[j * 3 + 1] * ux[j * 3 + 4] + ux[j * 3 + 2] * ux[j * 3 + 5]) / dn : 0; la[j] = (la[j] - (j ? co * la[j - 1] : 0)) / dn; }
         for (let j = c - 2; j >= 0; j--) la[j] -= lc[j] * la[j + 1];
+        for (let j = 0; j < c; j++) TS[i0 + j] += la[j];
         for (let j = 0; j <= c; j++) { if (!j) { prev = la[0]; continue; } const a = (i0 + j) * 3, l1 = j < c ? la[j] : 0; x[a] += (j < c ? l1 * ux[j * 3] : 0) - prev * ux[j * 3 - 3]; x[a + 1] += (j < c ? l1 * ux[j * 3 + 1] : 0) - prev * ux[j * 3 - 2]; x[a + 2] += (j < c ? l1 * ux[j * 3 + 2] : 0) - prev * ux[j * 3 - 1]; prev = l1; }
       }
       // ผิวตัว: ดันออกให้ห่างเท่าความหนาของชั้นผม + ฝืดนิดหน่อย
@@ -237,6 +246,7 @@ export class Mane {
       }
       for (let i = 0; i < N; i++) { const a = i * 3; if (!free[i]) { v[a] = v[a + 1] = v[a + 2] = 0; continue; } let X = (x[a] - p[a]) / dt, Y = (x[a + 1] - p[a + 1]) / dt, Z = (x[a + 2] - p[a + 2]) / dt; const l = Math.hypot(X, Y, Z); if (l > vmax) { const k = vmax / l; X *= k; Y *= k; Z *= k; } v[a] = X; v[a + 1] = Y; v[a + 2] = Z; }
     }
+    const kt = 1 - Math.exp(-h / .06); for (let i = 0; i < N; i++) st.T[i] += (TS[i] / n - st.T[i]) * kt;
     return st;
   }
 

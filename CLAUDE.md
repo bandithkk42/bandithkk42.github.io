@@ -24,6 +24,16 @@ Paths below are relative to `studio/`. First time on a machine: `bash tools/setu
 7. Sound and file: `$PY tools/mix_audio.py <id>` (-14 LUFS, or the episode's `loud`), then `node tools/render_clip.mjs <id> --mux-only --audio .render/<id>-mix.wav --crf 20 --maxrate 9M --out <file>.mp4` (3 minutes: 5 min of work, 110 MB). Make a second, smaller file with `--crf 25 --maxrate 6M`: TikTok's Android app is reported to refuse files over 72 MB. Other shapes: `--size 1920x1080`; cameras adapt by themselves.
 8. Look at a contact sheet of the finished file and at the first and last second before delivering.
 
+## Filming on the owner's computer
+
+The owner decided to film the next clips on their own computer: its graphics card needs about 40 ms per frame instead of 1.3 s here. `tools/film_pc.mjs` is one file that needs only Node 22 and the Chrome that is already there.
+
+1. Commit and push here (it plays the game files of one commit from GitHub, each file checked against its git hash).
+2. Copy that one file to the computer and run `node film_pc.mjs <id> --commit <full 40-digit commit id> --out <file>.mp4` (`--range 0-5`, `--stills 0,2.5` = PNG pictures to compare with). It works without a window and with a temporary Chrome profile. `--local <studio folder>` uses files on that disk instead.
+3. The film is large and sharp (`--qp 14`); encode it for posting with ffmpeg as in step 7 above.
+- `js/game/h264.js` is the encoder for this and for the "ถ่ายเป็นไฟล์ MP4" button. H.264 stores blocks of 16, so 1080 becomes 1088: it fills the extra columns with the colour of the edge and writes the crop itself (left to the card they are green or black, and phones show them as a thin line). Where the card allows it every frame gets the same quality (`qp`), because cards that only aim at a file size leave faint coloured patches on plain backgrounds during the first two seconds.
+- Compare the first two seconds with the `--stills` pictures before sending a film from another computer.
+
 ## Rules of the engine
 
 - Every frame is a **pure function of time**. `act(S, t)` starts from an empty stage each frame; never keep state between frames. This is what makes rendering, scrubbing, play mode and per-shot cameras work. `act` is also called for moments just before and after the picture (to smooth the elbows of anime people), so it may only place things.
@@ -54,6 +64,7 @@ Paths below are relative to `studio/`. First time on a machine: `bash tools/setu
   - Piles (a full basket, a tray of mushrooms): never by hand. Describe them in `episodes/<id>/piles.spec.mjs`, run `node tools/pile.mjs <id> <pile>` (Blender physics lets everything fall and come to rest, pieces must not overlap at the start) and place the result with `pile(S, piles.<pile>, origin or container)`; `fallTo` drops one piece into its place.
   - Contact shadows come from `ao` in `js/ink/ink.js` (`S.R.look.ao` = reach in metres, `aoK`, `aoC`).
   - Nothing painted on a table or board may look like a shadow. A dark stain with a crisp edge under the food reads as a shadow that has come loose, and the food seems to float (`table()` and `board()` in `blender/ink_tex.py` therefore only have slow tones and thin grain lines).
+- Walking: `h.walk(phase, amp)` (one step = PI; heels touch at phase 1.79 + i PI) moves hips, knees, feet, arms and head together. Speed and step must fit or the feet slide: phase = distance / `A.stepLen(amp)` * PI. Example with step sounds: `episodes/_walk/`.
 - Ready-made gestures with natural hands are in `js/ink/emotes.js`: `waveHand(h, side, T)` and `wai(h, m, bow)` give a hand target to blend in with `A.during`, `EMOTES` holds the ten gestures of the free-walk mode (wave wai joy dance clap love think ok point sleepy). Do not use `wave`, `pump` or `cheeks` from `js/acting.js` on anime people: those are written for the toon body.
 - Volume: bodies must not look flat (the owner asked for this). What makes it work:
   - Clothes, arms and hands are not shaded with the main sun but with a modelling light that always grazes the body from above and one side of the picture, wherever the camera is (`BODY_LIGHT` in `js/ink/stage.js`: side, up, front, strength; `body: 1` in `js/ink/cast.js` turns it on for a material). It takes the side the main light comes from. When the main light comes from behind the camera the side is undefined and can flip during the shot: say it, `S.light([x, y, z], -1)` = light on the clothes from screen left, `1` = from screen right. Cast shadows still come from the main light.
@@ -68,11 +79,23 @@ Paths below are relative to `studio/`. First time on a machine: `bash tools/setu
 
 - Toon. Prop: a function in `blender/goods.py`, `props.py` or `wellington.py`. Character: `characters.py`. Place: `blender/<set>.py` + entry in `js/sets.js`.
 - Anime. Prop: `blender/ink_props.py`. Person: `ink_folk.py` (body, face shape, hair, clothes from `ink_body.py`, `ink_head.py`, `ink_hair.py`, `ink_hand.py`, `ink_cloth.py`) + entry in `js/ink/cast.js`. Place: `ink_kitchen.py` / `ink_market.py` built from the pieces in `ink_kit.py` + entry in `js/ink/sets.js`. Painted textures: `ink_tex.py`, food paint: `ink_food.py`.
-- Anime people can be adjusted without Blender in `js/ink/cast.js`: `fit: { head, neck, sh }` (head size, neck length and shoulder width in metres), `face: { ... }` = eyes (`ex` distance, `eye` size, `eyeH`, `iris`), brows (`browW browY browA`, + = kinder), nose and mouth (`ny my mouthW lipK`), `old`, `mous`, `stubble` (all listed at the top of `FaceKit` in `js/ink/face.js`). `ny` and `my` must match the head shape: `KINDS` (girl, woman, man) in `blender/ink_head.py`. Hair: `blender/ink_hair.py` (the lead's fringe is one sheet cut along `EDGE`: angle around the head, height, 1 = tip / 0 = notch; `off` = hair volume in mm); `auntie_hair` and `uncle_hair` in `ink_folk.py` show two other styles.
+- Anime people can be adjusted without Blender in `js/ink/cast.js`: `fit: { head, neck, sh }` (head size, neck length and shoulder width in metres), `face: { ... }` = eyes (`ex` distance, `eye` size, `eyeH`, `iris`), brows (`browW browY browA`, + = kinder), nose and mouth (`ny my mouthW lipK`), `old`, `mous`, `stubble` (all listed at the top of `FaceKit` in `js/ink/face.js`). `ny` and `my` must match the head shape: `KINDS` (girl, woman, man) in `blender/ink_head.py`. Hair: the lead's long hair is `blender/ink_mane.py` (see "Long hair"); short and tied-up styles are built from the pieces in `blender/ink_hair.py`: `auntie_hair` and `uncle_hair` in `ink_folk.py`.
 - Toon goods, props and wellington models are redrawn in ink automatically; colours and line weights per object are in `js/ink/goods.js`.
+
+## Long hair
+
+The owner asked for hair that looks like strands, not flat, and that flows naturally when the character walks and when wind blows.
+
+- Shape: `blender/ink_mane.py`. A thin dome, a blunt fringe sheet with V gaps (`CUT`, `TUFT`), and about 65 tapered locks in layers (`back mid in side thin`), each along a guide line. Build with `cd blender && ../.cache/venv/bin/python ink_body.py girl` (15 s). Strand lines, shine and dark tips are painted in the shader `MANE` in `js/ink/cast.js` (`mane: [...]` = strengths); the hair is a little lighter than black so that these lines stay visible.
+- Movement: `js/ink/hair.js` moves the guide lines (weight, stiffness, air, neighbouring locks, collision with head, neck, shirt and arms) and the mesh follows them. Standing still gives exactly the sculpted shape. `KIND` = character of each layer, `RUB` `DRAG` `SOFT` = how fast swinging dies out and how limp slack hair is.
+- Hair remembers, pictures must not: the director computes every shot from 2.5 s before it starts and stores it (`#hair`, `D.hr`), so a frame still depends on time only. Before the start of a scene the hair is taken as hanging still; when a scene starts in the middle of a walk or a gust, give it `pre: 3` and write `act` so that it also works for times down to -3 (clip seconds).
+- Wind: `S.wind([x, y, z], { gust, wave, seed })` in `act`, metres per second in world directions: 1 = gentle, 2.5 = hair streams sideways, 4 = strong; walking adds its own speed. Let it swell and fade over about a second. A set can have its own `wind` in `js/ink/sets.js`.
+- Pages without a director (title page, free walk, character viewer) use `mane.live`, which follows the clock.
+- After any change to hair look at two test clips: `episodes/_walk/` (walking and a gust, camera goes once around) and `episodes/_moves/` (bow, quick turns of the head, leaning forward). Locks on the shoulders must slide down like a curtain, no tips that flick up or curl. New rest shape: `node tools/cast_sheet.mjs girl --four`.
 
 ## Showing a character to the owner
 
+- The owner revises **one thing at a time in the chat** and wants a revised model as **one picture from 4 angles**: `node tools/cast_sheet.mjs <who> --four [--view hair|full|half|face]` writes `out/cast-<who>-four.jpg` (front, three-quarter, side, back). For things that move, add a clip of about 5 seconds: `episodes/_walk/` (`WHO` at the top) walks the character while the camera goes around.
 - `cast.html` = turn a character around, tap a numbered part and write what to change, try sliders for proportions, face and colours (`?who=auntie` opens another one). `node tools/cast_sheet.mjs <who>` makes five picture sheets for the chat with the same numbers (`out/cast-<who>-1..5.jpg`, 15 seconds).
 - The 18 numbers live in `js/ink/parts.js`. When the owner writes "4 bigger" they mean number 4 there. Never change an `id` or a number: what the owner has written is stored under it.
 - `ch.refit({ head, neck, sh })` changes the proportions of a loaded person at once. A value the owner likes goes into `js/ink/cast.js` (`fit`, `face`, colours); hair, clothes and body shapes are sculpted in Blender.

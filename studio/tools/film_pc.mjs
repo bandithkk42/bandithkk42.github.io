@@ -1,5 +1,5 @@
 // ถ่ายคลิปด้วยการ์ดจอของคอมเครื่องที่สั่ง (เร็วกว่าถ่ายบนคลาวด์ราว 27 เท่า) ใช้แค่ Node 22 กับ Chrome หรือ Edge ที่มีอยู่แล้ว ไม่ต้องติดตั้งอะไร
-//   node film_pc.mjs <ตอน> --commit <เลข commit เต็ม 40 ตัวที่ push แล้ว> [--out ชื่อ.mp4] [--size 1080x1920] [--fps 30] [--range 0-5] [--mbps 24]
+//   node film_pc.mjs <ตอน> --commit <เลข commit เต็ม 40 ตัวที่ push แล้ว> [--out ชื่อ.mp4] [--size 1080x1920] [--fps 30] [--range 0-5] [--qp 14] [--mbps 24]
 //   --stills 0,2.5   เก็บภาพนิ่ง ณ วินาทีเหล่านี้เป็น PNG ด้วย
 //   --local <โฟลเดอร์ studio>   ใช้ไฟล์เกมในเครื่องแทนการโหลดจาก GitHub      --chrome <ที่อยู่โปรแกรม>
 // คัดลอกไฟล์นี้ไฟล์เดียวไปวางที่ไหนก็ได้ ไฟล์เกมของ commit นั้นโหลดจาก GitHub มาเก็บในโฟลเดอร์ชั่วคราวของเครื่อง ครั้งต่อไปโหลดเฉพาะไฟล์ที่เปลี่ยน
@@ -64,8 +64,8 @@ try {
   console.log(`พร้อมถ่ายใน ${sec(t00)} วินาที (โหลดไฟล์ใหม่ ${(got / 1e6).toFixed(1)} MB) การ์ดจอ: ${info.gpu}`);
   for (const t of (opt('stills') ?? '').split(',').filter(Boolean)) fs.writeFileSync(OUT.replace(/\.mp4$/, '') + `-${t}.png`, Buffer.from((await run(`still(${+t})`)).split(',')[1], 'base64'));
   const t1 = Date.now(); let on = true; (async () => { for (;;) { await rest(20000); if (!on) return; const p = await run('window.SHOT').catch(() => null); if (p && on) console.log(`  ภาพที่ ${p[0]} จาก ${p[1]} (${sec(t1)} วินาที)`); } })();
-  const r = await run(`film(${a}, ${b}, ${+opt('mbps', 24)})`).finally(() => { on = false; });
-  console.log(`ถ่ายเสร็จ ${r.n} ภาพใน ${r.s.toFixed(1)} วินาที (${(r.s / r.n * 1000).toFixed(0)} ms ต่อภาพ) บีบแบบ ${r.codec} ได้ ${path.basename(OUT)} ${r.mb.toFixed(1)} MB`); await cmd('Browser.close').catch(() => { });
+  const r = await run(`film(${a}, ${b}, ${+opt('mbps', 24)}, ${+opt('qp', 14)})`).finally(() => { on = false; });
+  console.log(`ถ่ายเสร็จ ${r.n} ภาพใน ${r.s.toFixed(1)} วินาที (${(r.s / r.n * 1000).toFixed(0)} ms ต่อภาพ) บีบแบบ ${r.how} ได้ ${path.basename(OUT)} ${r.mb.toFixed(1)} MB`); await cmd('Browser.close').catch(() => { });
 } catch (e) { console.log('ไม่สำเร็จ:', e.message); process.exitCode = 1; chrome?.kill(); }
 server.close(); server.closeAllConnections?.(); await Promise.race([gone, rest(8000)]);
 if (profile) try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch (e) { console.log('ลบโปรไฟล์ชั่วคราวไม่หมด:', e.code); }

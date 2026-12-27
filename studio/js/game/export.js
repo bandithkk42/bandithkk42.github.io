@@ -1,5 +1,6 @@
 // ส่งออก MP4 ในเบราว์เซอร์ (WebCodecs + Mediabunny) + อัดหน้าจอสด (MediaRecorder)
 import { el, icon } from './ui.js';
+import { h264 } from './h264.js';
 
 // เปิดเกมผ่านหน้า claude.ai: เบราว์เซอร์ไม่ให้เซฟไฟล์ตรง ๆ ต้องขอผ่านแอป (ถามไว้ตั้งแต่เปิดหน้า)
 const host = window.claude?.use ? Promise.resolve(window.claude.use('downloads')).catch(() => null) : null;
@@ -16,21 +17,22 @@ export function saveBox(app, blob, name, title) {
 }
 const tick = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
 
-/** ถ่ายช่วง from-to ของตอน ทีละเฟรม คืน { blob, ext } */
-export async function exportClip(app, { W, H, fps = 30, from = 0, to, mbps, onProgress = () => { }, signal }) {
+/** ถ่ายช่วง from-to ของตอน ทีละเฟรม คืน { blob, ext, how }   mbps = ขนาดไฟล์ (ล้านบิตต่อวินาที), qp = คุมความละเอียดคงที่แทน (14 แทบไม่เสียรายละเอียด 22 ไฟล์เล็ก) */
+export async function exportClip(app, { W, H, fps = 30, from = 0, to, mbps, qp, onProgress = () => { }, signal }) {
   if (!('VideoEncoder' in window)) throw new Error('เบราว์เซอร์นี้ถ่ายไฟล์ไม่ได้ ลองใช้ Chrome หรือ Edge รุ่นใหม่');
   const M = await import('../../lib/mediabunny/mediabunny.min.mjs'), rate = Math.round(mbps ? mbps * 1e6 : W * H * fps * .17), { R, D, snd } = app;
   const vc = await M.getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width: W, height: H, bitrate: rate }); if (!vc) throw new Error('เครื่องนี้เข้ารหัสวิดีโอขนาดนี้ไม่ได้ ลองเลือก 720p');
   const ac = await M.getFirstEncodableAudioCodec(['aac', 'opus'], { numberOfChannels: 2, sampleRate: 48000, bitrate: 192000 });
-  const out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }), vs = new M.CanvasSource(R.canvas, { codec: vc, bitrate: rate, keyFrameInterval: 2 }); out.addVideoTrack(vs, { frameRate: fps });
+  let vid = vc === 'avc' ? await h264(M, { W, H, fps, rate, qp }) : null; if (!vid) { const src = new M.CanvasSource(R.canvas, { codec: vc, bitrate: rate, keyFrameInterval: 2 }); vid = { src, how: vc, add: (c, t, d) => src.add(t, d), close: () => src.close(), stop() { } }; }
+  const out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }); out.addVideoTrack(vid.src, { frameRate: fps });
   const as = ac ? new M.AudioBufferSource({ codec: ac, bitrate: 192000 }) : null; if (as) out.addAudioTrack(as); out.setMetadataTags?.({ title: app.ep.title });
   R.setSize(W, H); await out.start(); const n = Math.round((to - from) * fps), hq = app.q.fx; app.q.fx = 2;
   try {
-    if (as) { await snd.load(); await as.add(await snd.mix(app.cues, from, to)); as.close(); }
-    for (let i = 0; i < n; i++) { if (signal?.aborted) { await out.cancel(); throw new DOMException('ยกเลิก', 'AbortError'); } D.frame(from + i / fps); await vs.add(i / fps, 1 / fps); if (i % 5 === 0) { onProgress(i, n); await tick(); } }
-    vs.close(); onProgress(n, n); await out.finalize();
-  } finally { app.q.fx = hq; }
-  return { blob: new Blob([out.target.buffer], { type: 'video/mp4' }), ext: 'mp4', codec: vc };
+    if (as) { await snd.load([...new Set(app.cues.map(c => c.name))]); await as.add(await snd.mix(app.cues, from, to)); as.close(); }
+    for (let i = 0; i < n; i++) { if (signal?.aborted) { await out.cancel(); throw new DOMException('ยกเลิก', 'AbortError'); } D.frame(from + i / fps); await vid.add(R.canvas, i / fps, 1 / fps, i % (2 * fps) === 0); if (i % 5 === 0) { onProgress(i, n); await tick(); } }
+    await vid.close(); onProgress(n, n); await out.finalize();
+  } finally { app.q.fx = hq; vid.stop(); }
+  return { blob: new Blob([out.target.buffer], { type: 'video/mp4' }), ext: 'mp4', how: vid.how };
 }
 
 /** อัดภาพ+เสียงสดจากเกม */

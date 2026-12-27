@@ -21,11 +21,11 @@ try {
     return (performance.now() - t0) / (b - a);
   };
   /** ถ่ายเป็น MP4 ในเบราว์เซอร์เลย แล้วส่งไฟล์กลับไปให้ tools/film_pc.mjs (เครื่องที่มีการ์ดจอ) */
-  window.film = async (from, to, mbps) => {
+  window.film = async (from, to, mbps, qp) => {
     const { exportClip } = await import('./js/game/export.js'), { Sound } = await import('./js/game/audio.js'), snd = new Sound(), t0 = performance.now();
     if (ep.music === null) snd.natural(); else await snd.loadMusic(`episodes/${ep.id}/${ep.music ?? 'music.mp3'}`);
-    const c = await exportClip({ R, D, snd, ep, cues: INFO.cues, q: { fx: 2 } }, { W, H, fps, from, to: Math.min(to, D.duration), mbps, onProgress: (k, n) => { window.SHOT = [k, n]; } }), s = (performance.now() - t0) / 1000;
-    const r = await fetch('/__film', { method: 'POST', body: c.blob }); if (!r.ok) throw new Error('ส่งไฟล์ไม่สำเร็จ'); return { s, n: window.SHOT[1], codec: c.codec, mb: c.blob.size / 1e6 };
+    const c = await exportClip({ R, D, snd, ep, cues: INFO.cues, q: { fx: 2 } }, { W, H, fps, from, to: Math.min(to, D.duration), mbps, qp, onProgress: (k, n) => { window.SHOT = [k, n]; } }), s = (performance.now() - t0) / 1000;
+    const r = await fetch('/__film', { method: 'POST', body: c.blob }); if (!r.ok) throw new Error('ส่งไฟล์ไม่สำเร็จ'); return { s, n: window.SHOT[1], how: c.how, mb: c.blob.size / 1e6 };
   };
   /** ภาพนิ่ง ณ เวลา t เป็น PNG */
   window.still = t => { D.frame(t); return R.canvas.toDataURL("image/png"); };
