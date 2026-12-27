@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ทายคำจากภาพ</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="setup">
+
+<!-- ฉากงานวัดกลางคืน -->
+<div id="sky"><i class="stars"></i><i class="stars two"></i><img class="moon" src="art/i-moon.webp" alt=""></div>
+<div id="scene" aria-hidden="true">
+  <img src="art/back.webp" alt="">
+  <div id="wheel"><img src="art/wheel.webp" alt=""></div>
+  <img src="art/front.webp" alt="">
+  <div id="lights"></div>
+</div>
+<div id="lanterns" aria-hidden="true"></div>
+
+<!-- หน้าจอเล่น -->
+<main id="stage">
+  <section id="board">
+    <i class="rope"></i><i class="rope right"></i>
+    <img class="frame" src="art/board.webp" alt="">
+    <div id="bulbs"></div>
+    <div id="inner"></div>
+    <div id="paused" hidden><b>พักสักครู่</b><span>เดี๋ยวกลับมาเล่นต่อ</span></div>
+    <div id="sign"><b id="cat"></b><span id="round"></span></div>
+    <div id="clock"><b></b></div>
+  </section>
+  <section id="tiles"></section>
+  <section id="strip"></section>
+  <section id="lower">
+    <div id="offer"></div>
+    <div id="top"></div>
+    <div id="toast"></div>
+    <div id="giftbox"></div>
+  </section>
+</main>
+<div id="front" aria-hidden="true"></div>
+<canvas id="confetti"></canvas>
+
+<!-- ปุ่มของคนไลฟ์ -->
+<nav id="host">
+  <button data-do="status" id="status"><i></i><span>แชท</span></button>
+  <button data-do="hint">ใบ้ฟรี</button>
+  <button data-do="skip">ข้าม</button>
+  <button data-do="pause">พัก</button>
+  <button data-do="menu">เมนู</button>
+</nav>
+
+<!-- หน้าตั้งค่า -->
+<form id="setup" class="sheet full" autocomplete="off">
+  <img class="logo" src="art/logo.webp" alt="ทายคำจากภาพ">
+  <div class="card">
+    <label class="row"><span>ชื่อ TikTok</span><span class="at">@<input name="user" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40" placeholder="ชื่อผู้ใช้"></span></label>
+    <div class="row"><span>วินาทีต่อข้อ</span><div class="pick" data-name="seconds"><button type="button" value="45">45</button><button type="button" value="60">60</button><button type="button" value="90">90</button><button type="button" value="120">120</button></div></div>
+    <div class="row"><span>ความยาก</span><div class="pick" data-name="level"><button type="button" value="mix">ผสม</button><button type="button" value="easy">ง่าย</button><button type="button" value="hard">ยาก</button></div></div>
+    <div class="row"><span>ของขวัญขั้นต่ำเปิดใบ้</span><span class="num"><input name="minBaht" inputmode="decimal" maxlength="5"> บาท</span></div>
+    <div class="row"><span>1 เหรียญ คิดเป็น</span><span class="num"><input name="bahtPerCoin" inputmode="decimal" maxlength="5"> บาท</span></div>
+    <p id="coins"></p>
+    <div class="row"><span>เสียง</span><button type="button" class="switch" data-name="sound"><i></i></button></div>
+    <div class="row"><span>โหมดประหยัดเครื่อง</span><button type="button" class="switch" data-name="saver"><i></i></button></div>
+    <div class="row" id="saved" hidden><span></span><button type="button" class="link" data-do="forget">เริ่มนับใหม่</button></div>
+  </div>
+  <button class="big">เริ่มเกม</button>
+  <button type="button" class="big soft" data-do="demo">ลองเล่น (จำลองคนดู)</button>
+</form>
+
+<!-- เมนูของคนไลฟ์ -->
+<div id="menu" class="sheet" hidden>
+  <div class="card">
+    <h2>เมนูคนไลฟ์</h2>
+    <p id="report"></p>
+    <form id="award" class="row" autocomplete="off"><input placeholder="ให้คะแนนเอง: พิมพ์ชื่อคนตอบถูก" maxlength="40"><button class="mini">ให้คะแนน</button></form>
+    <div class="grid">
+      <button data-do="tiktok">เปิดหน้า TikTok</button>
+      <button data-do="reload">ต่อแชทใหม่</button>
+      <button data-do="sound">เสียง</button>
+      <button data-do="copy">คัดลอกบันทึก</button>
+      <button data-do="settings">ตั้งค่า</button>
+      <button data-do="finish" class="red">จบเกม</button>
+    </div>
+    <button class="big" data-do="close">กลับไปเล่น</button>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

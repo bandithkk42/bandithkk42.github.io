@@ -1,0 +1,7 @@
+# ของเฉพาะเครื่องเจ้าของ และของที่สร้างใหม่ได้
+.tools/
+.keys/
+build/
+node_modules/
+*.apk
+app/src/main/assets/game/local.json

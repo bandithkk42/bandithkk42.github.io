@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ทายคำจากภาพ</string>
+    <string name="back_to_game">กลับไปที่เกม</string>
+    <string name="old_webview">เครื่องนี้ต้องอัปเดตก่อน จึงจะเล่นได้\n\nกดปุ่มด้านล่าง แล้วกดอัปเดตใน Play Store จากนั้นเปิดเกมใหม่</string>
+    <string name="update">เปิด Play Store</string>
+</resources>
